@@ -95,6 +95,78 @@ export async function recordRoomActivity(
   );
 }
 
+export type VoiceSignal = {
+  roomId: number;
+  sender: string;
+  type: "hello" | "ready" | "offer" | "answer" | "candidate" | "bye";
+  sdp?: string;
+  candidate?: string;
+  sdpMid?: string | null;
+  sdpMLineIndex?: number | null;
+};
+
+export type ChatMessage = {
+  id: number;
+  senderId: string;
+  nickname: string;
+  text: string;
+  createdAt: string;
+};
+
+export async function sendVoicePresence(
+  code: string,
+  token: string,
+  state: "off" | "listening" | "muted" | "speaking",
+): Promise<void> {
+  await request(
+    `/api/rooms/${encodeURIComponent(code)}/voice/presence`,
+    { method: "POST", body: JSON.stringify({ state }) },
+    token,
+  );
+}
+
+export async function getRoomMessages(
+  code: string,
+  token: string,
+): Promise<{ messages: ChatMessage[] }> {
+  return request(`/api/rooms/${encodeURIComponent(code)}/chat`, {}, token);
+}
+
+export async function sendRoomMessage(
+  code: string,
+  token: string,
+  message: string,
+): Promise<{ message: ChatMessage }> {
+  return request(
+    `/api/rooms/${encodeURIComponent(code)}/chat`,
+    { method: "POST", body: JSON.stringify({ message }) },
+    token,
+  );
+}
+
+export async function getVoiceConfig(
+  code: string,
+  token: string,
+): Promise<{ iceServers: RTCIceServer[]; ttl: number }> {
+  return request(
+    `/api/rooms/${encodeURIComponent(code)}/voice/config`,
+    {},
+    token,
+  );
+}
+
+export async function sendVoiceSignal(
+  code: string,
+  token: string,
+  signal: Omit<VoiceSignal, "roomId" | "sender"> & { recipient: string },
+): Promise<void> {
+  await request(
+    `/api/rooms/${encodeURIComponent(code)}/voice/signal`,
+    { method: "POST", body: JSON.stringify(signal) },
+    token,
+  );
+}
+
 export async function checkRoomSession(
   code: string,
   token: string,

@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useGameStore } from "../store/gameStore";
 import type { MissionSummary, RoomPlayer } from "../types/game";
+import VoiceIndicator from "./VoiceIndicator";
 
 const FALLBACK_MISSIONS: MissionSummary[] = [
   {
@@ -361,6 +362,7 @@ export default function WaitingRoom() {
                     </div>
 
                     <div className="flex items-center gap-1.5 shrink-0">
+                      <VoiceIndicator playerId={p.id} nickname={p.nickname} />
                       <span
                         className={`inline-flex h-8 w-8 shrink-0 items-center justify-center ${
                           p.ready ? "text-emerald-400" : "text-slate-600"

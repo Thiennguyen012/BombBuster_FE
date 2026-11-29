@@ -14,6 +14,7 @@ import type {
 } from "../../types/game";
 import CharacterArt from "./CharacterArt";
 import GameSounds from "./GameSounds";
+import VoiceIndicator from "../VoiceIndicator";
 import "./stage.css";
 
 export type StageMode = "dual" | "detector" | "solo";
@@ -295,6 +296,7 @@ export function Seat({
             </span>
           )}
         </button>
+        <VoiceIndicator playerId={station.id} nickname={station.nickname} />
         <CharacterDetails station={station} />
       </div>
       <div className="seat-stands">

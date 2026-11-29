@@ -1,0 +1,168 @@
+import React from "react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  cleanup,
+} from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({
+  config: vi.fn(),
+  signal: vi.fn(),
+  disconnect: vi.fn(),
+  subscribe: vi.fn(),
+  listener: undefined as ((signal: unknown) => void) | undefined,
+}));
+vi.mock("../../lib/api", () => ({
+  ApiError: class ApiError extends Error {
+    constructor(
+      message: string,
+      public code: string,
+    ) {
+      super(message);
+    }
+  },
+  getVoiceConfig: mocks.config,
+  sendVoiceSignal: mocks.signal,
+  sendVoicePresence: vi.fn().mockResolvedValue(undefined),
+}));
+vi.mock("../../lib/echo", () => ({
+  createEcho: () => ({
+    private: () => ({
+      listen: (_event: string, callback: (signal: unknown) => void) => ({
+        subscribed: (fn: () => void) => {
+          mocks.listener = callback;
+          mocks.subscribe();
+          fn();
+        },
+      }),
+    }),
+    connector: { onConnectionChange: vi.fn() },
+    disconnect: mocks.disconnect,
+  }),
+}));
+
+import VoiceChat from "../../components/VoiceChat";
+import { useGameStore } from "../../store/gameStore";
+
+describe("voice chat", () => {
+  const stop = vi.fn();
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.config.mockResolvedValue({
+      iceServers: [{ urls: ["turn:example.test"] }],
+    });
+    mocks.signal.mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "mediaDevices", {
+      configurable: true,
+      value: {
+        getUserMedia: vi.fn().mockResolvedValue({
+          getTracks: () => [{ stop }],
+          getAudioTracks: () => [],
+        }),
+      },
+    });
+    useGameStore.setState({
+      roomCode: "ABC123",
+      roomId: 7,
+      playerId: "1",
+      token: "token",
+      room: {
+        roomId: 7,
+        code: "ABC123",
+        hostId: "1",
+        gameId: null,
+        players: [{ id: "1", nickname: "An", ready: false }],
+      },
+    });
+  });
+  afterEach(() => cleanup());
+
+  it("requests the microphone only when joining and stops it when leaving", async () => {
+    render(<VoiceChat />);
+    expect(navigator.mediaDevices.getUserMedia).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: /Vào voice/ }));
+    await waitFor(() =>
+      expect(screen.getByText("Voice · 1 người")).toBeInTheDocument(),
+    );
+    expect(navigator.mediaDevices.getUserMedia).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole("button", { name: "Rời voice" }));
+    expect(stop).toHaveBeenCalledOnce();
+    expect(mocks.disconnect).toHaveBeenCalledOnce();
+  });
+
+  it("does not request the microphone if TURN is not configured", async () => {
+    const { ApiError } = await import("../../lib/api");
+    mocks.config.mockRejectedValue(
+      new ApiError("Unavailable", "VOICE_NOT_CONFIGURED", 503),
+    );
+    render(<VoiceChat />);
+    fireEvent.click(screen.getByRole("button", { name: /Vào voice/ }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "chưa được cấu hình",
+    );
+    expect(navigator.mediaDevices.getUserMedia).not.toHaveBeenCalled();
+  });
+
+  it("only creates relay connections and removes ICE candidates from SDP", async () => {
+    const created: Array<{
+      onicecandidate: ((event: unknown) => void) | null;
+    }> = [];
+    const peer = vi.fn().mockImplementation(function () {
+      const connection = {
+        signalingState: "stable",
+        localDescription: null,
+        onicecandidate: null as ((event: unknown) => void) | null,
+        addTrack: vi.fn(),
+        close: vi.fn(),
+        createOffer: vi.fn().mockResolvedValue({
+          type: "offer",
+          sdp: "v=0\r\na=candidate:private typ host\r\na=sendrecv\r\n",
+        }),
+        setLocalDescription: vi.fn().mockResolvedValue(undefined),
+      };
+      created.push(connection);
+      return connection;
+    });
+    vi.stubGlobal("RTCPeerConnection", peer);
+    const current = useGameStore.getState().room!;
+    useGameStore.setState({
+      room: {
+        ...current,
+        players: [
+          ...current.players,
+          { id: "2", nickname: "Bình", ready: false },
+        ],
+      },
+    });
+    render(<VoiceChat />);
+    fireEvent.click(screen.getByRole("button", { name: /Vào voice/ }));
+    await waitFor(() => expect(mocks.listener).toBeDefined());
+    mocks.listener?.({ roomId: 7, sender: "2", type: "ready" });
+    await waitFor(() =>
+      expect(mocks.signal).toHaveBeenCalledWith(
+        "ABC123",
+        "token",
+        expect.objectContaining({
+          recipient: "2",
+          type: "offer",
+          sdp: expect.not.stringContaining("candidate"),
+        }),
+      ),
+    );
+    expect(peer).toHaveBeenCalledWith(
+      expect.objectContaining({ iceTransportPolicy: "relay" }),
+    );
+    created[0].onicecandidate?.({
+      candidate: { candidate: "candidate:1 typ host 192.168.0.1" },
+    });
+    expect(mocks.signal).not.toHaveBeenCalledWith(
+      "ABC123",
+      "token",
+      expect.objectContaining({ type: "candidate" }),
+    );
+    vi.unstubAllGlobals();
+  });
+});

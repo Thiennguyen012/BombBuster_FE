@@ -7,6 +7,8 @@ import { useRoomActivity } from "../lib/useRoomActivity";
 import Lobby from "../components/Lobby";
 import WaitingRoom from "../components/WaitingRoom";
 import GameBoard from "../components/GameBoard";
+import VoiceChat from "../components/VoiceChat";
+import RoomChat from "../components/RoomChat";
 
 export default function Home() {
   const {
@@ -95,6 +97,14 @@ export default function Home() {
       )}
       {screen === "game" && <GameBoard />}
       {screen === "result" && <GameBoard />}
+      {(screen === "room" || screen === "game" || screen === "result") && (
+        <div
+          className={`comms-shell ${screen === "room" ? "comms-room" : "comms-game"}`}
+        >
+          <VoiceChat />
+          <RoomChat />
+        </div>
+      )}
       {roomNotice && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-[#040b11]/85 p-5 backdrop-blur-sm"
