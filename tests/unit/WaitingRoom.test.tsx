@@ -3,6 +3,7 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 import { render, screen, fireEvent, act } from "@testing-library/react";
 import WaitingRoom from "../../components/WaitingRoom";
 import { useGameStore } from "../../store/gameStore";
+import { useVoicePresence } from "../../store/voicePresence";
 
 describe("WaitingRoom Component", () => {
   const toggleReadyMock = vi.fn().mockResolvedValue(undefined);
@@ -16,6 +17,7 @@ describe("WaitingRoom Component", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    useVoicePresence.getState().clear();
     useGameStore.setState({
       roomCode: "K7QX",
       playerId: "p1",
@@ -43,6 +45,24 @@ describe("WaitingRoom Component", () => {
       leaveRoom: leaveRoomMock,
       fetchMissions: fetchMissionsMock,
     });
+  });
+
+  it("shows voice states and highlights the speaking player", () => {
+    useVoicePresence.getState().update("p2", "speaking");
+    useVoicePresence.getState().update("p3", "muted");
+    render(<WaitingRoom />);
+    expect(
+      screen.getByRole("img", { name: "Bình: chưa tham gia voice" }),
+    ).toHaveClass("voice-indicator-off");
+    expect(screen.getByRole("img", { name: "An: đang nói" })).toHaveClass(
+      "voice-indicator-speaking",
+    );
+    expect(
+      screen.getByText("A", { selector: ".voice-avatar-speaking" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Chi: đã tắt mic" })).toHaveClass(
+      "voice-indicator-muted",
+    );
   });
 
   it("renders room code, players, ready count, and mission details", () => {

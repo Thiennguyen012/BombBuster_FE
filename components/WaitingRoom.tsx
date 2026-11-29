@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useGameStore } from "../store/gameStore";
 import type { MissionSummary, RoomPlayer } from "../types/game";
-import VoiceIndicator from "./VoiceIndicator";
+import VoiceIndicator, { VoiceAvatar } from "./VoiceIndicator";
 
 const FALLBACK_MISSIONS: MissionSummary[] = [
   {
@@ -334,12 +334,12 @@ export default function WaitingRoom() {
                     }`}
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      <span
+                      <VoiceAvatar
+                        playerId={p.id}
                         className={`w-10 h-10 rounded-full flex items-center justify-center font-extrabold text-base shrink-0 ${avatarClass}`}
-                        aria-hidden="true"
                       >
                         {initial}
-                      </span>
+                      </VoiceAvatar>
                       <div className="min-w-0">
                         <div className="font-bold text-white truncate">
                           {p.nickname}

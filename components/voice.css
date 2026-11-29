@@ -63,6 +63,11 @@
   color: #43d86f;
   box-shadow: 0 0 10px #2dca5a88;
 }
+.voice-avatar-speaking {
+  box-shadow:
+    0 0 0 3px #2db64f,
+    0 0 14px #2db64f99;
+}
 .voice-indicator-muted {
   background: #db3638;
   color: #fff;

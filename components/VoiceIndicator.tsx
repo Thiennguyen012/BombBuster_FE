@@ -1,6 +1,29 @@
 "use client";
 
 import { useVoicePresence } from "../store/voicePresence";
+import type { ReactNode } from "react";
+
+export function VoiceAvatar({
+  playerId,
+  className,
+  children,
+}: {
+  playerId: string;
+  className: string;
+  children: ReactNode;
+}) {
+  const speaking = useVoicePresence(
+    (state) => state.players[playerId]?.state === "speaking",
+  );
+  return (
+    <span
+      className={`${className} ${speaking ? "voice-avatar-speaking" : ""}`}
+      aria-hidden="true"
+    >
+      {children}
+    </span>
+  );
+}
 
 export default function VoiceIndicator({
   playerId,
@@ -10,22 +33,33 @@ export default function VoiceIndicator({
   nickname: string;
 }) {
   const presence = useVoicePresence((state) => state.players[playerId]);
-  if (!presence || presence.state === "off") return null;
+  const voiceState = presence?.state ?? "off";
   const label =
-    presence.state === "speaking"
+    voiceState === "speaking"
       ? "đang nói"
-      : presence.state === "muted"
+      : voiceState === "muted"
         ? "đã tắt mic"
-        : "đang kết nối voice";
+        : voiceState === "listening"
+          ? "đang kết nối voice"
+          : "chưa tham gia voice";
   return (
     <span
-      className={`voice-indicator voice-indicator-${presence.state}`}
+      className={`voice-indicator voice-indicator-${voiceState}`}
       role="img"
       aria-label={`${nickname}: ${label}`}
       title={label}
     >
-      {presence.state === "speaking" ? (
-        <span aria-hidden="true">▮▮▮</span>
+      {voiceState === "speaking" ? (
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="3"
+          strokeLinecap="round"
+          aria-hidden="true"
+        >
+          <path d="M6 10v4M10 6v12M14 4v16M18 9v6" />
+        </svg>
       ) : (
         <svg
           viewBox="0 0 24 24"
@@ -38,7 +72,7 @@ export default function VoiceIndicator({
         >
           <rect x="9" y="3" width="6" height="12" rx="3" />
           <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
-          {presence.state === "muted" && <path d="M3 3l18 18" />}
+          {voiceState === "muted" && <path d="M3 3l18 18" />}
         </svg>
       )}
     </span>
