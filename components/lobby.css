@@ -12,6 +12,18 @@
   color: #fff;
   font-family: var(--font-baloo), system-ui, sans-serif;
 }
+.room-background {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse at 50% 36%,
+    #1c2c3a 0%,
+    #121f2b 53%,
+    #0c1821 100%
+  );
+}
 .lobby-content {
   position: relative;
   z-index: 1;

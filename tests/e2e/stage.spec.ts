@@ -438,13 +438,31 @@ test.describe("single-screen table", () => {
     expect(ratio).toBeGreaterThanOrEqual(4.5);
   });
 
-  test("portrait phone requests rotation", async ({ page }) => {
+  test("portrait phone can access the table and scroll to both sides", async ({
+    page,
+  }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/dev/table");
-    await expect(
-      page.getByRole("status", { name: "Vui lòng xoay ngang" }),
-    ).toBeVisible();
-    await expect(page.getByTestId("game-stage")).toHaveCount(0);
+    await expect(page.getByTestId("game-stage")).toBeVisible();
+    await expect(page.getByTestId("board")).toBeVisible();
+    const viewport = page.getByTestId("stage-viewport");
+    expect(
+      await viewport.evaluate((element) => element.scrollWidth),
+    ).toBeGreaterThan(390);
+    await viewport.evaluate((element) => {
+      element.scrollLeft = 0;
+    });
+    expect(await viewport.evaluate((element) => element.scrollLeft)).toBe(0);
+    await viewport.evaluate((element) => {
+      element.scrollLeft = element.scrollWidth;
+    });
+    expect(
+      await viewport.evaluate((element) => element.scrollLeft),
+    ).toBeGreaterThan(0);
+    await page.getByTestId("wire-2-0-0").click();
+    await expect(page.getByTestId("claim-popover")).toBeVisible();
+    await page.getByTestId("claim-1").click();
+    await expect(page.getByTestId("confirm-action")).toBeEnabled();
   });
 
   test("clicking outside dismisses the number chooser and selecting a wire reopens it", async ({

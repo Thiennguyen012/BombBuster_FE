@@ -5,6 +5,48 @@
   background: radial-gradient(ellipse at center, #25384a, #121b24 78%);
   color: #fff;
 }
+.stage-viewport-mobile {
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-x pan-y;
+  -webkit-overflow-scrolling: touch;
+}
+.stage-mobile-canvas {
+  position: relative;
+  min-width: 100%;
+  min-height: 100%;
+}
+.stage-mobile-hint {
+  position: fixed;
+  z-index: 200;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 5px 12px;
+  border-radius: 12px;
+  background: #091620e8;
+  color: #f6d591;
+  font:
+    700 12px system-ui,
+    sans-serif;
+  white-space: nowrap;
+  pointer-events: none;
+  animation: mobile-hint-fade 4s forwards;
+}
+@keyframes mobile-hint-fade {
+  0%,
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.game-stage.game-stage-mobile {
+  top: 0;
+  left: 0;
+  transform-origin: top left;
+}
 .game-stage {
   position: absolute;
   left: 50%;

@@ -82,7 +82,17 @@ export default function Home() {
   return (
     <main className="flex-1 w-full flex flex-col justify-between py-6">
       {screen === "lobby" && <Lobby />}
-      {screen === "room" && <WaitingRoom />}
+      {screen === "room" && (
+        <>
+          <div className="room-background" aria-hidden="true">
+            <div className="lobby-decoration lobby-decoration-top" />
+            <div className="lobby-decoration lobby-decoration-bottom" />
+          </div>
+          <div className="relative z-10 w-full">
+            <WaitingRoom />
+          </div>
+        </>
+      )}
       {screen === "game" && <GameBoard />}
       {screen === "result" && <GameBoard />}
       {roomNotice && (

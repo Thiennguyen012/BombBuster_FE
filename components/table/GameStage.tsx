@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import type {
   PlayerStationModel,
   StandModel,
@@ -796,6 +796,7 @@ export function ResultOverlay({
 
 export default function GameStage(props: StageProps) {
   const [size, setSize] = useState({ width: 1440, height: 900 });
+  const viewportRef = useRef<HTMLDivElement>(null);
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [leaveFailed, setLeaveFailed] = useState(false);
@@ -837,8 +838,35 @@ export default function GameStage(props: StageProps) {
     window.addEventListener("resize", resize);
     return () => window.removeEventListener("resize", resize);
   }, []);
-  const scale = Math.min(size.width / 1440, size.height / 900);
-  const portrait = size.width < 700 && size.width < size.height;
+  const mobile = size.width < 900 || size.height < 500;
+  const scale = mobile
+    ? Math.max(0.72, Math.min(size.width / 1440, size.height / 900))
+    : Math.min(size.width / 1440, size.height / 900);
+  useEffect(() => {
+    if (!mobile || !viewportRef.current) return;
+    const viewport = viewportRef.current;
+    viewport.scrollLeft = Math.max(
+      0,
+      (1440 * scale - viewport.clientWidth) / 2,
+    );
+  }, [mobile, scale]);
+  useEffect(() => {
+    if (
+      !mobile ||
+      !viewportRef.current ||
+      (!confirmLeave &&
+        props.model.status !== "won" &&
+        props.model.status !== "lost" &&
+        !props.overlay)
+    )
+      return;
+    const viewport = viewportRef.current;
+    viewport.scrollLeft = Math.max(
+      0,
+      (1440 * scale - viewport.clientWidth) / 2,
+    );
+    viewport.scrollTop = Math.max(0, (900 * scale - viewport.clientHeight) / 2);
+  }, [mobile, scale, confirmLeave, props.model.status, props.overlay]);
   const claims =
     props.mode === "solo"
       ? (props.model.legalActions.soloClaims ?? [])
@@ -849,20 +877,30 @@ export default function GameStage(props: StageProps) {
     ),
   );
   return (
-    <div className="stage-viewport" data-testid="stage-viewport">
-      {portrait ? (
-        <div
-          className="rotate-screen"
-          role="status"
-          aria-label="Vui lòng xoay ngang"
-        >
-          <Icon name="rotate" />
+    <div
+      ref={viewportRef}
+      className={`stage-viewport ${mobile ? "stage-viewport-mobile" : ""}`}
+      data-testid="stage-viewport"
+    >
+      {mobile && (
+        <div className="stage-mobile-hint" aria-hidden="true">
+          Vuốt để xem toàn bàn
         </div>
-      ) : (
+      )}
+      <div
+        className={mobile ? "stage-mobile-canvas" : "stage-desktop-canvas"}
+        style={
+          mobile ? { width: 1440 * scale, height: 900 * scale } : undefined
+        }
+      >
         <div
-          className="game-stage"
+          className={`game-stage ${mobile ? "game-stage-mobile" : ""}`}
           data-testid="game-stage"
-          style={{ transform: `translate(-50%, -50%) scale(${scale})` }}
+          style={{
+            transform: mobile
+              ? `scale(${scale})`
+              : `translate(-50%, -50%) scale(${scale})`,
+          }}
         >
           <div
             inert={confirmLeave}
@@ -1070,7 +1108,7 @@ export default function GameStage(props: StageProps) {
             </div>
           )}
         </div>
-      )}
+      </div>
     </div>
   );
 }
