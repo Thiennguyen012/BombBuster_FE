@@ -56,6 +56,18 @@ describe("WaitingRoom Component", () => {
     expect(screen.getByText("Bình")).toBeInTheDocument();
     expect(screen.getByText("An")).toBeInTheDocument();
     expect(screen.getByText("Chi")).toBeInTheDocument();
+    expect(screen.getByTestId("player-ready-p1")).toHaveAttribute(
+      "aria-label",
+      "Bình: Chưa sẵn sàng",
+    );
+    expect(screen.getByTestId("player-ready-p1")).toHaveClass("text-slate-600");
+    expect(screen.getByTestId("player-ready-p2")).toHaveAttribute(
+      "aria-label",
+      "An: Sẵn sàng",
+    );
+    expect(screen.getByTestId("player-ready-p2")).toHaveClass(
+      "text-emerald-400",
+    );
     expect(screen.getByTestId("mission-title")).toHaveTextContent("Sandbox");
     expect(screen.getByText("×48")).toBeInTheDocument();
   });

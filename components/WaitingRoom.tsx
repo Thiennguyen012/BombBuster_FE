@@ -362,19 +362,27 @@ export default function WaitingRoom() {
 
                     <div className="flex items-center gap-1.5 shrink-0">
                       <span
-                        className={`px-3 py-1.5 rounded-full text-xs font-bold shrink-0 flex items-center gap-1.5 ${
-                          p.ready
-                            ? "bg-emerald-500 text-white shadow-sm shadow-emerald-500/30"
-                            : "bg-slate-800/90 text-slate-400 border border-slate-700/60"
+                        className={`inline-flex h-8 w-8 shrink-0 items-center justify-center ${
+                          p.ready ? "text-emerald-400" : "text-slate-600"
                         }`}
+                        role="img"
+                        aria-label={`${p.nickname}: ${p.ready ? "Sẵn sàng" : "Chưa sẵn sàng"}`}
+                        title={p.ready ? "Sẵn sàng" : "Chưa sẵn sàng"}
+                        data-testid={`player-ready-${p.id}`}
                       >
-                        {p.ready ? (
-                          <>
-                            <span aria-hidden="true">✓</span> Sẵn sàng
-                          </>
-                        ) : (
-                          "Chưa sẵn sàng"
-                        )}
+                        <svg
+                          viewBox="0 0 24 24"
+                          className="h-7 w-7"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          aria-hidden="true"
+                        >
+                          <circle cx="12" cy="12" r="9" />
+                          <path d="m8 12 2.7 2.7L16.5 9" />
+                        </svg>
                       </span>
                       {isHost && !isMe && !gameInProgress && (
                         <div className="relative" data-player-menu>
