@@ -51,6 +51,7 @@ describe("voice chat", () => {
   const stop = vi.fn();
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.listener = undefined;
     mocks.config.mockResolvedValue({
       iceServers: [{ urls: ["turn:example.test"] }],
     });
@@ -78,7 +79,10 @@ describe("voice chat", () => {
       },
     });
   });
-  afterEach(() => cleanup());
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+  });
 
   it("requests the microphone only when joining and stops it when leaving", async () => {
     render(<VoiceChat />);
@@ -165,4 +169,50 @@ describe("voice chat", () => {
     );
     vi.unstubAllGlobals();
   });
+
+  it.each(["offer", "answer"] as const)(
+    "restores the final line ending of a received %s",
+    async (type) => {
+      const setRemoteDescription = vi.fn().mockResolvedValue(undefined);
+      vi.stubGlobal(
+        "RTCPeerConnection",
+        vi.fn().mockImplementation(function () {
+          return {
+            addTrack: vi.fn(),
+            close: vi.fn(),
+            setRemoteDescription,
+            createAnswer: vi
+              .fn()
+              .mockResolvedValue({ type: "answer", sdp: "v=0\r\n" }),
+            setLocalDescription: vi.fn().mockResolvedValue(undefined),
+          };
+        }),
+      );
+      const room = useGameStore.getState().room!;
+      useGameStore.setState({
+        room: {
+          ...room,
+          players: [
+            ...room.players,
+            { id: "2", nickname: "Bình", ready: false },
+          ],
+        },
+      });
+      render(<VoiceChat />);
+      fireEvent.click(screen.getByRole("button", { name: /Vào voice/ }));
+      await waitFor(() => expect(mocks.listener).toBeDefined());
+      mocks.listener?.({
+        roomId: 7,
+        sender: "2",
+        type,
+        sdp: "v=0\r\na=sendrecv",
+      });
+      await waitFor(() =>
+        expect(setRemoteDescription).toHaveBeenCalledWith({
+          type,
+          sdp: "v=0\r\na=sendrecv\r\n",
+        }),
+      );
+    },
+  );
 });

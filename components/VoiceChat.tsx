@@ -316,7 +316,7 @@ export default function VoiceChat() {
           } else if (message.type === "offer" && message.sdp) {
             await peer.connection.setRemoteDescription({
               type: "offer",
-              sdp: message.sdp,
+              sdp: `${message.sdp.trimEnd()}\r\n`,
             });
             for (const candidate of peer.pending.splice(0))
               await peer.connection.addIceCandidate(candidate);
@@ -329,7 +329,7 @@ export default function VoiceChat() {
           } else if (message.type === "answer" && message.sdp) {
             await peer.connection.setRemoteDescription({
               type: "answer",
-              sdp: message.sdp,
+              sdp: `${message.sdp.trimEnd()}\r\n`,
             });
             for (const candidate of peer.pending.splice(0))
               await peer.connection.addIceCandidate(candidate);
