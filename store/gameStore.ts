@@ -304,7 +304,9 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       }
 
       if (!room.gameId && get().screen === "game") {
-        get().returnToRoom();
+        get().returnToRoom(
+          "Ván đấu đã bị hủy do có người chơi rời phòng hoặc mất kết nối.",
+        );
         return;
       }
 
@@ -500,7 +502,9 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
             "Ván đấu đã bị hủy do có người chơi mất kết nối quá 90 giây.",
           );
         } else {
-          get().returnToRoom();
+          get().returnToRoom(
+            "Ván đấu đã bị hủy do có người chơi rời phòng hoặc mất kết nối.",
+          );
         }
       } else console.warn("fetchGameState warning:", err);
     }
@@ -593,6 +597,13 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
         set({ isLoading: false });
         get().returnToRoom(
           "Ván đấu đã bị hủy do có người chơi mất kết nối quá 90 giây.",
+        );
+        return;
+      }
+      if (err instanceof api.ApiError && err.code === "GAME_NOT_FOUND") {
+        set({ isLoading: false });
+        get().returnToRoom(
+          "Ván đấu đã bị hủy do có người chơi rời phòng hoặc mất kết nối.",
         );
         return;
       }
@@ -894,6 +905,16 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
               }
               if (e.kicked && get().roomId === e.roomId) {
                 get().resetRoom("Bạn đã bị chủ phòng mời ra khỏi phòng.");
+                return;
+              }
+              if (
+                e.gameCancelledReason === "PLAYER_LEFT" &&
+                get().roomId === e.roomId &&
+                get().screen === "game"
+              ) {
+                get().returnToRoom(
+                  "Ván đấu đã bị hủy vì có người chơi rời phòng.",
+                );
                 return;
               }
               if (

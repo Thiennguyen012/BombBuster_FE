@@ -56,6 +56,7 @@ describe("realtime synchronization", () => {
       token: "token",
       playerId: "p1",
       roomId: 7,
+      roomCode: "ABC123",
       gameId: 9,
       screen: "game",
       version: 0,
@@ -92,5 +93,21 @@ describe("realtime synchronization", () => {
     realtime.connection("disconnected");
     vi.advanceTimersByTime(1500);
     expect(useGameStore.getState().fetchGameState).toHaveBeenCalledTimes(2);
+  });
+
+  it("returns remaining players to the room with a notice when a player leaves", () => {
+    useGameStore.setState({ roomId: 8 });
+    useGameStore.getState().initRealtime();
+    realtime.channels
+      .get("rooms.8.players.p1")!
+      .callbacks.get(".room.updated")?.({
+      roomId: 8,
+      gameId: null,
+      gameCancelledReason: "PLAYER_LEFT",
+    });
+    expect(useGameStore.getState().screen).toBe("room");
+    expect(useGameStore.getState().error).toBe(
+      "Ván đấu đã bị hủy vì có người chơi rời phòng.",
+    );
   });
 });

@@ -343,23 +343,25 @@ function OwnCharacterCard({
   station,
   canUse,
   active,
+  busy,
   onUse,
 }: {
   station: PlayerStationModel;
   canUse: boolean;
   active: boolean;
+  busy: boolean;
   onUse: () => void;
 }) {
   const [open, setOpen] = useState(false);
   return (
     <div
-      className={`own-character ${open ? "character-open" : ""}`}
+      className={`own-character ${open ? "character-open" : ""} ${active ? "character-selecting" : ""}`}
       data-testid="own-character"
     >
       <button
         type="button"
         className={`own-character-card ${station.personalEquipmentUsed ? "character-art-used" : ""} ${active ? "character-card-active" : ""}`}
-        aria-label={`Nhân vật của bạn, Máy dò kép, ${station.personalEquipmentUsed ? "đã dùng" : "sẵn sàng"}`}
+        aria-label={`Nhân vật của bạn, Máy dò kép, ${station.personalEquipmentUsed ? "đã dùng" : active ? "đang chọn" : "sẵn sàng"}`}
         aria-expanded={open}
         title="Máy dò kép"
         data-testid="own-character-card"
@@ -376,17 +378,23 @@ function OwnCharacterCard({
       <button
         type="button"
         className="character-use"
-        aria-label="Dùng Máy dò kép"
+        aria-label={active ? "Hủy chọn Máy dò kép" : "Dùng Máy dò kép"}
         aria-pressed={active}
-        title={canUse ? "Dùng Máy dò kép" : "Không thể dùng lúc này"}
+        title={
+          active
+            ? "Hủy chọn Máy dò kép"
+            : canUse
+              ? "Dùng Máy dò kép"
+              : "Không thể dùng lúc này"
+        }
         data-testid="character-use"
-        disabled={!canUse}
+        disabled={busy || (!canUse && !active)}
         onClick={() => {
           onUse();
           setOpen(false);
         }}
       >
-        DÙNG
+        {active ? "HỦY" : "DÙNG"}
       </button>
     </div>
   );
@@ -681,6 +689,11 @@ export function ActionBar({
   return (
     <nav className="action-bar" aria-label="Hành động">
       <ViewerChip station={model.viewer} />
+      {mode === "detector" && (
+        <span className="detector-active-indicator" role="status">
+          Máy dò kép đang chọn · Chọn 2 dây
+        </span>
+      )}
       <button
         type="button"
         aria-label="Cắt đôi"
@@ -927,7 +940,12 @@ export default function GameStage(props: StageProps) {
                     !props.busy
                   }
                   active={props.mode === "detector"}
-                  onUse={() => props.onMode("detector")}
+                  busy={!!props.busy}
+                  onUse={() =>
+                    props.onMode(
+                      props.mode === "detector" ? "dual" : "detector",
+                    )
+                  }
                 />
               )}
               <ActionBar

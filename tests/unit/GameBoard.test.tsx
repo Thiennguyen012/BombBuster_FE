@@ -351,6 +351,28 @@ describe("GameBoard", () => {
     expect(screen.getByTestId("action-dual")).toHaveClass("action-active");
   });
 
+  it("shows detector selection and cancels it without consuming the ability", () => {
+    render(<GameBoard />);
+    fireEvent.click(screen.getByTestId("character-use"));
+    expect(
+      screen.getByText("Máy dò kép đang chọn · Chọn 2 dây"),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId("character-use")).toHaveTextContent("HỦY");
+    fireEvent.click(screen.getByTestId("wire-p2-0-0"));
+    expect(useGameStore.getState().selectedDetectorSlots).toHaveLength(1);
+    fireEvent.click(screen.getByTestId("character-use"));
+    expect(
+      screen.queryByText("Máy dò kép đang chọn · Chọn 2 dây"),
+    ).not.toBeInTheDocument();
+    expect(screen.getByTestId("action-dual")).toHaveClass("action-active");
+    expect(useGameStore.getState().selectedDetectorSlots).toHaveLength(0);
+    expect(performAction).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId("character-use"));
+    expect(screen.getByTestId("own-character-card")).toHaveClass(
+      "character-card-active",
+    );
+  });
+
   it("shows public character details and greys out a used card", () => {
     const players = projection.players.map((player) => ({
       ...player,

@@ -648,8 +648,13 @@
 }
 .own-character:hover .character-use,
 .own-character:focus-within .character-use,
-.own-character.character-open .character-use {
+.own-character.character-open .character-use,
+.own-character.character-selecting .character-use {
   display: block;
+}
+.character-selecting .character-use {
+  background: #31495a;
+  color: #fff;
 }
 .character-use:disabled {
   opacity: 0.55;
@@ -1406,6 +1411,21 @@
 .action-bar button:disabled {
   opacity: 0.35;
   cursor: default;
+}
+.detector-active-indicator {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 10px);
+  transform: translateX(-50%);
+  padding: 8px 14px;
+  border: 1px solid #ffb020;
+  border-radius: 12px;
+  background: #0b1620;
+  box-shadow: 0 4px 12px #0007;
+  color: #ffb020;
+  font-size: 15px;
+  font-weight: 800;
+  white-space: nowrap;
 }
 .you-chip {
   display: flex;
