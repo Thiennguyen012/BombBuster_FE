@@ -18,6 +18,8 @@ export default function Lobby() {
   } = useGameStore();
   const [roomCodeInput, setRoomCodeInput] = useState("");
   const [codeFocused, setCodeFocused] = useState(false);
+  const [codeCaret, setCodeCaret] = useState(0);
+  const [clickedCodeCell, setClickedCodeCell] = useState<number | null>(null);
   const [joinAttempted, setJoinAttempted] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
   const displayedError = localError || error;
@@ -79,8 +81,8 @@ export default function Lobby() {
               fill="#ffad12"
             />
             <rect x="32" y="18" width="18" height="12" rx="3" fill="#536670" />
-            <circle cx="40" cy="52" r="31" fill="#ee3635" />
-            <circle cx="29" cy="40" r="7" fill="#ff7772" />
+            <circle cx="40" cy="52" r="31" fill="#151d24" />
+            <circle cx="29" cy="40" r="7" fill="#53616c" />
             <circle cx="31" cy="53" r="2.5" fill="white" />
             <circle cx="48" cy="53" r="2.5" fill="white" />
             <path
@@ -138,7 +140,19 @@ export default function Lobby() {
             >
               <div className="lobby-code-cells" aria-hidden="true">
                 {Array.from({ length: CODE_LENGTH }, (_, index) => (
-                  <span key={index}>{roomCodeInput[index] || ""}</span>
+                  <span
+                    key={index}
+                    className={
+                      codeFocused &&
+                      index ===
+                        (clickedCodeCell ??
+                          Math.min(codeCaret, CODE_LENGTH - 1))
+                        ? `lobby-code-caret ${roomCodeInput[index] ? (clickedCodeCell !== null || codeCaret === CODE_LENGTH ? "lobby-code-caret-after" : "lobby-code-caret-before") : ""}`
+                        : undefined
+                    }
+                  >
+                    {roomCodeInput[index] || ""}
+                  </span>
                 ))}
               </div>
               <label className="lobby-sr-only" htmlFor="lobby-room-code">
@@ -149,16 +163,87 @@ export default function Lobby() {
                 aria-describedby={displayedError ? "lobby-error" : undefined}
                 value={roomCodeInput}
                 onChange={(event) => {
-                  setRoomCodeInput(
-                    event.target.value
+                  setClickedCodeCell(null);
+                  const input = event.target;
+                  const cursor = input.selectionStart ?? input.value.length;
+                  const normalize = (value: string) =>
+                    value
                       .toUpperCase()
                       .replace(/[^A-Z0-9]/g, "")
-                      .slice(0, CODE_LENGTH),
-                  );
+                      .slice(0, CODE_LENGTH);
+                  const value = normalize(input.value);
+                  const nextCaret = normalize(
+                    input.value.slice(0, cursor),
+                  ).length;
+                  setRoomCodeInput(value);
+                  setCodeCaret(nextCaret);
+                  requestAnimationFrame(() => {
+                    if (document.activeElement === input) {
+                      input.setSelectionRange(nextCaret, nextCaret);
+                      setCodeCaret(nextCaret);
+                    }
+                  });
                   clearFeedback();
                 }}
                 onFocus={() => setCodeFocused(true)}
-                onBlur={() => setCodeFocused(false)}
+                onBlur={() => {
+                  setCodeFocused(false);
+                  setClickedCodeCell(null);
+                }}
+                onKeyDown={(event) => {
+                  if (
+                    (event.key === "ArrowLeft" || event.key === "ArrowRight") &&
+                    !event.shiftKey &&
+                    !event.ctrlKey &&
+                    !event.metaKey &&
+                    !event.altKey
+                  ) {
+                    event.preventDefault();
+                    const current =
+                      clickedCodeCell ?? Math.min(codeCaret, CODE_LENGTH - 1);
+                    const next = Math.max(
+                      0,
+                      Math.min(
+                        CODE_LENGTH - 1,
+                        current + (event.key === "ArrowLeft" ? -1 : 1),
+                      ),
+                    );
+                    const position = Math.min(
+                      roomCodeInput.length,
+                      next + (roomCodeInput[next] ? 1 : 0),
+                    );
+                    event.currentTarget.setSelectionRange(position, position);
+                    setCodeCaret(position);
+                    setClickedCodeCell(roomCodeInput[next] ? next : null);
+                    return;
+                  }
+                  setClickedCodeCell(null);
+                }}
+                onSelect={(event) =>
+                  setCodeCaret(event.currentTarget.selectionStart ?? 0)
+                }
+                onClick={(event) => {
+                  const input = event.currentTarget;
+                  const bounds = input.getBoundingClientRect();
+                  if (!bounds.width) return;
+                  const clicked = Math.min(
+                    CODE_LENGTH - 1,
+                    Math.max(
+                      0,
+                      Math.floor(
+                        ((event.clientX - bounds.left) / bounds.width) *
+                          CODE_LENGTH,
+                      ),
+                    ),
+                  );
+                  const position = Math.min(
+                    roomCodeInput.length,
+                    clicked + (roomCodeInput[clicked] ? 1 : 0),
+                  );
+                  input.setSelectionRange(position, position);
+                  setCodeCaret(position);
+                  setClickedCodeCell(roomCodeInput[clicked] ? clicked : null);
+                }}
                 autoComplete="off"
                 autoCapitalize="characters"
                 spellCheck={false}
@@ -176,6 +261,16 @@ export default function Lobby() {
               VÀO <span aria-hidden="true">→</span>
             </button>
           </form>
+          {isLoading && (
+            <p className="lobby-hint" role="status">
+              Đang xử lý...
+            </p>
+          )}
+          {!validName && roomCodeInput.length === CODE_LENGTH && !isLoading && (
+            <p className="lobby-hint" role="status">
+              Nhập tên của bạn để vào phòng.
+            </p>
+          )}
           {displayedError && (
             <p id="lobby-error" className="lobby-error" role="alert">
               {isRoomMissing ? "Không tìm thấy phòng" : displayedError}

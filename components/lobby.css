@@ -36,7 +36,7 @@
   line-height: 1.05;
   letter-spacing: 0.035em;
   font-weight: 800;
-  text-shadow: 0 6px 0 #be211b;
+  text-shadow: 0 6px 0 #000;
 }
 .lobby-card {
   width: min(100%, 506px);
@@ -147,6 +147,7 @@
   height: 74px;
 }
 .lobby-code-cells span {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -158,8 +159,23 @@
   font-size: 29px;
   font-weight: 800;
 }
-.lobby-code-focused .lobby-code-cells span {
+.lobby-code-focused .lobby-code-cells .lobby-code-caret {
   border-color: #b57b1e;
+}
+.lobby-code-caret::after {
+  position: absolute;
+  left: 50%;
+  width: 2px;
+  height: 30px;
+  background: #ffae16;
+  content: "";
+}
+.lobby-code-caret-before::after {
+  left: 15%;
+}
+.lobby-code-caret-after::after {
+  left: auto;
+  right: 15%;
 }
 .lobby-code-error .lobby-code-cells span {
   border-color: #eb383a;
@@ -186,6 +202,13 @@
   margin: 10px 0 0;
   text-align: center;
   color: #ff6565;
+  font-size: 15px;
+  font-weight: 800;
+}
+.lobby-hint {
+  margin: 10px 0 0;
+  text-align: center;
+  color: #a8bac8;
   font-size: 15px;
   font-weight: 800;
 }

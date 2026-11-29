@@ -46,6 +46,75 @@ describe("Lobby Component", () => {
     expect(joinRoom).toHaveBeenCalledWith("AB12CD", "An");
   });
 
+  it("moves the visible cursor to the next cell after typing", () => {
+    render(<Lobby />);
+    const input = screen.getByLabelText("Mã phòng (6 ký tự)");
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: "1", selectionStart: 1 } });
+    const cells = input.parentElement!.querySelectorAll(
+      ".lobby-code-cells span",
+    );
+    expect(cells[1]).toHaveClass("lobby-code-caret");
+  });
+
+  it("shows the caret at the selected position when moving back", () => {
+    render(<Lobby />);
+    const input = screen.getByLabelText(
+      "Mã phòng (6 ký tự)",
+    ) as HTMLInputElement;
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: "2", selectionStart: 1 } });
+    input.setSelectionRange(0, 0);
+    fireEvent.select(input);
+    const cells = input.parentElement!.querySelectorAll(
+      ".lobby-code-cells span",
+    );
+    expect(cells[0]).toHaveClass("lobby-code-caret", "lobby-code-caret-before");
+  });
+
+  it("places the cursor after a filled cell when clicking or navigating back", () => {
+    render(<Lobby />);
+    const input = screen.getByLabelText(
+      "Mã phòng (6 ký tự)",
+    ) as HTMLInputElement;
+    vi.spyOn(input, "getBoundingClientRect").mockReturnValue({
+      left: 0,
+      width: 600,
+    } as DOMRect);
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: "2", selectionStart: 1 } });
+    fireEvent.click(input, { clientX: 30 });
+    const cells = input.parentElement!.querySelectorAll(
+      ".lobby-code-cells span",
+    );
+    expect(input.selectionStart).toBe(1);
+    expect(cells[0]).toHaveClass("lobby-code-caret-after");
+    fireEvent.keyDown(input, { key: "ArrowRight" });
+    fireEvent.keyDown(input, { key: "ArrowLeft" });
+    expect(input.selectionStart).toBe(1);
+    expect(cells[0]).toHaveClass("lobby-code-caret-after");
+  });
+
+  it("explains that a nickname is required when the code is complete", () => {
+    render(<Lobby />);
+    fireEvent.change(screen.getByLabelText("Mã phòng (6 ký tự)"), {
+      target: { value: "U33C88" },
+    });
+    expect(
+      screen.getByRole("button", { name: "Tham gia phòng" }),
+    ).toBeDisabled();
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Nhập tên của bạn để vào phòng.",
+    );
+    fireEvent.change(screen.getByLabelText("Tên của bạn"), {
+      target: { value: "An" },
+    });
+    expect(
+      screen.getByRole("button", { name: "Tham gia phòng" }),
+    ).toBeEnabled();
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+
   it("displays a missing room error and clears it when the code changes", () => {
     const joinRoom = vi.fn().mockImplementation(async () => {
       useGameStore.setState({ error: "ROOM_NOT_FOUND" });
