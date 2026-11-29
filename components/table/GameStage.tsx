@@ -615,18 +615,24 @@ export function ClaimPopover({
   return (
     <div className={`claim-popover ${className}`} data-testid="claim-popover">
       <div className="claim-grid">
-        {claims.map((claim) => (
-          <button
-            type="button"
-            key={claim}
-            className={`claim-chip ${selected === claim ? "claim-active" : ""}`}
-            onClick={() => onClaim(claim)}
-            aria-label={claim === "yellow" ? "Vàng" : `Giá trị ${claim}`}
-            data-testid={`claim-${claim}`}
-          >
-            {claim === "yellow" ? <i /> : claim}
-          </button>
-        ))}
+        {[...claims]
+          .sort((a, b) => {
+            const aValue = a === "yellow" ? Infinity : Number(a);
+            const bValue = b === "yellow" ? Infinity : Number(b);
+            return aValue - bValue;
+          })
+          .map((claim) => (
+            <button
+              type="button"
+              key={claim}
+              className={`claim-chip ${selected === claim ? "claim-active" : ""}`}
+              onClick={() => onClaim(claim)}
+              aria-label={claim === "yellow" ? "Vàng" : `Giá trị ${claim}`}
+              data-testid={`claim-${claim}`}
+            >
+              {claim === "yellow" ? <i /> : claim}
+            </button>
+          ))}
       </div>
       <button
         type="button"

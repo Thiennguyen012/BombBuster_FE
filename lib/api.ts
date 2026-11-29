@@ -84,6 +84,17 @@ export async function getRoom(
   return request<RoomDetails>(`/api/rooms/${code.toUpperCase()}`, {}, token);
 }
 
+export async function recordRoomActivity(
+  code: string,
+  token: string,
+): Promise<void> {
+  await request(
+    `/api/rooms/${code.toUpperCase()}/activity`,
+    { method: "POST" },
+    token,
+  );
+}
+
 export async function checkRoomSession(
   code: string,
   token: string,

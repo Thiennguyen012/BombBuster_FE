@@ -3,6 +3,7 @@
 import React, { useEffect } from "react";
 import { useGameStore } from "../store/gameStore";
 import { readSessions, STORAGE_KEY } from "../lib/savedSessions";
+import { useRoomActivity } from "../lib/useRoomActivity";
 import Lobby from "../components/Lobby";
 import WaitingRoom from "../components/WaitingRoom";
 import GameBoard from "../components/GameBoard";
@@ -14,10 +15,12 @@ export default function Home() {
     restoreSession,
     discardSavedSession,
     token,
+    roomCode,
     roomNotice,
     clearRoomNotice,
     resetRoom,
   } = useGameStore();
+  useRoomActivity(roomCode, token);
   useEffect(() => {
     void restoreSession();
   }, [restoreSession]);
