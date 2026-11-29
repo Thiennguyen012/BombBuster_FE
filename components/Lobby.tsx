@@ -1,0 +1,188 @@
+﻿"use client";
+
+import React, { useState } from "react";
+import { useGameStore } from "../store/gameStore";
+import "./lobby.css";
+
+const CODE_LENGTH = 6;
+
+export default function Lobby() {
+  const {
+    nickname,
+    setNickname,
+    createRoom,
+    joinRoom,
+    isLoading,
+    error,
+    clearError,
+  } = useGameStore();
+  const [roomCodeInput, setRoomCodeInput] = useState("");
+  const [codeFocused, setCodeFocused] = useState(false);
+  const [joinAttempted, setJoinAttempted] = useState(false);
+  const [localError, setLocalError] = useState<string | null>(null);
+  const displayedError = localError || error;
+  const isRoomMissing =
+    joinAttempted &&
+    (error === "ROOM_NOT_FOUND" || error === "Không tìm thấy phòng");
+  const validName = nickname.trim().length > 0;
+
+  const clearFeedback = () => {
+    clearError();
+    setLocalError(null);
+    setJoinAttempted(false);
+  };
+  const handleCreateRoom = async (event: React.FormEvent) => {
+    event.preventDefault();
+    clearFeedback();
+    if (!validName || isLoading) return;
+    try {
+      await createRoom(nickname.trim());
+    } catch {
+      /* The store reports the error. */
+    }
+  };
+  const handleJoinRoom = async (event: React.FormEvent) => {
+    event.preventDefault();
+    clearError();
+    setLocalError(null);
+    setJoinAttempted(true);
+    if (!validName || roomCodeInput.length !== CODE_LENGTH || isLoading) return;
+    try {
+      await joinRoom(roomCodeInput, nickname.trim());
+    } catch {
+      /* The store reports the error. */
+    }
+  };
+
+  return (
+    <div className="lobby-page">
+      <div
+        className="lobby-decoration lobby-decoration-top"
+        aria-hidden="true"
+      />
+      <div
+        className="lobby-decoration lobby-decoration-bottom"
+        aria-hidden="true"
+      />
+      <div className="lobby-content">
+        <header className="lobby-header">
+          <svg className="lobby-bomb" viewBox="0 0 84 90" aria-hidden="true">
+            <path
+              d="M43 25c-1-12 3-18 13-19"
+              fill="none"
+              stroke="#81929b"
+              strokeWidth="5"
+              strokeLinecap="round"
+            />
+            <path
+              d="m64 1 2 6 6 1-5 4 1 6-5-3-5 3 1-6-4-4 6-1z"
+              fill="#ffad12"
+            />
+            <rect x="32" y="18" width="18" height="12" rx="3" fill="#536670" />
+            <circle cx="40" cy="52" r="31" fill="#ee3635" />
+            <circle cx="29" cy="40" r="7" fill="#ff7772" />
+            <circle cx="31" cy="53" r="2.5" fill="white" />
+            <circle cx="48" cy="53" r="2.5" fill="white" />
+            <path
+              d="M32 63q8 7 16 0"
+              fill="none"
+              stroke="white"
+              strokeWidth="3"
+              strokeLinecap="round"
+            />
+          </svg>
+          <h1>BOMB BUSTERS</h1>
+        </header>
+        <div className="lobby-card">
+          <label className="lobby-name">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="7" r="4" />
+              <path d="M4 21c0-4 3.5-7 8-7s8 3 8 7" />
+            </svg>
+            <span className="lobby-sr-only">Tên của bạn</span>
+            <input
+              value={nickname}
+              onChange={(event) => {
+                setNickname(event.target.value);
+                clearFeedback();
+              }}
+              placeholder="Tên của bạn"
+              autoComplete="nickname"
+              maxLength={20}
+            />
+          </label>
+          <form onSubmit={handleCreateRoom}>
+            <button
+              className="lobby-create"
+              type="submit"
+              aria-label="Tạo phòng mới"
+              disabled={!validName || isLoading}
+            >
+              {isLoading ? (
+                "ĐANG XỬ LÝ..."
+              ) : (
+                <>
+                  <span aria-hidden="true">＋</span> TẠO PHÒNG
+                </>
+              )}
+            </button>
+          </form>
+          <div className="lobby-divider">
+            <span />
+            hoặc
+            <span />
+          </div>
+          <form className="lobby-join-form" onSubmit={handleJoinRoom}>
+            <div
+              className={`lobby-code ${codeFocused ? "lobby-code-focused" : ""} ${isRoomMissing ? "lobby-code-error" : ""}`}
+            >
+              <div className="lobby-code-cells" aria-hidden="true">
+                {Array.from({ length: CODE_LENGTH }, (_, index) => (
+                  <span key={index}>{roomCodeInput[index] || ""}</span>
+                ))}
+              </div>
+              <label className="lobby-sr-only" htmlFor="lobby-room-code">
+                Mã phòng (6 ký tự)
+              </label>
+              <input
+                id="lobby-room-code"
+                aria-describedby={displayedError ? "lobby-error" : undefined}
+                value={roomCodeInput}
+                onChange={(event) => {
+                  setRoomCodeInput(
+                    event.target.value
+                      .toUpperCase()
+                      .replace(/[^A-Z0-9]/g, "")
+                      .slice(0, CODE_LENGTH),
+                  );
+                  clearFeedback();
+                }}
+                onFocus={() => setCodeFocused(true)}
+                onBlur={() => setCodeFocused(false)}
+                autoComplete="off"
+                autoCapitalize="characters"
+                spellCheck={false}
+                maxLength={CODE_LENGTH}
+              />
+            </div>
+            <button
+              className="lobby-join"
+              aria-label="Tham gia phòng"
+              type="submit"
+              disabled={
+                !validName || roomCodeInput.length !== CODE_LENGTH || isLoading
+              }
+            >
+              VÀO <span aria-hidden="true">→</span>
+            </button>
+          </form>
+          {displayedError && (
+            <p id="lobby-error" className="lobby-error" role="alert">
+              {isRoomMissing ? "Không tìm thấy phòng" : displayedError}
+            </p>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,128 @@
+export type WireColor = "blue" | "red" | "yellow";
+
+export type WireState = "hidden" | "info" | "cut" | "revealedRed";
+
+export type SlotRef = {
+  playerId: string;
+  standIndex: number;
+  slotIndex: number;
+};
+
+export type ProjectedSlot = {
+  slotIndex: number;
+  state: WireState;
+  color?: WireColor;
+  value?: number | string;
+  sortKey?: number;
+  infoToken?: number | string;
+};
+
+export type ProjectedPlayer = {
+  id: string;
+  isCaptain: boolean;
+  personalEquipmentUsed: boolean;
+  stands: ProjectedSlot[][];
+};
+
+export type BoardMarker = {
+  color: string;
+  position: number;
+  known: boolean;
+};
+
+export type EquipmentSlot = {
+  id: string;
+  unlockValue: number | null;
+  status: string;
+};
+
+export type DetonatorDial = {
+  index: number;
+  skullIndex: number;
+};
+
+export type BoardProjection = {
+  markers: BoardMarker[];
+  validation: number[];
+  equipment: EquipmentSlot[];
+  dial: DetonatorDial;
+};
+
+export type LegalActions = {
+  placeInitialInfo?: Array<{ standIndex: number; slotIndex: number }>;
+  detectorChoices?: Array<{ standIndex: number; slotIndex: number }>;
+  dualClaims?: Array<number | string>;
+  soloClaims?: Array<number | string>;
+  revealRed?: boolean;
+  doubleDetector?: boolean;
+};
+
+export type GameStatus = "setup" | "playing" | "won" | "lost";
+
+export type GameProjection = {
+  status: GameStatus;
+  activePlayerId: string;
+  players: ProjectedPlayer[];
+  board: BoardProjection;
+  legalActions: LegalActions;
+};
+
+export type RoomPlayer = {
+  id: string;
+  nickname: string;
+  ready?: boolean;
+};
+
+export type MissionSummary = {
+  id: string;
+  shortLabel: string;
+  title: string;
+  tier: string;
+  implemented: boolean;
+  blueCount: number;
+  redCount: number;
+  yellowCount: number;
+  equipmentCount: number | string;
+  specialRules: string[];
+  minPlayers: number;
+  maxPlayers: number;
+};
+
+export type DisconnectedPlayer = {
+  playerId: string;
+  nickname: string;
+  disconnectedAt: string;
+  reconnectDeadline: string;
+  remainingSeconds: number;
+};
+
+export type RoomDetails = {
+  roomId: number;
+  code: string;
+  hostId: string;
+  selectedMission?: string;
+  readyCountdownEndsAt?: string | null;
+  players: RoomPlayer[];
+  gameId: number | null;
+  disconnectedPlayers?: DisconnectedPlayer[];
+  gameCancelledReason?: string;
+};
+
+export type ActionType =
+  | "PLACE_INITIAL_INFO"
+  | "DUAL_CUT"
+  | "SOLO_CUT"
+  | "REVEAL_RED"
+  | "USE_EQUIPMENT"
+  | "USE_PERSONAL_EQUIPMENT"
+  | "RESOLVE_DETECTOR";
+
+export type ActionPayload = {
+  type: ActionType;
+  version: number;
+  idempotencyKey: string;
+  claim?: number | string;
+  target?: SlotRef;
+  ownWire?: SlotRef;
+  slots?: SlotRef[];
+};

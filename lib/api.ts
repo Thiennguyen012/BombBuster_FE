@@ -1,0 +1,237 @@
+import {
+  ActionPayload,
+  GameProjection,
+  MissionSummary,
+  RoomDetails,
+} from "../types/game";
+
+const BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+
+export class ApiError extends Error {
+  code: string;
+  status: number;
+
+  constructor(message: string, code: string, status: number) {
+    super(message);
+    this.name = "ApiError";
+    this.code = code;
+    this.status = status;
+  }
+}
+
+async function request<T>(
+  endpoint: string,
+  options: RequestInit = {},
+  token?: string,
+): Promise<T> {
+  const headers = new Headers(options.headers || {});
+  headers.set("Content-Type", "application/json");
+  headers.set("Accept", "application/json");
+
+  if (token) {
+    headers.set("Authorization", `Bearer ${token}`);
+  }
+
+  const response = await fetch(`${BASE_URL}${endpoint}`, {
+    ...options,
+    headers,
+  });
+
+  const data = await response.json().catch(() => ({}));
+
+  if (!response.ok) {
+    const errorCode = (data && data.code) || "UNKNOWN_ERROR";
+    const errorMessage =
+      (data && data.message) || errorCode || "Yêu cầu thất bại";
+    throw new ApiError(errorMessage, errorCode, response.status);
+  }
+
+  return data as T;
+}
+
+export type AuthResponse = {
+  roomId: number;
+  code: string;
+  playerId: string;
+  token: string;
+};
+
+export async function createRoom(nickname: string): Promise<AuthResponse> {
+  return request<AuthResponse>("/api/rooms", {
+    method: "POST",
+    body: JSON.stringify({ nickname }),
+  });
+}
+
+export async function joinRoom(
+  code: string,
+  nickname: string,
+): Promise<AuthResponse> {
+  return request<AuthResponse>(`/api/rooms/${code.toUpperCase()}/join`, {
+    method: "POST",
+    body: JSON.stringify({ nickname }),
+  });
+}
+
+export async function getMissions(): Promise<{ missions: MissionSummary[] }> {
+  return request<{ missions: MissionSummary[] }>("/api/missions");
+}
+
+export async function getRoom(
+  code: string,
+  token: string,
+): Promise<RoomDetails> {
+  return request<RoomDetails>(`/api/rooms/${code.toUpperCase()}`, {}, token);
+}
+
+export async function checkRoomSession(
+  code: string,
+  token: string,
+): Promise<{ roomId: number }> {
+  return request(`/api/rooms/${code.toUpperCase()}/session`, {}, token);
+}
+
+export async function selectMission(
+  code: string,
+  mission: string,
+  token: string,
+): Promise<RoomDetails> {
+  return request<RoomDetails>(
+    `/api/rooms/${code.toUpperCase()}/mission`,
+    {
+      method: "POST",
+      body: JSON.stringify({ mission }),
+    },
+    token,
+  );
+}
+
+export async function setReady(
+  code: string,
+  ready: boolean,
+  token: string,
+): Promise<RoomDetails> {
+  return request<RoomDetails>(
+    `/api/rooms/${code.toUpperCase()}/ready`,
+    {
+      method: "POST",
+      body: JSON.stringify({ ready }),
+    },
+    token,
+  );
+}
+
+export async function kickPlayer(
+  code: string,
+  playerId: string,
+  token: string,
+): Promise<RoomDetails> {
+  return request<RoomDetails>(
+    `/api/rooms/${code.toUpperCase()}/kick`,
+    {
+      method: "POST",
+      body: JSON.stringify({ playerId }),
+    },
+    token,
+  );
+}
+
+export async function transferHost(
+  code: string,
+  playerId: string,
+  token: string,
+): Promise<RoomDetails> {
+  return request<RoomDetails>(
+    `/api/rooms/${code.toUpperCase()}/transfer-host`,
+    {
+      method: "POST",
+      body: JSON.stringify({ playerId }),
+    },
+    token,
+  );
+}
+
+export async function leaveRoom(code: string, token: string): Promise<void> {
+  await request(
+    `/api/rooms/${code.toUpperCase()}/leave`,
+    { method: "POST" },
+    token,
+  );
+}
+
+export function disconnectRoom(code: string, token: string): void {
+  try {
+    void fetch(`${BASE_URL}/api/rooms/${code.toUpperCase()}/disconnect`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      keepalive: true,
+    });
+  } catch {
+    // Ignore unload network errors
+  }
+}
+
+export async function disbandRoom(code: string, token: string): Promise<void> {
+  await request(
+    `/api/rooms/${code.toUpperCase()}`,
+    { method: "DELETE" },
+    token,
+  );
+}
+
+export async function startGame(
+  code: string,
+  mission: string,
+  token: string,
+): Promise<{ gameId: number; version: number }> {
+  return request<{ gameId: number; version: number }>(
+    `/api/rooms/${code.toUpperCase()}/start`,
+    {
+      method: "POST",
+      body: JSON.stringify({ mission }),
+    },
+    token,
+  );
+}
+
+export async function getGameState(
+  gameId: number,
+  token: string,
+): Promise<{ gameId: number; version: number; state: GameProjection }> {
+  return request<{ gameId: number; version: number; state: GameProjection }>(
+    `/api/games/${gameId}/state`,
+    {},
+    token,
+  );
+}
+
+export async function sendGameAction(
+  gameId: number,
+  payload: ActionPayload,
+  token: string,
+): Promise<{
+  gameId: number;
+  version: number;
+  state: GameProjection;
+  replayed?: boolean;
+  resultVersion?: number;
+}> {
+  return request<{
+    gameId: number;
+    version: number;
+    state: GameProjection;
+    replayed?: boolean;
+    resultVersion?: number;
+  }>(
+    `/api/games/${gameId}/actions`,
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    },
+    token,
+  );
+}
