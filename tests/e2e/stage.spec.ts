@@ -2,6 +2,61 @@ import { test, expect } from "@playwright/test";
 import path from "node:path";
 
 test.describe("single-screen table", () => {
+  test("fills a wide screen and keeps the right player name inside it", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1920, height: 900 });
+    await page.goto("/dev/table");
+    const stage = page.getByTestId("game-stage");
+    const chip = page.locator(".seat-right .seat-chip");
+    await chip
+      .locator(".seat-identity > span")
+      .nth(1)
+      .evaluate((element) => {
+        element.textContent = "Thuhincute tên rất dài";
+      });
+    const bounds = await stage.boundingBox();
+    const chipBounds = await chip.boundingBox();
+    expect(bounds).not.toBeNull();
+    expect(chipBounds).not.toBeNull();
+    expect(bounds!.width).toBeCloseTo(1920, 0);
+    expect(chipBounds!.x).toBeGreaterThanOrEqual(0);
+    expect(chipBounds!.x + chipBounds!.width).toBeLessThanOrEqual(1920);
+  });
+
+  test("keeps stands separated on a wide screen for two to five players", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1920, height: 900 });
+    await page.goto("/dev/table");
+    for (const count of [2, 3, 4, 5]) {
+      await page.getByTestId(`preview-${count}`).click();
+      const rails = await page.locator(".seat-stands").evaluateAll((elements) =>
+        elements.map((element) => {
+          const rect = element.getBoundingClientRect();
+          return {
+            left: rect.left,
+            right: rect.right,
+            top: rect.top,
+            bottom: rect.bottom,
+          };
+        }),
+      );
+      expect(rails).toHaveLength(count);
+      for (let i = 0; i < rails.length; i++) {
+        for (let j = i + 1; j < rails.length; j++) {
+          const a = rails[i],
+            b = rails[j];
+          expect(
+            a.left < b.right &&
+              a.right > b.left &&
+              a.top < b.bottom &&
+              a.bottom > b.top,
+          ).toBe(false);
+        }
+      }
+    }
+  });
   for (const viewport of [
     { width: 1280, height: 720 },
     { width: 1440, height: 900 },

@@ -121,12 +121,29 @@ export function FlagToken({ value }: { value: number | string }) {
   );
 }
 
+function visibleWireKey(slot: TableTileModel): string | null {
+  if (!slot.isViewer && !slot.isCut) {
+    return typeof slot.infoToken === "number" ? `blue:${slot.infoToken}` : null;
+  }
+  if (slot.color === "blue" && typeof slot.value === "number")
+    return `blue:${slot.value}`;
+  if (
+    (slot.color === "red" || slot.color === "yellow") &&
+    typeof slot.sortKey === "number"
+  ) {
+    return `${slot.color}:${slot.sortKey.toFixed(1)}`;
+  }
+  return null;
+}
+
 export function WireTile({
   slot,
   onClick,
+  onWireHover,
 }: {
   slot: TableTileModel;
   onClick: () => void;
+  onWireHover?: (key: string | null) => void;
 }) {
   if (slot.isCut)
     return (
@@ -155,6 +172,10 @@ export function WireTile({
       type="button"
       className={`wire-tile ${showFace ? "wire-face" : "wire-back"} ${slot.isMatchingClaim ? "wire-candidate" : ""} ${slot.isInitialInfoOption ? "wire-setup-option" : ""} ${slot.isDetectorChoice ? "wire-detector-choice" : ""} ${selected ? "wire-selected" : ""} ${slot.isPendingCut ? "wire-pending-cut" : ""}`}
       onClick={onClick}
+      onMouseEnter={() => onWireHover?.(visibleWireKey(slot))}
+      onMouseLeave={() => onWireHover?.(null)}
+      onFocus={() => onWireHover?.(visibleWireKey(slot))}
+      onBlur={() => onWireHover?.(null)}
       aria-label={label}
       title={label}
       data-testid={`wire-${slot.playerId}-${slot.standIndex}-${slot.slotIndex}`}
@@ -216,6 +237,8 @@ export function StandRail({
   setupBusy,
   pendingActor,
   pendingClaim,
+  hoveredWire,
+  onWireHover,
 }: {
   stand: StandModel;
   onTile: (slot: TableTileModel) => void;
@@ -223,6 +246,8 @@ export function StandRail({
   setupBusy?: boolean;
   pendingActor?: PlayerStationModel;
   pendingClaim?: number | string;
+  hoveredWire?: string | null;
+  onWireHover?: (key: string | null) => void;
 }) {
   return (
     <div className="stand-rail" data-testid={`stand-${stand.standIndex}`}>
@@ -233,7 +258,11 @@ export function StandRail({
             key={slot.slotIndex}
             data-testid={`cell-${slot.playerId}-${slot.standIndex}-${slot.slotIndex}`}
           >
-            <WireTile slot={slot} onClick={() => onTile(slot)} />
+            <WireTile
+              slot={slot}
+              onClick={() => onTile(slot)}
+              onWireHover={onWireHover}
+            />
             {slot.isPendingCut &&
               pendingActor &&
               pendingClaim !== undefined && (
@@ -272,8 +301,15 @@ export function StandRail({
               )}
             {slot.isCut && (
               <span
-                className="cut-position"
+                className={`cut-position ${hoveredWire !== null && hoveredWire !== undefined && visibleWireKey(slot) === hoveredWire ? "cut-position-matching" : ""}`}
                 data-testid={`cut-wire-${slot.playerId}-${slot.standIndex}-${slot.slotIndex}`}
+                role="img"
+                aria-label={`Dây đã hạ ${slot.color === "blue" ? (slot.value ?? "") : typeof slot.sortKey === "number" ? slot.sortKey.toFixed(1) : ""}`}
+                tabIndex={0}
+                onMouseEnter={() => onWireHover?.(visibleWireKey(slot))}
+                onMouseLeave={() => onWireHover?.(null)}
+                onFocus={() => onWireHover?.(visibleWireKey(slot))}
+                onBlur={() => onWireHover?.(null)}
               >
                 <span className="cut-mini">
                   {(slot.color === "blue" ||
@@ -319,6 +355,8 @@ export function Seat({
   pendingActor,
   pendingClaim,
   pendingTarget,
+  hoveredWire,
+  onWireHover,
 }: {
   station: PlayerStationModel;
   onTile: (slot: TableTileModel) => void;
@@ -327,6 +365,8 @@ export function Seat({
   pendingActor?: PlayerStationModel;
   pendingClaim?: number | string;
   pendingTarget?: boolean;
+  hoveredWire?: string | null;
+  onWireHover?: (key: string | null) => void;
 }) {
   const [characterOpen, setCharacterOpen] = useState(false);
   return (
@@ -375,6 +415,8 @@ export function Seat({
             setupBusy={setupBusy}
             pendingActor={pendingActor}
             pendingClaim={pendingClaim}
+            hoveredWire={hoveredWire}
+            onWireHover={onWireHover}
           />
         ))}
       </div>
@@ -946,6 +988,7 @@ export function ResultOverlay({
 }
 
 export default function GameStage(props: StageProps) {
+  const [hoveredWire, setHoveredWire] = useState<string | null>(null);
   const [size, setSize] = useState({ width: 1440, height: 900 });
   const viewportRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -1003,6 +1046,7 @@ export default function GameStage(props: StageProps) {
   const scale = mobile
     ? Math.max(0.72, Math.min(size.width / 1440, size.height / 900))
     : Math.min(size.width / 1440, size.height / 900);
+  const stageWidth = mobile ? 1440 : Math.max(1440, size.width / scale);
   useEffect(() => {
     if (pendingRole !== "observer" || !stageRef.current) return;
     const frame = requestAnimationFrame(() => {
@@ -1012,7 +1056,7 @@ export default function GameStage(props: StageProps) {
       );
       if (!stage || !origin) return;
       const stageRect = stage.getBoundingClientRect();
-      const factor = stageRect.width / 1440;
+      const factor = stageRect.width / stageWidth;
       if (!factor) return;
       const start = origin.getBoundingClientRect();
       const x1 = (start.left + start.width / 2 - stageRect.left) / factor;
@@ -1030,7 +1074,7 @@ export default function GameStage(props: StageProps) {
       setPendingPaths(paths);
     });
     return () => cancelAnimationFrame(frame);
-  }, [pendingRole, props.pendingCut, props.model, size, scale]);
+  }, [pendingRole, props.pendingCut, props.model, size, scale, stageWidth]);
   useEffect(() => {
     if (!mobile || !viewportRef.current) return;
     const viewport = viewportRef.current;
@@ -1101,6 +1145,7 @@ export default function GameStage(props: StageProps) {
           className={`game-stage ${mobile ? "game-stage-mobile" : ""}`}
           data-testid="game-stage"
           style={{
+            width: stageWidth,
             transform: mobile
               ? `scale(${scale})`
               : `translate(-50%, -50%) scale(${scale})`,
@@ -1110,6 +1155,34 @@ export default function GameStage(props: StageProps) {
             inert={confirmLeave}
             aria-hidden={confirmLeave ? true : undefined}
           >
+            <AudioSettings>
+              <GameSounds
+                outcome={props.outcome}
+                status={props.model.status}
+                isViewerTurn={props.model.isViewerTurn}
+                turnReady={!props.overlay}
+              />
+              <GameMusic
+                active={
+                  props.model.status === "setup" ||
+                  props.model.status === "playing"
+                }
+              />
+              {props.onLeaveRoom &&
+                props.model.status !== "won" &&
+                props.model.status !== "lost" && (
+                  <button
+                    type="button"
+                    className="settings-leave"
+                    onClick={() => {
+                      setLeaveFailed(false);
+                      setConfirmLeave(true);
+                    }}
+                  >
+                    <Icon name="exit" /> Rời phòng
+                  </button>
+                )}
+            </AudioSettings>
             <div
               inert={
                 !!props.overlay ||
@@ -1124,20 +1197,6 @@ export default function GameStage(props: StageProps) {
                   : undefined
               }
             >
-              <AudioSettings>
-                <GameSounds
-                  outcome={props.outcome}
-                  status={props.model.status}
-                  isViewerTurn={props.model.isViewerTurn}
-                  turnReady={!props.overlay}
-                />
-                <GameMusic
-                  active={
-                    props.model.status === "setup" ||
-                    props.model.status === "playing"
-                  }
-                />
-              </AudioSettings>
               <div
                 className="turn-indicator"
                 data-testid="turn-indicator"
@@ -1173,6 +1232,8 @@ export default function GameStage(props: StageProps) {
                   pendingActor={pendingActor}
                   pendingClaim={props.pendingCut?.claim}
                   pendingTarget={pendingTarget?.id === station.id}
+                  hoveredWire={hoveredWire}
+                  onWireHover={setHoveredWire}
                 />
               ))}
               <Board
@@ -1187,6 +1248,8 @@ export default function GameStage(props: StageProps) {
                   pendingActor={pendingActor}
                   pendingClaim={props.pendingCut?.claim}
                   pendingTarget={pendingTarget?.id === props.model.viewer.id}
+                  hoveredWire={hoveredWire}
+                  onWireHover={setHoveredWire}
                   onConfirmSetup={
                     props.model.status === "setup" ? props.onConfirm : undefined
                   }
@@ -1230,7 +1293,7 @@ export default function GameStage(props: StageProps) {
               {pendingRole === "observer" && (
                 <svg
                   className="pending-path-overlay"
-                  viewBox="0 0 1440 900"
+                  viewBox={`0 0 ${stageWidth} 900`}
                   aria-hidden="true"
                   data-testid="pending-observer-path"
                 >
@@ -1389,23 +1452,6 @@ export default function GameStage(props: StageProps) {
             )}
             {props.overlay}
           </div>
-          {props.onLeaveRoom &&
-            props.model.status !== "won" &&
-            props.model.status !== "lost" &&
-            !confirmLeave && (
-              <button
-                type="button"
-                className="stage-leave"
-                aria-label="Rời phòng"
-                title="Rời phòng"
-                onClick={() => {
-                  setLeaveFailed(false);
-                  setConfirmLeave(true);
-                }}
-              >
-                <Icon name="exit" />
-              </button>
-            )}
           {confirmLeave && (
             <div
               className="leave-overlay"

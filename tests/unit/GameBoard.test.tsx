@@ -62,6 +62,61 @@ const projection: GameProjection = {
   },
 };
 
+describe("matching cut wires", () => {
+  it("highlights only matching public wires while hovering or focusing", () => {
+    const game: GameProjection = {
+      ...projection,
+      players: [
+        projection.players[0],
+        {
+          ...projection.players[1],
+          stands: [
+            [
+              { slotIndex: 0, state: "cut", color: "blue", value: 3 },
+              { slotIndex: 1, state: "cut", color: "blue", value: 5 },
+              { slotIndex: 2, state: "info", infoToken: 3 },
+              { slotIndex: 3, state: "hidden", color: "blue", value: 3 },
+            ],
+          ],
+        },
+      ],
+    };
+    const model = toTableViewModel(game, "p1", [], {
+      target: null,
+      ownWire: null,
+      detectorSlots: [],
+    });
+    render(
+      <GameStage
+        model={model}
+        mode="dual"
+        selectedClaim={null}
+        showClaims={false}
+        canConfirm={false}
+        onTile={vi.fn()}
+        onMode={vi.fn()}
+        onClaim={vi.fn()}
+        onConfirm={vi.fn()}
+        onReveal={vi.fn()}
+      />,
+    );
+    const matching = screen.getByTestId("cut-wire-p2-0-0");
+    const other = screen.getByTestId("cut-wire-p2-0-1");
+    const own = screen.getByTestId("wire-p1-0-0");
+    fireEvent.mouseEnter(own);
+    expect(matching).toHaveClass("cut-position-matching");
+    expect(other).not.toHaveClass("cut-position-matching");
+    fireEvent.mouseLeave(own);
+    expect(matching).not.toHaveClass("cut-position-matching");
+    fireEvent.mouseEnter(screen.getByTestId("wire-p2-0-3"));
+    expect(matching).not.toHaveClass("cut-position-matching");
+    fireEvent.focus(screen.getByTestId("wire-p2-0-2"));
+    expect(matching).toHaveClass("cut-position-matching");
+    fireEvent.blur(screen.getByTestId("wire-p2-0-2"));
+    expect(matching).not.toHaveClass("cut-position-matching");
+  });
+});
+
 describe("pending cut", () => {
   it("highlights the selected wire and lets only its owner reveal", () => {
     const pendingCut = {
@@ -368,6 +423,8 @@ describe("GameBoard", () => {
 
   it("asks before leaving and cancels without leaving the room", () => {
     render(<GameBoard />);
+    expect(screen.queryByRole("button", { name: "Rời phòng" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Cài đặt" }));
     fireEvent.click(screen.getByRole("button", { name: "Rời phòng" }));
     expect(
       screen.getByRole("alertdialog", { name: "Rời phòng chơi?" }),
@@ -380,6 +437,7 @@ describe("GameBoard", () => {
 
   it("leaves only after confirmation", async () => {
     render(<GameBoard />);
+    fireEvent.click(screen.getByRole("button", { name: "Cài đặt" }));
     fireEvent.click(screen.getByRole("button", { name: "Rời phòng" }));
     fireEvent.click(
       screen.getByRole("alertdialog").querySelector(".leave-confirm")!,
@@ -390,6 +448,7 @@ describe("GameBoard", () => {
   it("keeps the confirmation open if leaving fails", async () => {
     useGameStore.setState({ leaveRoom: vi.fn(async () => {}) });
     render(<GameBoard />);
+    fireEvent.click(screen.getByRole("button", { name: "Cài đặt" }));
     fireEvent.click(screen.getByRole("button", { name: "Rời phòng" }));
     fireEvent.click(
       screen.getByRole("alertdialog").querySelector(".leave-confirm")!,

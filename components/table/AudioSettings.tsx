@@ -36,7 +36,7 @@ export default function AudioSettings({ children }: { children: ReactNode }) {
         ref={trigger}
         type="button"
         className="audio-settings-trigger"
-        aria-label="Cài đặt âm thanh"
+        aria-label="Cài đặt"
         aria-expanded={open}
         aria-controls="audio-settings-panel"
         onClick={() => setOpen((value) => !value)}
@@ -59,7 +59,8 @@ export default function AudioSettings({ children }: { children: ReactNode }) {
         className="audio-settings-panel"
         hidden={!open}
       >
-        <strong>Cài đặt âm thanh</strong>
+        <strong>Cài đặt</strong>
+        <span className="audio-settings-section-label">Âm thanh</span>
         {children}
       </div>
     </div>

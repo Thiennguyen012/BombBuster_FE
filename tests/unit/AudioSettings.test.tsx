@@ -17,7 +17,7 @@ it("opens and closes settings without unmounting the audio controls", () => {
       <button>Ngoài bảng</button>
     </>,
   );
-  const trigger = screen.getByRole("button", { name: "Cài đặt âm thanh" });
+  const trigger = screen.getByRole("button", { name: "Cài đặt" });
   expect(trigger).toHaveAttribute("aria-expanded", "false");
   expect(screen.queryByRole("button", { name: "Nhạc nền" })).toBeNull();
   fireEvent.click(trigger);

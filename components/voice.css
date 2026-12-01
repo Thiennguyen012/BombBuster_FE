@@ -15,7 +15,7 @@
 }
 .comms-game {
   bottom: 24px;
-  flex-direction: column;
+  flex-direction: row;
 }
 .voice-panel,
 .voice-controls {
@@ -24,7 +24,7 @@
   gap: 10px;
 }
 .comms-game .voice-controls {
-  flex-direction: column;
+  flex-direction: row;
 }
 .comms-button {
   position: relative;
@@ -107,8 +107,27 @@
 }
 .comms-game .voice-detail {
   top: auto;
-  bottom: 0;
-  right: 60px;
+  bottom: calc(100% + 10px);
+  right: 0;
+}
+.comms-game .voice-panel > button {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 10px);
+  white-space: nowrap;
+}
+.comms-game .voice-panel:has(.voice-detail) > button {
+  bottom: calc(100% + 55px);
+}
+.comms-game .voice-panel > p {
+  top: auto;
+  bottom: calc(100% + 10px);
+}
+.comms-game .voice-panel:has(.voice-detail) > p {
+  bottom: calc(100% + 55px);
+}
+.comms-game .voice-panel:has(.voice-detail):has(> button) > p {
+  bottom: calc(100% + 100px);
 }
 .voice-detail button,
 .voice-panel > button {
@@ -159,8 +178,8 @@
 }
 .comms-game .chat-panel {
   top: auto;
-  bottom: 215px;
-  height: min(525px, calc(100dvh - 235px));
+  bottom: 100px;
+  height: min(525px, calc(100dvh - 115px));
 }
 .chat-panel header {
   display: flex;
@@ -302,7 +321,7 @@
     height: min(560px, calc(100dvh - 88px));
   }
   .comms-game .chat-panel {
-    bottom: 175px;
-    height: min(480px, calc(100dvh - 190px));
+    bottom: 72px;
+    height: min(480px, calc(100dvh - 88px));
   }
 }
