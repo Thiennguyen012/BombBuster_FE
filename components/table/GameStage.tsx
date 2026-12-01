@@ -167,15 +167,15 @@ export function WireTile({
     slot.isSelectedTarget || slot.isSelectedDetector || slot.isSelectedOwnWire;
   const label = slot.isDetectorChoice
     ? `Chọn dây của bạn, ô ${slot.slotIndex + 1}, để hoàn tất Máy dò kép`
-    : showFace
+    : slot.isViewer
       ? slot.isInitialInfoOption
         ? `Chọn dây của bạn, ô ${slot.slotIndex + 1}, để đặt Info token`
         : `Dây của bạn, ô ${slot.slotIndex + 1}`
-      : `Dây đồng đội, ô ${slot.slotIndex + 1}`;
+      : `Dây đồng đội, ô ${slot.slotIndex + 1}${slot.isPublicFace ? ", đã lật" : ""}`;
   return (
     <button
       type="button"
-      className={`wire-tile ${showFace ? "wire-face" : "wire-back"} ${slot.isMatchingClaim ? "wire-candidate" : ""} ${slot.isInitialInfoOption ? "wire-setup-option" : ""} ${slot.isDetectorChoice ? "wire-detector-choice" : ""} ${selected ? "wire-selected" : ""} ${slot.isPendingCut ? "wire-pending-cut" : ""}`}
+      className={`wire-tile ${showFace ? "wire-face" : "wire-back"} ${slot.isPublicFace && !slot.isViewer ? "wire-public-face" : ""} ${slot.isMatchingClaim ? "wire-candidate" : ""} ${slot.isInitialInfoOption ? "wire-setup-option" : ""} ${slot.isDetectorChoice ? "wire-detector-choice" : ""} ${selected ? "wire-selected" : ""} ${slot.isPendingCut ? "wire-pending-cut" : ""}`}
       onClick={onClick}
       onMouseEnter={() => onWireHover?.(visibleWireKey(slot))}
       onMouseLeave={() => onWireHover?.(null)}
@@ -993,7 +993,6 @@ export function ResultOverlay({
             ? "Đội của bạn đã hoàn thành nhiệm vụ."
             : "Nhiệm vụ thất bại."}
         </p>
-        <p>Tự động về phòng chờ sau 5 giây.</p>
         {onExit && (
           <button type="button" onClick={onExit} autoFocus>
             <Icon name="exit" /> Về phòng chờ

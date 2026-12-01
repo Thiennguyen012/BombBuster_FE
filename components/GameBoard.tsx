@@ -128,7 +128,6 @@ export default function GameBoard() {
     !!transition &&
     transition.until > transition.serverTime &&
     transition.until !== finishedTransition;
-  const waitForWonTransition = gameState?.status === "won" && isTransition;
   useEffect(() => {
     if (missions.length === 0) void fetchMissions();
   }, [missions.length, fetchMissions]);
@@ -149,21 +148,15 @@ export default function GameBoard() {
     if (gameState?.status === "lost") {
       const reveal = setTimeout(() => setLossPhase("all"), 1800);
       const result = setTimeout(() => setLossPhase("result"), 4200);
-      const leave = setTimeout(returnToRoom, 9200);
       return () => {
         clearTimeout(reveal);
         clearTimeout(result);
-        clearTimeout(leave);
       };
     }
-    if (gameState?.status === "won") {
-      if (waitForWonTransition) return;
-      const leave = setTimeout(returnToRoom, 5000);
-      return () => clearTimeout(leave);
-    }
+    if (gameState?.status === "won") return;
     const reset = setTimeout(() => setLossPhase("target"), 0);
     return () => clearTimeout(reset);
-  }, [gameState?.status, gameId, returnToRoom, waitForWonTransition]);
+  }, [gameState?.status, gameId]);
   const canSolo =
     gameState?.status === "playing" &&
     gameState.activePlayerId === playerId &&

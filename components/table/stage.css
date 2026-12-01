@@ -1209,6 +1209,83 @@
 .cut-mini i.wire-line-yellow {
   background: #ffc02f;
 }
+/* Revealed opposing wires fit the narrow top stands and horizontal side stands. */
+.seat-top .wire-public-face,
+.seat-top-left .wire-public-face,
+.seat-top-right .wire-public-face {
+  border-width: 2px;
+  border-radius: 6px;
+}
+.seat-top .wire-public-face .wire-number,
+.seat-top-left .wire-public-face .wire-number,
+.seat-top-right .wire-public-face .wire-number {
+  font-size: 12px;
+}
+.seat-top .wire-public-face .wire-number-special,
+.seat-top-left .wire-public-face .wire-number-special,
+.seat-top-right .wire-public-face .wire-number-special {
+  font-size: 9px;
+  letter-spacing: -0.5px;
+}
+.seat-top .wire-public-face .wire-line,
+.seat-top-left .wire-public-face .wire-line,
+.seat-top-right .wire-public-face .wire-line {
+  width: 4px;
+  left: calc(50% - 2px);
+}
+.seat-top .wire-public-face .wire-red,
+.seat-top .wire-public-face .wire-yellow,
+.seat-top-left .wire-public-face .wire-red,
+.seat-top-left .wire-public-face .wire-yellow,
+.seat-top-right .wire-public-face .wire-red,
+.seat-top-right .wire-public-face .wire-yellow {
+  width: 14px;
+  height: 14px;
+  border-width: 2px;
+}
+.seat-left .wire-tile.wire-public-face,
+.seat-right .wire-tile.wire-public-face {
+  border-width: 2px;
+  border-radius: 5px;
+}
+.seat-left .wire-public-face .wire-number,
+.seat-right .wire-public-face .wire-number {
+  top: 50%;
+  bottom: auto;
+  left: 2px;
+  right: auto;
+  width: 20px;
+  transform: translateY(-50%);
+  font-size: 11px;
+}
+.seat-left .wire-public-face .wire-number-bottom,
+.seat-right .wire-public-face .wire-number-bottom {
+  left: auto;
+  right: 2px;
+}
+.seat-left .wire-public-face .wire-number-special,
+.seat-right .wire-public-face .wire-number-special {
+  font-size: 9px;
+  letter-spacing: -0.5px;
+}
+.seat-left .wire-public-face .wire-line,
+.seat-right .wire-public-face .wire-line {
+  top: 50%;
+  bottom: auto;
+  left: 23px;
+  right: 23px;
+  width: auto;
+  height: 4px;
+  transform: translateY(-50%);
+}
+.seat-left .wire-public-face .wire-red,
+.seat-left .wire-public-face .wire-yellow,
+.seat-right .wire-public-face .wire-red,
+.seat-right .wire-public-face .wire-yellow {
+  width: 14px;
+  height: 14px;
+  border-width: 2px;
+}
 .cut-mini-special {
   font-size: 9px;
   letter-spacing: -0.5px;

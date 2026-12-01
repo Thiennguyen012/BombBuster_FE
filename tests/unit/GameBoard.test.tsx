@@ -8,7 +8,7 @@ import {
   waitFor,
 } from "@testing-library/react";
 import GameBoard from "../../components/GameBoard";
-import GameStage, { Dial } from "../../components/table/GameStage";
+import GameStage, { Dial, WireTile } from "../../components/table/GameStage";
 import { toTableViewModel } from "../../lib/tableViewModel";
 import { useGameStore } from "../../store/gameStore";
 import type { GameProjection } from "../../types/game";
@@ -118,6 +118,24 @@ describe("loss reveal", () => {
       "all",
     );
     expect(live.teammates[0].stands[0].slots[0].color).toBeUndefined();
+    const { rerender } = render(
+      <WireTile slot={all.teammates[0].stands[0].slots[0]} onClick={vi.fn()} />,
+    );
+    expect(screen.getByTestId("wire-p2-0-0")).toHaveClass(
+      "wire-public-face",
+      "wire-face",
+    );
+    expect(screen.getByTestId("wire-p2-0-0")).toHaveTextContent("4.5");
+    rerender(
+      <WireTile
+        slot={live.teammates[0].stands[0].slots[0]}
+        onClick={vi.fn()}
+      />,
+    );
+    expect(screen.getByTestId("wire-p2-0-0")).not.toHaveClass(
+      "wire-public-face",
+      "wire-face",
+    );
   });
 });
 
@@ -653,20 +671,24 @@ describe("GameBoard", () => {
     vi.useRealTimers();
   });
 
-  it("returns to the waiting room automatically after showing the result", () => {
-    vi.useFakeTimers();
-    const returnToRoom = vi.fn();
-    useGameStore.setState({
-      gameState: { ...projection, status: "won" },
-      returnToRoom,
-    });
-    render(<GameBoard />);
-    act(() => vi.advanceTimersByTime(4999));
-    expect(returnToRoom).not.toHaveBeenCalled();
-    act(() => vi.advanceTimersByTime(1));
-    expect(returnToRoom).toHaveBeenCalledOnce();
-    vi.useRealTimers();
-  });
+  it.each(["won", "lost"] as const)(
+    "keeps the %s result open until the player leaves",
+    (status) => {
+      vi.useFakeTimers();
+      const returnToRoom = vi.fn();
+      useGameStore.setState({
+        gameState: { ...projection, status },
+        returnToRoom,
+      });
+      render(<GameBoard />);
+      act(() => vi.advanceTimersByTime(30000));
+      expect(returnToRoom).not.toHaveBeenCalled();
+      expect(screen.getByTestId("result-overlay")).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Về phòng chờ" }));
+      expect(returnToRoom).toHaveBeenCalledOnce();
+      vi.useRealTimers();
+    },
+  );
 
   it("shows whose turn it is and updates when the server projection changes", () => {
     render(<GameBoard />);
