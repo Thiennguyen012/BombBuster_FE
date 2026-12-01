@@ -78,6 +78,12 @@ function DisconnectPauseOverlay({
 
 export default function GameBoard() {
   const [mode, setMode] = useState<StageMode>("dual");
+  const [finishedTransition, setFinishedTransition] = useState<number | null>(
+    null,
+  );
+  const [lossPhase, setLossPhase] = useState<"target" | "all" | "result">(
+    "target",
+  );
   const {
     gameState,
     gameId,
@@ -105,6 +111,24 @@ export default function GameBoard() {
     error,
     clearError,
   } = useGameStore();
+  const transition = gameState?.turnTransition;
+  const transitionUntil = transition?.until;
+  const transitionServerTime = transition?.serverTime;
+  useEffect(() => {
+    if (transitionUntil === undefined || transitionServerTime === undefined)
+      return;
+    const remaining = Math.max(0, transitionUntil - transitionServerTime);
+    const timer = setTimeout(
+      () => setFinishedTransition(transitionUntil),
+      remaining,
+    );
+    return () => clearTimeout(timer);
+  }, [transitionUntil, transitionServerTime]);
+  const isTransition =
+    !!transition &&
+    transition.until > transition.serverTime &&
+    transition.until !== finishedTransition;
+  const waitForWonTransition = gameState?.status === "won" && isTransition;
   useEffect(() => {
     if (missions.length === 0) void fetchMissions();
   }, [missions.length, fetchMissions]);
@@ -122,10 +146,24 @@ export default function GameBoard() {
     return () => clearTimeout(timer);
   }, [error, clearError]);
   useEffect(() => {
-    if (gameState?.status !== "won" && gameState?.status !== "lost") return;
-    const timer = setTimeout(returnToRoom, 5000);
-    return () => clearTimeout(timer);
-  }, [gameState?.status, gameId, returnToRoom]);
+    if (gameState?.status === "lost") {
+      const reveal = setTimeout(() => setLossPhase("all"), 1800);
+      const result = setTimeout(() => setLossPhase("result"), 4200);
+      const leave = setTimeout(returnToRoom, 9200);
+      return () => {
+        clearTimeout(reveal);
+        clearTimeout(result);
+        clearTimeout(leave);
+      };
+    }
+    if (gameState?.status === "won") {
+      if (waitForWonTransition) return;
+      const leave = setTimeout(returnToRoom, 5000);
+      return () => clearTimeout(leave);
+    }
+    const reset = setTimeout(() => setLossPhase("target"), 0);
+    return () => clearTimeout(reset);
+  }, [gameState?.status, gameId, returnToRoom, waitForWonTransition]);
   const canSolo =
     gameState?.status === "playing" &&
     gameState.activePlayerId === playerId &&
@@ -159,12 +197,21 @@ export default function GameBoard() {
     return (
       <div className="stage-viewport" role="status" aria-label="Đang tải" />
     );
-  const model = toTableViewModel(gameState, playerId, room?.players ?? [], {
-    target: selectedTarget,
-    ownWire: selectedOwnWire,
-    detectorSlots: selectedDetectorSlots,
-    claim: selectedClaim,
-  });
+  const model = toTableViewModel(
+    isTransition
+      ? { ...gameState, activePlayerId: transition.previousPlayerId }
+      : gameState,
+    playerId,
+    room?.players ?? [],
+    {
+      target: selectedTarget,
+      ownWire: selectedOwnWire,
+      detectorSlots: selectedDetectorSlots,
+      claim: selectedClaim,
+    },
+    lossPhase,
+  );
+  if (isTransition) model.isViewerTurn = false;
   const legal = model.legalActions;
   const currentMode =
     (mode === "detector" && !legal.doubleDetector) ||
@@ -209,7 +256,13 @@ export default function GameBoard() {
     setMode(next);
   };
   const onTile = (slot: TableTileModel) => {
-    if (slot.isCut || isLoading || isPausedByDisconnect || gameState.pendingCut)
+    if (
+      slot.isCut ||
+      isLoading ||
+      isPausedByDisconnect ||
+      isTransition ||
+      gameState.pendingCut
+    )
       return;
     const ref = {
       playerId: slot.playerId,
@@ -312,9 +365,12 @@ export default function GameBoard() {
       model={model}
       order={gameState.players.map((player) => player.id)}
     >
-      {(overlay) => (
+      {(overlay, musicReady) => (
         <GameStage
           model={model}
+          musicReady={musicReady}
+          lossPhase={lossPhase}
+          turnTransition={isTransition ? transition : null}
           mission={missions.find(
             (mission) =>
               mission.id === (room?.selectedMission ?? selectedMission),
@@ -352,14 +408,17 @@ export default function GameBoard() {
           showClaims={
             !gameState.pendingCut &&
             !isPausedByDisconnect &&
+            !isTransition &&
             (gameState.status === "setup"
               ? !!selectedOwnWire
               : currentMode === "solo"
                 ? !!legal.soloClaims?.length
-                : !!selectedTarget)
+                : currentMode === "detector"
+                  ? selectedDetectorSlots.length === 2
+                  : !!selectedTarget)
           }
           canConfirm={canConfirm}
-          busy={isLoading || isPausedByDisconnect}
+          busy={isLoading || isPausedByDisconnect || isTransition}
           outcome={actionOutcome}
           hasError={!!error}
           onTile={onTile}

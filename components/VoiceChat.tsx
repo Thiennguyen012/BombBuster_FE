@@ -11,6 +11,7 @@ import {
 } from "../lib/api";
 import { useGameStore } from "../store/gameStore";
 import { useVoicePresence, type VoiceState } from "../store/voicePresence";
+import { useSoundboard } from "../store/soundboard";
 import "./voice.css";
 
 type Peer = {
@@ -22,6 +23,9 @@ type Peer = {
 
 export default function VoiceChat() {
   const { roomCode, roomId, playerId, token, room } = useGameStore();
+  const playingSound = useSoundboard(
+    (state) => !!playerId && state.playingPlayerId === playerId,
+  );
   const [status, setStatus] = useState<"off" | "connecting" | "on">("off");
   const [muted, setMuted] = useState(false);
   const [error, setError] = useState("");
@@ -396,7 +400,7 @@ export default function VoiceChat() {
         {status === "off" ? (
           <button
             type="button"
-            className="comms-button"
+            className={`comms-button ${playingSound ? "soundboard-speaking" : ""}`}
             aria-label="Vào voice"
             title="Vào voice"
             onClick={() => void join()}
@@ -418,7 +422,7 @@ export default function VoiceChat() {
           <>
             <button
               type="button"
-              className={`comms-button ${muted ? "comms-muted" : "voice-on"}`}
+              className={`comms-button ${muted ? "comms-muted" : "voice-on"} ${playingSound ? "soundboard-speaking" : ""}`}
               aria-label={muted ? "Bật mic" : "Tắt mic"}
               title={muted ? "Bật mic" : "Tắt mic"}
               disabled={status !== "on"}

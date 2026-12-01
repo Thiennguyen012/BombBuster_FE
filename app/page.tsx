@@ -9,6 +9,7 @@ import WaitingRoom from "../components/WaitingRoom";
 import GameBoard from "../components/GameBoard";
 import VoiceChat from "../components/VoiceChat";
 import RoomChat from "../components/RoomChat";
+import Soundboard from "../components/Soundboard";
 import RecoveryLoading from "../components/RecoveryLoading";
 
 export default function Home() {
@@ -99,6 +100,7 @@ export default function Home() {
         >
           <VoiceChat />
           <RoomChat />
+          {screen === "game" && <Soundboard />}
         </div>
       )}
       {roomNotice && (

@@ -314,6 +314,8 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
         set({
           gameId: room.gameId,
           gameState: null,
+          actionOutcome: null,
+          actionMessage: null,
           version: 0,
           screen: "game",
         });
@@ -439,6 +441,8 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       set({
         gameId: res.gameId,
         gameState: null,
+        actionOutcome: null,
+        actionMessage: null,
         version: res.version,
         screen: "game",
         isLoading: false,
@@ -461,7 +465,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     try {
       const res = await api.getGameState(gameId, token);
       if (get().gameId !== gameId || res.version < get().version) return;
-      const prevDial = get().gameState?.board.dial.index ?? 0;
+      const prevState = get().gameState;
       const newDial = res.state.board.dial.index;
 
       let outcome: ActionOutcomeType = null;
@@ -473,7 +477,11 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       } else if (res.state.status === "won") {
         outcome = "success";
         actionMsg = "Gỡ bom thành công! Chiến thắng!";
-      } else if (newDial > prevDial) {
+      } else if (
+        prevState?.status === "playing" &&
+        res.state.status === "playing" &&
+        newDial > prevState.board.dial.index
+      ) {
         outcome = "wrong";
         actionMsg = "Cắt sai dây! Ngòi nổ đã tiến thêm 1 bước!";
       }
@@ -581,8 +589,14 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
         selectedOwnWire: null,
         selectedClaim: null,
         selectedDetectorSlots: [],
-        actionOutcome: res.state.pendingCut ? null : outcome,
-        actionMessage: res.state.pendingCut ? null : actionMsg,
+        actionOutcome:
+          res.state.pendingCut || actionData.type === "PLACE_INITIAL_INFO"
+            ? null
+            : outcome,
+        actionMessage:
+          res.state.pendingCut || actionData.type === "PLACE_INITIAL_INFO"
+            ? null
+            : actionMsg,
         isLoading: false,
       });
     } catch (err: unknown) {
@@ -959,6 +973,8 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
                 set({
                   gameId: e.gameId,
                   gameState: null,
+                  actionOutcome: null,
+                  actionMessage: null,
                   version: 0,
                   screen: "game",
                 });

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
 const MUSIC_URL = "/audio/game-theme.mp3";
 const DEFAULT_VOLUME = 30;
@@ -16,7 +17,7 @@ export default function GameMusic({ active }: { active: boolean }) {
   const volumeRef = useRef(DEFAULT_VOLUME);
   const fadeProgressRef = useRef(0);
   const audioRef = useRef<HTMLAudioElement | null>(null);
-  const startRef = useRef<(() => void) | null>(null);
+  const startRef = useRef<((force?: boolean) => void) | null>(null);
   const pauseRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
@@ -42,6 +43,7 @@ export default function GameMusic({ active }: { active: boolean }) {
     audio.volume = 0;
     let disposed = false;
     let attempting = false;
+    let attemptId = 0;
     let fade: ReturnType<typeof setInterval> | undefined;
 
     const stopFade = () => {
@@ -52,9 +54,15 @@ export default function GameMusic({ active }: { active: boolean }) {
       stopFade();
       audio.pause();
     };
-    const start = () => {
-      if (disposed || !enabledRef.current || attempting || !audio.paused)
+    const start = (force = false) => {
+      if (
+        disposed ||
+        !enabledRef.current ||
+        (!force && attempting) ||
+        (!audio.paused && !attempting)
+      )
         return;
+      const currentAttempt = ++attemptId;
       attempting = true;
       audio.volume = 0;
       fadeProgressRef.current = 0;
@@ -73,6 +81,7 @@ export default function GameMusic({ active }: { active: boolean }) {
       }
       void playback
         .then(() => {
+          if (currentAttempt !== attemptId) return;
           if (disposed || !enabledRef.current) {
             audio.pause();
             return;
@@ -90,10 +99,11 @@ export default function GameMusic({ active }: { active: boolean }) {
           }, 50);
         })
         .catch(() => {
-          if (!disposed && enabledRef.current) setBlocked(true);
+          if (currentAttempt === attemptId && !disposed && enabledRef.current)
+            setBlocked(true);
         })
         .finally(() => {
-          attempting = false;
+          if (currentAttempt === attemptId) attempting = false;
         });
     };
     startRef.current = start;
@@ -104,7 +114,7 @@ export default function GameMusic({ active }: { active: boolean }) {
         event.target.closest(".music-control")
       )
         return;
-      start();
+      start(true);
     };
     document.addEventListener("pointerdown", unlock);
     document.addEventListener("keydown", unlock);
@@ -124,6 +134,19 @@ export default function GameMusic({ active }: { active: boolean }) {
   if (!active) return null;
   return (
     <>
+      {blocked &&
+        enabled &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <button
+            type="button"
+            className="intro-music-unlock"
+            onClick={() => startRef.current?.(true)}
+          >
+            ♪ Bật nhạc nền
+          </button>,
+          document.body,
+        )}
       <button
         type="button"
         className="music-control"

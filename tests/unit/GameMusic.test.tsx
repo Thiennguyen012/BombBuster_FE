@@ -89,6 +89,29 @@ it("offers a retry if autoplay is blocked and resumes on a gesture", async () =>
   expect(localStorage.getItem("bombbusters:music")).toBe("off");
 });
 
+it("retries on a user gesture even when an earlier play request is still pending", async () => {
+  player.play.mockImplementationOnce(() => {
+    player.paused = false;
+    return new Promise<void>(() => {});
+  });
+  render(<GameMusic active />);
+  expect(player.play).toHaveBeenCalledTimes(1);
+  fireEvent.pointerDown(document.body);
+  await waitFor(() => expect(player.play).toHaveBeenCalledTimes(2));
+});
+
+it("keeps the unblock button visible after the introduction", async () => {
+  player.play.mockRejectedValueOnce(
+    new DOMException("Blocked", "NotAllowedError"),
+  );
+  const view = render(<GameMusic active />);
+  await waitFor(() =>
+    expect(document.querySelector(".intro-music-unlock")).toBeInTheDocument(),
+  );
+  view.rerender(<GameMusic active />);
+  expect(document.querySelector(".intro-music-unlock")).toBeVisible();
+});
+
 it("adjusts and saves the volume during the fade and restores it for the next game", async () => {
   vi.useFakeTimers();
   const view = render(<GameMusic active />);

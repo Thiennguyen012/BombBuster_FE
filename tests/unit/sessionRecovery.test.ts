@@ -55,11 +55,35 @@ describe("guest session recovery", () => {
       roomCode: null,
       gameId: null,
       gameState: null,
+      actionOutcome: null,
+      actionMessage: null,
       screen: "lobby",
       recoveryStatus: "checking",
       echoInstance: null,
       pollingTimer: null,
     });
+  });
+
+  it("does not mistake the initial dial position for an incorrect cut", async () => {
+    const setup = {
+      ...state,
+      status: "setup" as const,
+      board: { ...state.board, dial: { index: 3, skullIndex: 5 } },
+    };
+    useGameStore.setState({
+      gameId: 9,
+      token: "guest-token",
+      version: 0,
+      gameState: null,
+    });
+    vi.mocked(api.getGameState).mockResolvedValue({
+      gameId: 9,
+      version: 0,
+      state: setup,
+    });
+    await useGameStore.getState().fetchGameState();
+    expect(useGameStore.getState().actionOutcome).toBeNull();
+    expect(useGameStore.getState().actionMessage).toBeNull();
   });
   afterEach(() => {
     useGameStore.getState().stopPolling();

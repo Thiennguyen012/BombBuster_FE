@@ -62,6 +62,21 @@ export type GameStatus = "setup" | "playing" | "won" | "lost";
 
 export type GameProjection = {
   status: GameStatus;
+  turnTransition?: {
+    until: number;
+    serverTime: number;
+    previousPlayerId: string;
+    outcome: "success" | "wrong";
+  } | null;
+  lossReveal?: {
+    targets: SlotRef[];
+    players: Array<{
+      id: string;
+      stands: Array<
+        Array<{ color: WireColor; value: number | string; sortKey: number }>
+      >;
+    }>;
+  } | null;
   activePlayerId: string;
   pendingCut?: {
     actorId: string;

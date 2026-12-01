@@ -49,9 +49,13 @@ function hasSeenDeal(gameId: number, playerId: string) {
 function Deal({
   players,
   revealed,
+  audioBlocked,
+  onEnableAudio,
 }: {
   players: PlayerStationModel[];
   revealed: number;
+  audioBlocked: boolean;
+  onEnableAudio: () => void;
 }) {
   const active = players[Math.min(revealed, players.length - 1)];
   if (!active) return null;
@@ -75,6 +79,15 @@ function Deal({
       aria-label="Đang chia nhân vật"
     >
       <h1>Chia nhân vật</h1>
+      {audioBlocked && (
+        <button
+          type="button"
+          className="spin-audio-unlock"
+          onClick={onEnableAudio}
+        >
+          Bật âm thanh quay
+        </button>
+      )}
       <div className="deal-reel">
         <div className="deal-focus-frame" aria-hidden="true" />
         <div
@@ -214,7 +227,7 @@ export default function GamePresentation({
   playerId: string;
   model: TableViewModel;
   order: string[];
-  children: (overlay: React.ReactNode) => React.ReactNode;
+  children: (overlay: React.ReactNode, musicReady: boolean) => React.ReactNode;
 }) {
   const [phase, setPhase] = useState<Phase>(() =>
     model.status === "setup"
@@ -224,6 +237,8 @@ export default function GamePresentation({
       : "ready",
   );
   const [revealed, setRevealed] = useState(0);
+  const [spinBlocked, setSpinBlocked] = useState(false);
+  const playSpin = useRef<(() => void) | null>(null);
   const [number, setNumber] = useState(3);
   const status = useRef(model.status);
   useEffect(() => {
@@ -267,6 +282,56 @@ export default function GamePresentation({
   }, [phase, order.length]);
 
   useEffect(() => {
+    if (phase !== "deal" || revealed >= order.length) return;
+    const audio = new Audio("/audio/character-spin.mp3");
+    audio.volume = 0.5;
+    const started = Date.now();
+    let disposed = false;
+    const play = () => {
+      if (disposed || !isSoundEnabled() || !audio.paused) return;
+      try {
+        const elapsed = (Date.now() - started) / 1000;
+        if (elapsed >= DEAL_INTERVAL / 1000) return;
+        if (elapsed > 0) audio.currentTime = elapsed;
+        void audio
+          .play()
+          .then(() => {
+            if (!disposed) setSpinBlocked(false);
+          })
+          .catch((error: unknown) => {
+            if (
+              !disposed &&
+              error instanceof DOMException &&
+              error.name === "NotAllowedError"
+            )
+              setSpinBlocked(true);
+          });
+      } catch {
+        // Playback can be blocked until the player interacts with the page.
+      }
+    };
+    playSpin.current = play;
+    const update = () => {
+      if (isSoundEnabled()) play();
+      else audio.pause();
+    };
+    document.addEventListener("pointerdown", play);
+    document.addEventListener("keydown", play);
+    window.addEventListener("bombbusters:sfx-change", update);
+    window.addEventListener("storage", update);
+    play();
+    return () => {
+      disposed = true;
+      playSpin.current = null;
+      document.removeEventListener("pointerdown", play);
+      document.removeEventListener("keydown", play);
+      window.removeEventListener("bombbusters:sfx-change", update);
+      window.removeEventListener("storage", update);
+      audio.pause();
+    };
+  }, [phase, revealed, order.length]);
+
+  useEffect(() => {
     if (phase !== "setup" || model.status !== "playing") return;
     const timer = setTimeout(() => {
       setNumber(3);
@@ -298,7 +363,12 @@ export default function GamePresentation({
   const finished = model.status === "won" || model.status === "lost";
   const overlay =
     !finished && phase === "deal" ? (
-      <Deal players={ordered} revealed={revealed} />
+      <Deal
+        players={ordered}
+        revealed={revealed}
+        audioBlocked={spinBlocked}
+        onEnableAudio={() => playSpin.current?.()}
+      />
     ) : !finished && phase === "character-result" && model.viewer ? (
       <CharacterResult player={model.viewer} onContinue={finishIntro} />
     ) : !finished &&
@@ -306,5 +376,7 @@ export default function GamePresentation({
         (phase === "setup" && model.status === "playing")) ? (
       <Countdown number={number} />
     ) : null;
-  return <>{children(overlay)}</>;
+  return (
+    <>{children(overlay, phase !== "deal" && phase !== "character-result")}</>
+  );
 }

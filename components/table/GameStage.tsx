@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { positionClaim } from "../../lib/claimPosition";
 import type {
   PlayerStationModel,
   StandModel,
@@ -18,6 +19,7 @@ import CharacterArt from "./CharacterArt";
 import GameSounds from "./GameSounds";
 import GameMusic from "./GameMusic";
 import AudioSettings from "./AudioSettings";
+import SoundboardVolume from "./SoundboardVolume";
 import VoiceIndicator from "../VoiceIndicator";
 import "./stage.css";
 
@@ -31,6 +33,9 @@ interface StageProps {
   pendingTargetName?: string;
   onRevealPending?: () => void;
   overlay?: React.ReactNode;
+  musicReady?: boolean;
+  lossPhase?: "target" | "all" | "result";
+  turnTransition?: GameProjection["turnTransition"];
   mode: StageMode;
   selectedClaim: number | string | null;
   showClaims: boolean;
@@ -152,7 +157,7 @@ export function WireTile({
         data-testid={`slot-${slot.playerId}-${slot.standIndex}-${slot.slotIndex}`}
       />
     );
-  const showFace = slot.isViewer;
+  const showFace = slot.isViewer || slot.isPublicFace;
   const specialValue =
     (slot.color === "red" || slot.color === "yellow") &&
     typeof slot.sortKey === "number"
@@ -179,6 +184,7 @@ export function WireTile({
       aria-label={label}
       title={label}
       data-testid={`wire-${slot.playerId}-${slot.standIndex}-${slot.slotIndex}`}
+      data-selected-target={slot.isSelectedTarget || undefined}
     >
       {slot.infoToken !== undefined && <FlagToken value={slot.infoToken} />}
       {showFace && (slot.color === "blue" || specialValue !== null) && (
@@ -508,6 +514,11 @@ function OwnCharacterCard({
       >
         {active ? "HỦY" : "DÙNG"}
       </button>
+      {active && (
+        <span className="detector-active-indicator" role="status">
+          Máy dò kép đang chọn · Chọn 2 dây
+        </span>
+      )}
     </div>
   );
 }
@@ -805,6 +816,7 @@ export function ClaimPopover({
   onConfirm,
   canConfirm,
   className = "",
+  position,
 }: {
   claims: Array<number | string>;
   selected: number | string | null;
@@ -812,9 +824,16 @@ export function ClaimPopover({
   onConfirm: () => void;
   canConfirm: boolean;
   className?: string;
+  position?: { left: number; top: number };
 }) {
   return (
-    <div className={`claim-popover ${className}`} data-testid="claim-popover">
+    <div
+      className={`claim-popover ${className}`}
+      data-testid="claim-popover"
+      style={
+        position ? { ...position, right: "auto", transform: "none" } : undefined
+      }
+    >
       <div className="claim-grid">
         {[...claims]
           .sort((a, b) => {
@@ -882,11 +901,6 @@ export function ActionBar({
   return (
     <nav className="action-bar" aria-label="Hành động">
       <ViewerChip station={model.viewer} />
-      {mode === "detector" && (
-        <span className="detector-active-indicator" role="status">
-          Máy dò kép đang chọn · Chọn 2 dây
-        </span>
-      )}
       <button
         type="button"
         aria-label="Cắt đôi"
@@ -939,6 +953,9 @@ function ViewerChip({ station }: { station: PlayerStationModel | null }) {
         </span>
       )}
       <span className="you-name">{station?.nickname ?? "Bạn"}</span>
+      {station && (
+        <VoiceIndicator playerId={station.id} nickname={station.nickname} />
+      )}
       {station?.isCaptain && (
         <span className="captain-star" aria-label="Đội trưởng">
           ★
@@ -989,9 +1006,40 @@ export function ResultOverlay({
 
 export default function GameStage(props: StageProps) {
   const [hoveredWire, setHoveredWire] = useState<string | null>(null);
+  const [showTurnBanner, setShowTurnBanner] = useState(false);
+  const announcedTurn = useRef(false);
+  const isReadyTurn =
+    props.model.status === "playing" &&
+    props.model.isViewerTurn &&
+    !props.overlay;
+  useEffect(() => {
+    if (props.model.status !== "playing" || !props.model.isViewerTurn) {
+      announcedTurn.current = false;
+      const reset = setTimeout(() => setShowTurnBanner(false), 0);
+      return () => clearTimeout(reset);
+    }
+    if (!isReadyTurn) {
+      const reset = setTimeout(() => setShowTurnBanner(false), 0);
+      return () => clearTimeout(reset);
+    }
+    if (announcedTurn.current) return;
+    const show = setTimeout(() => {
+      announcedTurn.current = true;
+      setShowTurnBanner(true);
+    }, 0);
+    const hide = setTimeout(() => setShowTurnBanner(false), 1900);
+    return () => {
+      clearTimeout(show);
+      clearTimeout(hide);
+    };
+  }, [isReadyTurn, props.model.status, props.model.isViewerTurn]);
   const [size, setSize] = useState({ width: 1440, height: 900 });
   const viewportRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
+  const [claimPosition, setClaimPosition] = useState<{
+    left: number;
+    top: number;
+  }>();
   const [pendingPaths, setPendingPaths] = useState<string[]>([]);
   const viewerId = props.model.viewer?.id;
   const pendingRole = !props.pendingCut
@@ -1047,6 +1095,40 @@ export default function GameStage(props: StageProps) {
     ? Math.max(0.72, Math.min(size.width / 1440, size.height / 900))
     : Math.min(size.width / 1440, size.height / 900);
   const stageWidth = mobile ? 1440 : Math.max(1440, size.width / scale);
+  useLayoutEffect(() => {
+    const stage = stageRef.current;
+    if (!stage || !props.showClaims || props.mode === "solo") return;
+    const wire = stage.querySelector<HTMLElement>(
+      '[data-selected-target="true"]',
+    );
+    const popover = stage.querySelector<HTMLElement>(".claim-popover");
+    if (!wire || !popover) return;
+    const bounds = stage.getBoundingClientRect();
+    const factor = bounds.width / stageWidth;
+    if (!factor) return;
+    const rect = (element: Element) => {
+      const box = element.getBoundingClientRect();
+      return {
+        left: (box.left - bounds.left) / factor,
+        top: (box.top - bounds.top) / factor,
+        width: box.width / factor,
+        height: box.height / factor,
+      };
+    };
+    const panel = rect(popover);
+    if (!panel.width || !panel.height) return;
+    const position = positionClaim(
+      rect(wire),
+      panel,
+      Array.from(stage.querySelectorAll(".stand-rail"), rect),
+      { width: stageWidth, height: 900 },
+    );
+    setClaimPosition((previous) =>
+      previous?.left === position.left && previous.top === position.top
+        ? previous
+        : position,
+    );
+  }, [props.showClaims, props.mode, props.model, size, scale, stageWidth]);
   useEffect(() => {
     if (pendingRole !== "observer" || !stageRef.current) return;
     const frame = requestAnimationFrame(() => {
@@ -1142,7 +1224,7 @@ export default function GameStage(props: StageProps) {
       >
         <div
           ref={stageRef}
-          className={`game-stage ${mobile ? "game-stage-mobile" : ""}`}
+          className={`game-stage ${mobile ? "game-stage-mobile" : ""} ${isReadyTurn ? "game-stage-your-turn" : ""}`}
           data-testid="game-stage"
           style={{
             width: stageWidth,
@@ -1157,17 +1239,28 @@ export default function GameStage(props: StageProps) {
           >
             <AudioSettings>
               <GameSounds
-                outcome={props.outcome}
-                status={props.model.status}
-                isViewerTurn={props.model.isViewerTurn}
+                outcome={props.model.status === "lost" ? null : props.outcome}
+                status={
+                  props.turnTransition ||
+                  (props.model.status === "lost" &&
+                    (props.lossPhase ?? "result") !== "result")
+                    ? "playing"
+                    : props.model.status
+                }
+                isViewerTurn={
+                  props.model.status === "playing" && props.model.isViewerTurn
+                }
                 turnReady={!props.overlay}
+                cutFeedback={props.turnTransition}
               />
               <GameMusic
                 active={
-                  props.model.status === "setup" ||
-                  props.model.status === "playing"
+                  (props.musicReady ?? true) &&
+                  (props.model.status === "setup" ||
+                    props.model.status === "playing")
                 }
               />
+              <SoundboardVolume />
               {props.onLeaveRoom &&
                 props.model.status !== "won" &&
                 props.model.status !== "lost" && (
@@ -1207,7 +1300,9 @@ export default function GameStage(props: StageProps) {
                     : `Lượt của ${props.model.isViewerTurn ? "bạn" : props.model.activePlayerNickname}`
                 }
               >
-                {props.model.status === "setup" ? (
+                {props.turnTransition ? (
+                  <strong>Chờ chuyển lượt</strong>
+                ) : props.model.status === "setup" ? (
                   <strong>
                     {props.model.legalActions.placeInitialInfo?.length
                       ? "Đặt Info token"
@@ -1417,6 +1512,7 @@ export default function GameStage(props: StageProps) {
                   onClaim={props.onClaim}
                   onConfirm={props.onConfirm}
                   canConfirm={props.canConfirm}
+                  position={props.mode === "solo" ? undefined : claimPosition}
                   className={
                     props.mode === "solo"
                       ? "claim-solo"
@@ -1424,7 +1520,7 @@ export default function GameStage(props: StageProps) {
                   }
                 />
               )}
-              {props.outcome && (
+              {props.outcome && props.model.status !== "lost" && (
                 <div
                   className={`stage-flash flash-${props.outcome}`}
                   aria-hidden="true"
@@ -1443,14 +1539,40 @@ export default function GameStage(props: StageProps) {
                 </button>
               )}
             </div>
-            {(props.model.status === "won" ||
-              props.model.status === "lost") && (
+            {((props.model.status === "won" && !props.turnTransition) ||
+              (props.model.status === "lost" &&
+                (props.lossPhase ?? "result") === "result")) && (
               <ResultOverlay
                 status={props.model.status}
                 onExit={props.onExit}
               />
             )}
             {props.overlay}
+            {props.model.status === "lost" && props.lossPhase === "target" && (
+              <div
+                className="loss-reveal-notice"
+                role="status"
+                data-testid="loss-reveal-notice"
+              >
+                Lật dây được chọn
+              </div>
+            )}
+            {isReadyTurn && showTurnBanner && (
+              <div
+                className="turn-banner-overlay"
+                role="status"
+                data-testid="turn-banner"
+              >
+                <div className="turn-banner">
+                  {props.model.viewer && (
+                    <span className="turn-banner-avatar">
+                      <CharacterArt kind={props.model.viewer.characterKind} />
+                    </span>
+                  )}
+                  <strong>LƯỢT CỦA BẠN</strong>
+                </div>
+              </div>
+            )}
           </div>
           {confirmLeave && (
             <div

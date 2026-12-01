@@ -1,6 +1,7 @@
 "use client";
 
 import { useVoicePresence } from "../store/voicePresence";
+import { useSoundboard } from "../store/soundboard";
 import type { ReactNode } from "react";
 
 export function VoiceAvatar({
@@ -15,9 +16,12 @@ export function VoiceAvatar({
   const speaking = useVoicePresence(
     (state) => state.players[playerId]?.state === "speaking",
   );
+  const playingSound = useSoundboard(
+    (state) => state.playingPlayerId === playerId,
+  );
   return (
     <span
-      className={`${className} ${speaking ? "voice-avatar-speaking" : ""}`}
+      className={`${className} ${speaking || playingSound ? "voice-avatar-speaking" : ""}`}
       aria-hidden="true"
     >
       {children}
@@ -33,10 +37,15 @@ export default function VoiceIndicator({
   nickname: string;
 }) {
   const presence = useVoicePresence((state) => state.players[playerId]);
-  const voiceState = presence?.state ?? "off";
+  const playingSound = useSoundboard(
+    (state) => state.playingPlayerId === playerId,
+  );
+  const voiceState = playingSound ? "speaking" : (presence?.state ?? "off");
   const label =
     voiceState === "speaking"
-      ? "đang nói"
+      ? playingSound
+        ? "đang phát soundboard"
+        : "đang nói"
       : voiceState === "muted"
         ? "đã tắt mic"
         : voiceState === "listening"

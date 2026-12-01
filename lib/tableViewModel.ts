@@ -21,6 +21,7 @@ export interface TableTileModel {
   slotIndex: number;
   state: WireState;
   isViewer: boolean;
+  isPublicFace?: boolean;
   color?: WireColor;
   value?: number | string;
   sortKey?: number;
@@ -82,6 +83,7 @@ export function toTableViewModel(
     detectorSlots: SlotRef[];
     claim?: number | string | null;
   },
+  lossPhase?: "target" | "all" | "result",
 ): TableViewModel {
   const { status, activePlayerId, players, board, legalActions } = projection;
   const isViewerTurn = activePlayerId === viewerId;
@@ -136,6 +138,22 @@ export function toTableViewModel(
     const stands: StandModel[] = player.stands.map((stand, sIdx) => {
       const slots: TableTileModel[] = stand.map((slot: ProjectedSlot) => {
         const isCut = slot.state === "cut" || slot.state === "revealedRed";
+        const isLossTarget =
+          projection.lossReveal?.targets.some(
+            (target) =>
+              target.playerId === player.id &&
+              target.standIndex === sIdx &&
+              target.slotIndex === slot.slotIndex,
+          ) ?? false;
+        const isPublicFace =
+          status === "lost" &&
+          (lossPhase === "all" ||
+            lossPhase === "result" ||
+            (lossPhase === "target" && isLossTarget));
+        const revealed = isPublicFace
+          ? projection.lossReveal?.players.find((item) => item.id === player.id)
+              ?.stands[sIdx]?.[slot.slotIndex]
+          : undefined;
         if (!isCut) {
           remainingWiresCount++;
         } else {
@@ -170,10 +188,14 @@ export function toTableViewModel(
           slotIndex: slot.slotIndex,
           state: slot.state,
           isViewer,
+          isPublicFace: !!revealed,
           // ONLY pass color & value if it's viewer OR if already cut
-          color: isViewer || isCut ? slot.color : undefined,
-          value: isViewer || isCut ? slot.value : undefined,
-          sortKey: isViewer || isCut ? slot.sortKey : undefined,
+          color:
+            revealed?.color ?? (isViewer || isCut ? slot.color : undefined),
+          value:
+            revealed?.value ?? (isViewer || isCut ? slot.value : undefined),
+          sortKey:
+            revealed?.sortKey ?? (isViewer || isCut ? slot.sortKey : undefined),
           infoToken:
             slot.state === "info"
               ? (slot.infoToken ?? (isViewer ? slot.value : undefined))
@@ -182,12 +204,14 @@ export function toTableViewModel(
           isSelectedTarget,
           isSelectedOwnWire,
           isSelectedDetector,
-          isPendingCut: !!projection.pendingCut?.targets.some(
-            (target) =>
-              target.playerId === player.id &&
-              target.standIndex === sIdx &&
-              target.slotIndex === slot.slotIndex,
-          ),
+          isPendingCut:
+            (status === "lost" && lossPhase === "target" && isLossTarget) ||
+            !!projection.pendingCut?.targets.some(
+              (target) =>
+                target.playerId === player.id &&
+                target.standIndex === sIdx &&
+                target.slotIndex === slot.slotIndex,
+            ),
           isDetectorChoice:
             isViewer &&
             !!legalActions.detectorChoices?.some(

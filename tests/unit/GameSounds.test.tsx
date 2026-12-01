@@ -12,6 +12,47 @@ describe("game sound effects", () => {
     sounds.play.mockClear();
   });
 
+  it("does not play a stale wrong result during setup or the introduction", () => {
+    const view = render(
+      <GameSounds status="setup" outcome="wrong" turnReady={false} />,
+    );
+    expect(sounds.play).not.toHaveBeenCalled();
+    view.rerender(
+      <GameSounds status="playing" outcome="wrong" turnReady={false} />,
+    );
+    expect(sounds.play).not.toHaveBeenCalled();
+    view.rerender(<GameSounds status="playing" outcome="wrong" turnReady />);
+    expect(sounds.play).not.toHaveBeenCalled();
+  });
+
+  it.each(["success", "wrong"] as const)(
+    "plays %s once for a shared cut result",
+    (outcome) => {
+      const feedback = { until: 1234, outcome };
+      const view = render(<GameSounds status="playing" isViewerTurn={false} />);
+      view.rerender(
+        <GameSounds
+          status="playing"
+          isViewerTurn
+          cutFeedback={feedback}
+          turnReady={false}
+        />,
+      );
+      expect(sounds.play).toHaveBeenCalledExactlyOnceWith(outcome);
+      view.rerender(
+        <GameSounds
+          status="playing"
+          isViewerTurn
+          cutFeedback={{ ...feedback }}
+          turnReady={false}
+        />,
+      );
+      expect(sounds.play).toHaveBeenCalledTimes(1);
+      view.rerender(<GameSounds status="playing" isViewerTurn turnReady />);
+      expect(sounds.play).toHaveBeenLastCalledWith("yourTurn");
+    },
+  );
+
   it("announces a new turn once, including the first turn after setup", () => {
     const view = render(<GameSounds status="setup" isViewerTurn />);
     view.rerender(<GameSounds status="playing" isViewerTurn />);

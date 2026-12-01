@@ -113,6 +113,41 @@ export type ChatMessage = {
   createdAt: string;
 };
 
+export type SoundboardItem = {
+  id: number;
+  gameId: number;
+  senderId: string;
+  clipId: string;
+  startsAt: number;
+  endsAt: number;
+};
+export type SoundboardSnapshot = {
+  items: SoundboardItem[];
+  clips: Record<string, { label: string; durationMs: number }>;
+  serverTime: number;
+};
+
+export function getSoundboard(code: string, gameId: number, token: string) {
+  return request<SoundboardSnapshot>(
+    `/api/rooms/${code.toUpperCase()}/soundboard?gameId=${gameId}`,
+    {},
+    token,
+  );
+}
+
+export function queueSoundboard(
+  code: string,
+  gameId: number,
+  clipId: string,
+  token: string,
+) {
+  return request<{ item: SoundboardItem; serverTime: number }>(
+    `/api/rooms/${code.toUpperCase()}/soundboard`,
+    { method: "POST", body: JSON.stringify({ gameId, clipId }) },
+    token,
+  );
+}
+
 export async function sendVoicePresence(
   code: string,
   token: string,

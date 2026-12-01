@@ -14,10 +14,32 @@ let context: AudioContext | undefined;
 // Short, one-shot effects only; no music or continuously scheduled audio.
 export function playSound(effect: SoundEffect) {
   try {
-    const Audio = window.AudioContext;
-    if (!Audio) return;
+    if (
+      effect === "yourTurn" ||
+      effect === "missionWon" ||
+      effect === "missionLost" ||
+      effect === "success" ||
+      effect === "wrong"
+    ) {
+      const audio = new Audio(
+        effect === "yourTurn"
+          ? "/audio/next-turn.mp3"
+          : effect === "missionWon"
+            ? "/audio/victory.mp3"
+            : effect === "missionLost"
+              ? "/audio/failed.mp3"
+              : effect === "success"
+                ? "/audio/correct.mp3"
+                : "/audio/incorrect.mp3",
+      );
+      audio.volume = 0.5;
+      void audio.play().catch(() => {});
+      return;
+    }
+    const AudioContextConstructor = window.AudioContext;
+    if (!AudioContextConstructor) return;
     if (context?.state === "closed") context = undefined;
-    context ??= new Audio();
+    context ??= new AudioContextConstructor();
     const audio = context;
     if (audio.state === "suspended") {
       const requestedAt = Date.now();
@@ -56,45 +78,8 @@ export function playSound(effect: SoundEffect) {
     }
     const tones = {
       click: [520, 350, 0.045],
-      success: [520, 820, 0.14],
-      wrong: [300, 170, 0.18],
       exploded: [150, 45, 0.4],
     } as const;
-    if (
-      effect === "missionWon" ||
-      effect === "missionLost" ||
-      effect === "yourTurn"
-    ) {
-      const notes =
-        effect === "yourTurn"
-          ? [660, 880]
-          : effect === "missionWon"
-            ? [523, 659, 784, 1047]
-            : [392, 330, 262, 196];
-      notes.forEach((frequency, index) => {
-        const start = audio.currentTime + index * 0.14;
-        const duration = index === notes.length - 1 ? 0.32 : 0.2;
-        const oscillator = audio.createOscillator();
-        const gain = audio.createGain();
-        oscillator.type = effect === "missionLost" ? "triangle" : "sine";
-        oscillator.frequency.setValueAtTime(frequency, start);
-        gain.gain.setValueAtTime(0.0001, start);
-        gain.gain.exponentialRampToValueAtTime(
-          effect === "yourTurn" ? 0.1 : 0.055,
-          start + 0.015,
-        );
-        gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
-        oscillator.connect(gain);
-        gain.connect(audio.destination);
-        oscillator.onended = () => {
-          oscillator.disconnect();
-          gain.disconnect();
-        };
-        oscillator.start(start);
-        oscillator.stop(start + duration);
-      });
-      return;
-    }
     const [start, end, duration] = tones[effect];
     const oscillator = audio.createOscillator();
     const gain = audio.createGain();

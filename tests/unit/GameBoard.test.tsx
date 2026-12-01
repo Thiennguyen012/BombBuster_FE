@@ -13,7 +13,11 @@ import { toTableViewModel } from "../../lib/tableViewModel";
 import { useGameStore } from "../../store/gameStore";
 import type { GameProjection } from "../../types/game";
 
-vi.mock("../../components/table/GameMusic", () => ({ default: () => null }));
+vi.mock("../../components/table/GameMusic", () => ({
+  default: ({ active }: { active: boolean }) => (
+    <span data-testid="game-music-state" data-active={String(active)} />
+  ),
+}));
 
 const projection: GameProjection = {
   status: "playing",
@@ -61,6 +65,125 @@ const projection: GameProjection = {
     revealRed: false,
   },
 };
+
+describe("loss reveal", () => {
+  it("reveals the selected wire first and other wires only in the following phase", () => {
+    const game: GameProjection = {
+      ...projection,
+      status: "lost",
+      lossReveal: {
+        targets: [{ playerId: "p2", standIndex: 0, slotIndex: 0 }],
+        players: [
+          {
+            id: "p1",
+            stands: [
+              [
+                { color: "blue", value: 3, sortKey: 3 },
+                { color: "yellow", value: "yellow", sortKey: 1.1 },
+              ],
+            ],
+          },
+          {
+            id: "p2",
+            stands: [
+              [
+                { color: "red", value: "red", sortKey: 4.5 },
+                { color: "blue", value: 5, sortKey: 5 },
+                { color: "blue", value: 7, sortKey: 7 },
+              ],
+            ],
+          },
+        ],
+      },
+    };
+    const selection = { target: null, ownWire: null, detectorSlots: [] };
+    const target = toTableViewModel(game, "p1", [], selection, "target");
+    expect(target.teammates[0].stands[0].slots[0]).toMatchObject({
+      isPublicFace: true,
+      color: "red",
+      isPendingCut: true,
+    });
+    expect(target.teammates[0].stands[0].slots[2].color).toBeUndefined();
+    const all = toTableViewModel(game, "p1", [], selection, "all");
+    expect(all.teammates[0].stands[0].slots[2]).toMatchObject({
+      isPublicFace: true,
+      color: "blue",
+      value: 7,
+    });
+    const live = toTableViewModel(
+      { ...game, status: "playing" },
+      "p1",
+      [],
+      selection,
+      "all",
+    );
+    expect(live.teammates[0].stands[0].slots[0].color).toBeUndefined();
+  });
+});
+
+describe("turn announcement", () => {
+  it("waits for the introduction and announces each new turn", () => {
+    vi.useFakeTimers();
+    try {
+      const selection = { target: null, ownWire: null, detectorSlots: [] };
+      const model = toTableViewModel(projection, "p1", [], selection);
+      const props = {
+        model,
+        mode: "dual" as const,
+        selectedClaim: null,
+        showClaims: false,
+        canConfirm: false,
+        onTile: vi.fn(),
+        onMode: vi.fn(),
+        onClaim: vi.fn(),
+        onConfirm: vi.fn(),
+        onReveal: vi.fn(),
+      };
+      const { rerender } = render(
+        <React.StrictMode>
+          <GameStage {...props} overlay={<div>Intro</div>} />
+        </React.StrictMode>,
+      );
+      act(() => vi.advanceTimersByTime(100));
+      expect(screen.queryByTestId("turn-banner")).toBeNull();
+      rerender(
+        <React.StrictMode>
+          <GameStage {...props} />
+        </React.StrictMode>,
+      );
+      act(() => vi.advanceTimersByTime(1));
+      expect(screen.getByTestId("turn-banner")).toBeInTheDocument();
+      expect(screen.getByTestId("game-stage")).toHaveClass(
+        "game-stage-your-turn",
+      );
+      act(() => vi.advanceTimersByTime(1900));
+      expect(screen.queryByTestId("turn-banner")).toBeNull();
+      const other = toTableViewModel(
+        { ...projection, activePlayerId: "p2" },
+        "p1",
+        [],
+        selection,
+      );
+      rerender(
+        <React.StrictMode>
+          <GameStage {...props} model={other} />
+        </React.StrictMode>,
+      );
+      expect(screen.getByTestId("game-stage")).not.toHaveClass(
+        "game-stage-your-turn",
+      );
+      rerender(
+        <React.StrictMode>
+          <GameStage {...props} />
+        </React.StrictMode>,
+      );
+      act(() => vi.advanceTimersByTime(1));
+      expect(screen.getByTestId("turn-banner")).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
 
 describe("matching cut wires", () => {
   it("highlights only matching public wires while hovering or focusing", () => {
@@ -303,6 +426,9 @@ describe("detonator dial", () => {
 describe("game introduction", () => {
   beforeEach(() => {
     vi.useFakeTimers();
+    vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue(undefined);
+    vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => {});
+    localStorage.removeItem("bombbusters:sfx");
     sessionStorage.clear();
     useGameStore.setState({
       gameId: 456,
@@ -312,13 +438,45 @@ describe("game introduction", () => {
     });
   });
   afterEach(() => {
+    vi.restoreAllMocks();
+    localStorage.removeItem("bombbusters:sfx");
     vi.useRealTimers();
     useGameStore.setState({ gameId: null });
+  });
+
+  it("plays the spin effect for each character and respects the sound setting", () => {
+    const play = vi.mocked(HTMLMediaElement.prototype.play);
+    const pause = vi.mocked(HTMLMediaElement.prototype.pause);
+    render(<GameBoard />);
+    expect(play).toHaveBeenCalledTimes(1);
+    act(() => vi.advanceTimersByTime(3000));
+    expect(play).toHaveBeenCalledTimes(2);
+    localStorage.setItem("bombbusters:sfx", "off");
+    act(() => window.dispatchEvent(new Event("bombbusters:sfx-change")));
+    expect(pause).toHaveBeenCalled();
+    act(() => vi.advanceTimersByTime(3400));
+    expect(play).toHaveBeenCalledTimes(2);
+  });
+
+  it("offers to enable the spin sound when autoplay is blocked", async () => {
+    const play = vi.mocked(HTMLMediaElement.prototype.play);
+    play.mockRejectedValueOnce(new DOMException("Blocked", "NotAllowedError"));
+    render(<GameBoard />);
+    await act(async () => {
+      await Promise.resolve();
+    });
+    const button = screen.getByRole("button", { name: "Bật âm thanh quay" });
+    fireEvent.click(button);
+    expect(play).toHaveBeenCalledTimes(2);
   });
 
   it("reveals the assigned characters, waits for confirmation, then counts down when setup finishes", () => {
     render(<GameBoard />);
     expect(screen.getByTestId("character-deal")).toBeInTheDocument();
+    expect(screen.getByTestId("game-music-state")).toHaveAttribute(
+      "data-active",
+      "false",
+    );
     expect(screen.getAllByTestId("deal-reel-card")).toHaveLength(5);
     expect(screen.getByTestId("board").closest("[inert]")).toBeInTheDocument();
     act(() => vi.advanceTimersByTime(2999));
@@ -339,8 +497,16 @@ describe("game introduction", () => {
     expect(screen.getByTestId("character-result")).toHaveTextContent(
       "Đội trưởng",
     );
+    expect(screen.getByTestId("game-music-state")).toHaveAttribute(
+      "data-active",
+      "false",
+    );
     expect(screen.getByTestId("board").closest("[inert]")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Xác nhận" }));
+    expect(screen.getByTestId("game-music-state")).toHaveAttribute(
+      "data-active",
+      "true",
+    );
     expect(screen.queryByTestId("character-result")).not.toBeInTheDocument();
     act(() => useGameStore.setState({ gameState: projection }));
     const countdown = screen.getByTestId("start-countdown");
@@ -463,17 +629,28 @@ describe("GameBoard", () => {
     ["lost", "Bom đã phát nổ!", "Nhiệm vụ thất bại."],
     ["won", "Gỡ bom thành công!", "Đội của bạn đã hoàn thành nhiệm vụ."],
   ] as const)("shows an actionable %s result", (status, title, message) => {
+    vi.useFakeTimers();
     const returnToRoom = vi.fn();
     useGameStore.setState({
       gameState: { ...projection, status },
       returnToRoom,
     });
     render(<GameBoard />);
+    if (status === "lost") {
+      expect(screen.getByTestId("loss-reveal-notice")).toHaveTextContent(
+        "Lật dây được chọn",
+      );
+      act(() => vi.advanceTimersByTime(1800));
+      expect(screen.queryByTestId("loss-reveal-notice")).toBeNull();
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      act(() => vi.advanceTimersByTime(2400));
+    }
     const dialog = screen.getByRole("dialog", { name: title });
     expect(dialog).toHaveTextContent(message);
     expect(screen.getByTestId("board").closest("[inert]")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Về phòng chờ" }));
     expect(returnToRoom).toHaveBeenCalledOnce();
+    vi.useRealTimers();
   });
 
   it("returns to the waiting room automatically after showing the result", () => {
@@ -585,6 +762,9 @@ describe("GameBoard", () => {
     expect(
       screen.getByText("Máy dò kép đang chọn · Chọn 2 dây"),
     ).toBeInTheDocument();
+    expect(screen.getByTestId("own-character")).toContainElement(
+      screen.getByText("Máy dò kép đang chọn · Chọn 2 dây"),
+    );
     expect(screen.getByTestId("character-use")).toHaveTextContent("HỦY");
     fireEvent.click(screen.getByTestId("wire-p2-0-0"));
     expect(useGameStore.getState().selectedDetectorSlots).toHaveLength(1);
@@ -599,6 +779,39 @@ describe("GameBoard", () => {
     expect(screen.getByTestId("own-character-card")).toHaveClass(
       "character-card-active",
     );
+  });
+
+  it("waits for the server transition before allowing the next turn", () => {
+    vi.useFakeTimers();
+    try {
+      useGameStore.setState({
+        gameState: {
+          ...projection,
+          turnTransition: {
+            until: 6000,
+            serverTime: 1000,
+            previousPlayerId: "p2",
+            outcome: "success",
+          },
+        },
+      });
+      render(<GameBoard />);
+      expect(screen.getByTestId("turn-indicator")).toHaveTextContent(
+        "Chờ chuyển lượt",
+      );
+      expect(screen.getByTestId("action-dual")).toBeDisabled();
+      fireEvent.click(screen.getByTestId("wire-p2-0-0"));
+      expect(useGameStore.getState().selectedTarget).toBeNull();
+      act(() => vi.advanceTimersByTime(4999));
+      expect(screen.getByTestId("action-dual")).toBeDisabled();
+      act(() => vi.advanceTimersByTime(1));
+      expect(screen.getByTestId("action-dual")).toBeEnabled();
+      expect(screen.getByTestId("turn-indicator")).toHaveTextContent(
+        "Lượt của bạn",
+      );
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("shows public character details and greys out a used card", () => {
@@ -903,6 +1116,11 @@ describe("GameBoard", () => {
     fireEvent.click(screen.getByTestId("own-character-card"));
     fireEvent.click(screen.getByTestId("character-use"));
     fireEvent.click(screen.getByTestId("wire-p2-0-0"));
+    expect(screen.queryByTestId("claim-popover")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("wire-p2-0-2"));
+    expect(screen.getByTestId("claim-popover")).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("wire-p2-0-2"));
+    expect(screen.queryByTestId("claim-popover")).not.toBeInTheDocument();
     fireEvent.click(screen.getByTestId("wire-p2-0-2"));
     fireEvent.click(screen.getByTestId("claim-3"));
     fireEvent.click(screen.getByTestId("confirm-action"));

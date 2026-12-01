@@ -29,17 +29,26 @@ export default function GameSounds({
   status,
   isViewerTurn = false,
   turnReady = true,
+  cutFeedback,
 }: {
   outcome?: "success" | "wrong" | "exploded" | null;
   status: "setup" | "playing" | "won" | "lost";
   isViewerTurn?: boolean;
   turnReady?: boolean;
+  cutFeedback?: { until: number; outcome: "success" | "wrong" } | null;
 }) {
   const soundEnabled = useSyncExternalStore(subscribe, enabled, () => true);
   const lastOutcome = useRef<SoundEffect | null | undefined>(null);
   const lastStatus = useRef(status);
   const lastTurn = useRef(isViewerTurn);
   const pendingTurnSound = useRef(false);
+  const lastFeedback = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (!cutFeedback || lastFeedback.current === cutFeedback.until) return;
+    lastFeedback.current = cutFeedback.until;
+    if (soundEnabled) playSound(cutFeedback.outcome);
+  }, [cutFeedback, soundEnabled]);
 
   useEffect(() => {
     if (status !== "playing" || !isViewerTurn) {
@@ -60,16 +69,17 @@ export default function GameSounds({
     if (ended && soundEnabled)
       playSound(status === "won" ? "missionWon" : "missionLost");
     else if (
-      status !== "won" &&
-      status !== "lost" &&
+      status === "playing" &&
+      turnReady &&
       outcome &&
+      !cutFeedback &&
       outcome !== lastOutcome.current &&
       soundEnabled
     )
       playSound(outcome);
     lastOutcome.current = outcome;
     lastStatus.current = status;
-  }, [outcome, soundEnabled, status]);
+  }, [outcome, soundEnabled, status, cutFeedback, turnReady]);
 
   useEffect(() => {
     if (!soundEnabled) return;
