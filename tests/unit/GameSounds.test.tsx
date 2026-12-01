@@ -12,6 +12,64 @@ describe("game sound effects", () => {
     sounds.play.mockClear();
   });
 
+  it("announces a new turn once, including the first turn after setup", () => {
+    const view = render(<GameSounds status="setup" isViewerTurn />);
+    view.rerender(<GameSounds status="playing" isViewerTurn />);
+    expect(sounds.play).toHaveBeenCalledTimes(1);
+    expect(sounds.play).toHaveBeenCalledWith("yourTurn");
+    view.rerender(<GameSounds status="playing" isViewerTurn />);
+    expect(sounds.play).toHaveBeenCalledTimes(1);
+    view.rerender(<GameSounds status="playing" isViewerTurn={false} />);
+    view.rerender(<GameSounds status="playing" isViewerTurn />);
+    expect(sounds.play).toHaveBeenCalledTimes(2);
+  });
+
+  it("waits for the introduction to finish before announcing the first turn", () => {
+    const view = render(
+      <GameSounds status="setup" isViewerTurn turnReady={false} />,
+    );
+    view.rerender(
+      <GameSounds status="playing" isViewerTurn turnReady={false} />,
+    );
+    expect(sounds.play).not.toHaveBeenCalled();
+    view.rerender(<GameSounds status="playing" isViewerTurn turnReady />);
+    expect(sounds.play).toHaveBeenCalledExactlyOnceWith("yourTurn");
+    view.rerender(
+      <GameSounds status="playing" isViewerTurn turnReady={false} />,
+    );
+    view.rerender(<GameSounds status="playing" isViewerTurn turnReady />);
+    expect(sounds.play).toHaveBeenCalledTimes(1);
+  });
+
+  it("drops a queued turn notification if the turn changes before the introduction finishes", () => {
+    const view = render(
+      <GameSounds status="setup" isViewerTurn turnReady={false} />,
+    );
+    view.rerender(
+      <GameSounds status="playing" isViewerTurn turnReady={false} />,
+    );
+    view.rerender(
+      <GameSounds status="playing" isViewerTurn={false} turnReady />,
+    );
+    expect(sounds.play).not.toHaveBeenCalled();
+  });
+
+  it("does not announce a restored turn or replay a muted turn after unmuting", () => {
+    const view = render(<GameSounds status="playing" isViewerTurn />);
+    expect(sounds.play).not.toHaveBeenCalled();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Tắt hiệu ứng âm thanh" }),
+    );
+    view.rerender(<GameSounds status="playing" isViewerTurn={false} />);
+    view.rerender(<GameSounds status="playing" isViewerTurn />);
+    expect(sounds.play).not.toHaveBeenCalled();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Bật hiệu ứng âm thanh" }),
+    );
+    expect(sounds.play).toHaveBeenCalledTimes(1);
+    expect(sounds.play).toHaveBeenCalledWith("click");
+  });
+
   it("plays distinct action and outcome sounds and respects the saved mute setting", () => {
     const view = render(
       <div className="game-stage">

@@ -1,0 +1,114 @@
+.recovery-screen {
+  display: grid;
+  min-height: 100dvh;
+  place-items: center;
+  padding: 24px;
+  overflow: hidden;
+  color: #f6f9fb;
+  font-family: var(--font-baloo), system-ui, sans-serif;
+  background: radial-gradient(
+    ellipse at 50% 40%,
+    #1b2d3b 0%,
+    #101d27 50%,
+    #0a151e 100%
+  );
+}
+
+.recovery-card {
+  display: flex;
+  width: min(100%, 440px);
+  flex-direction: column;
+  align-items: center;
+  padding: 52px 24px 48px;
+  border: 2px solid #2b3e4a;
+  border-radius: 28px;
+  background: #0a1924;
+  box-shadow: 0 22px 55px #0005;
+  text-align: center;
+}
+
+.recovery-animation {
+  position: relative;
+  display: grid;
+  width: 156px;
+  height: 156px;
+  place-items: center;
+  margin-bottom: 30px;
+}
+
+.recovery-ring {
+  position: absolute;
+  inset: 0;
+  border: 5px solid #263e4d;
+  border-top-color: #ffb11c;
+  border-right-color: #ffb11c;
+  border-radius: 50%;
+  animation: recovery-spin 1.15s linear infinite;
+}
+
+.recovery-bomb {
+  width: 92px;
+  height: 98px;
+  filter: drop-shadow(0 4px 10px #0006);
+  animation: recovery-bob 1.8s ease-in-out infinite;
+}
+
+.recovery-card h1 {
+  margin: 0;
+  font-size: clamp(21px, 5vw, 26px);
+  font-weight: 900;
+  line-height: 1.2;
+}
+
+.recovery-card p {
+  display: flex;
+  align-items: center;
+  margin: 14px 0 0;
+  color: #9aacb8;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.recovery-dots {
+  display: inline-flex;
+  gap: 4px;
+  margin-left: 6px;
+}
+.recovery-dots i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #ffb11c;
+  animation: recovery-dot 1.2s ease-in-out infinite;
+}
+.recovery-dots i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.recovery-dots i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+@keyframes recovery-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes recovery-bob {
+  50% {
+    transform: translateY(-5px);
+  }
+}
+@keyframes recovery-dot {
+  50% {
+    opacity: 0.25;
+    transform: translateY(-3px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .recovery-ring,
+  .recovery-bomb,
+  .recovery-dots i {
+    animation: none;
+  }
+}

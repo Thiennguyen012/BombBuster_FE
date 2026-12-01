@@ -83,6 +83,9 @@ export default function GameBoard() {
     gameId,
     playerId,
     room,
+    missions,
+    selectedMission,
+    fetchMissions,
     fetchRoom,
     performAction,
     selectedTarget,
@@ -102,6 +105,9 @@ export default function GameBoard() {
     error,
     clearError,
   } = useGameStore();
+  useEffect(() => {
+    if (missions.length === 0) void fetchMissions();
+  }, [missions.length, fetchMissions]);
   useEffect(() => {
     if (!actionMessage) return;
     const timer = setTimeout(
@@ -203,7 +209,8 @@ export default function GameBoard() {
     setMode(next);
   };
   const onTile = (slot: TableTileModel) => {
-    if (slot.isCut || isLoading || isPausedByDisconnect) return;
+    if (slot.isCut || isLoading || isPausedByDisconnect || gameState.pendingCut)
+      return;
     const ref = {
       playerId: slot.playerId,
       standIndex: slot.standIndex,
@@ -308,6 +315,25 @@ export default function GameBoard() {
       {(overlay) => (
         <GameStage
           model={model}
+          mission={missions.find(
+            (mission) =>
+              mission.id === (room?.selectedMission ?? selectedMission),
+          )}
+          pendingCut={gameState.pendingCut}
+          pendingActorName={
+            room?.players.find(
+              (player) => player.id === gameState.pendingCut?.actorId,
+            )?.nickname
+          }
+          pendingTargetName={
+            room?.players.find(
+              (player) =>
+                player.id === gameState.pendingCut?.targets[0]?.playerId,
+            )?.nickname
+          }
+          onRevealPending={() =>
+            void performAction({ type: "REVEAL_PENDING_CUT" }).catch(() => {})
+          }
           overlay={
             isPausedByDisconnect ? (
               <DisconnectPauseOverlay
@@ -324,6 +350,7 @@ export default function GameBoard() {
           mode={currentMode}
           selectedClaim={selectedClaim}
           showClaims={
+            !gameState.pendingCut &&
             !isPausedByDisconnect &&
             (gameState.status === "setup"
               ? !!selectedOwnWire

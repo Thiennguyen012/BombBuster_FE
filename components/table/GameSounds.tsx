@@ -27,13 +27,32 @@ function subscribe(callback: () => void) {
 export default function GameSounds({
   outcome,
   status,
+  isViewerTurn = false,
+  turnReady = true,
 }: {
   outcome?: "success" | "wrong" | "exploded" | null;
   status: "setup" | "playing" | "won" | "lost";
+  isViewerTurn?: boolean;
+  turnReady?: boolean;
 }) {
   const soundEnabled = useSyncExternalStore(subscribe, enabled, () => true);
   const lastOutcome = useRef<SoundEffect | null | undefined>(null);
   const lastStatus = useRef(status);
+  const lastTurn = useRef(isViewerTurn);
+  const pendingTurnSound = useRef(false);
+
+  useEffect(() => {
+    if (status !== "playing" || !isViewerTurn) {
+      pendingTurnSound.current = false;
+    } else if (!lastTurn.current || lastStatus.current !== "playing") {
+      pendingTurnSound.current = soundEnabled;
+    }
+    if (pendingTurnSound.current && turnReady) {
+      if (soundEnabled) playSound("yourTurn");
+      pendingTurnSound.current = false;
+    }
+    lastTurn.current = isViewerTurn;
+  }, [isViewerTurn, soundEnabled, status, turnReady]);
 
   useEffect(() => {
     const ended =
@@ -86,7 +105,7 @@ export default function GameSounds({
       }}
     >
       <span aria-hidden="true">{soundEnabled ? "🔊" : "🔇"}</span>
-      <span>{soundEnabled ? "Âm thanh bật" : "Âm thanh tắt"}</span>
+      <span>{soundEnabled ? "Hiệu ứng: Bật" : "Hiệu ứng: Tắt"}</span>
     </button>
   );
 }

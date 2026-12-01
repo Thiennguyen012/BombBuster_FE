@@ -49,6 +49,7 @@ export type BoardProjection = {
 };
 
 export type LegalActions = {
+  revealPendingCut?: boolean;
   placeInitialInfo?: Array<{ standIndex: number; slotIndex: number }>;
   detectorChoices?: Array<{ standIndex: number; slotIndex: number }>;
   dualClaims?: Array<number | string>;
@@ -62,6 +63,12 @@ export type GameStatus = "setup" | "playing" | "won" | "lost";
 export type GameProjection = {
   status: GameStatus;
   activePlayerId: string;
+  pendingCut?: {
+    actorId: string;
+    type: "DUAL_CUT" | "USE_PERSONAL_EQUIPMENT";
+    claim: number | string;
+    targets: SlotRef[];
+  } | null;
   players: ProjectedPlayer[];
   board: BoardProjection;
   legalActions: LegalActions;
@@ -115,6 +122,7 @@ export type ActionType =
   | "REVEAL_RED"
   | "USE_EQUIPMENT"
   | "USE_PERSONAL_EQUIPMENT"
+  | "REVEAL_PENDING_CUT"
   | "RESOLVE_DETECTOR";
 
 export type ActionPayload = {

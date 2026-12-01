@@ -581,8 +581,8 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
         selectedOwnWire: null,
         selectedClaim: null,
         selectedDetectorSlots: [],
-        actionOutcome: outcome,
-        actionMessage: actionMsg,
+        actionOutcome: res.state.pendingCut ? null : outcome,
+        actionMessage: res.state.pendingCut ? null : actionMsg,
         isLoading: false,
       });
     } catch (err: unknown) {

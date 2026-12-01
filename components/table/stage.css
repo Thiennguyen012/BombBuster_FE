@@ -479,6 +479,32 @@
   color: #ffbd38;
   border-color: #ffbd38;
 }
+.music-control {
+  position: absolute;
+  top: 56px;
+  left: 16px;
+  z-index: 8;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  border: 1px solid #355971;
+  border-radius: 12px;
+  background: #0c1823;
+  color: #d6e4ec;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.music-control:hover,
+.music-control:focus-visible {
+  color: #ffbd38;
+  border-color: #ffbd38;
+}
+.music-control:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+}
 .stage-disband {
   position: absolute;
   top: 54px;
@@ -494,6 +520,93 @@
   cursor: pointer;
 }
 .sound-control:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+}
+.audio-settings {
+  position: absolute;
+  top: 14px;
+  left: 16px;
+  z-index: 30;
+}
+.audio-settings-trigger {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  padding: 9px;
+  border: 1px solid #355971;
+  border-radius: 13px;
+  background: #0c1823;
+  color: #d6e4ec;
+  cursor: pointer;
+}
+.audio-settings-trigger svg {
+  width: 100%;
+  height: 100%;
+}
+.audio-settings-trigger:hover,
+.audio-settings-trigger:focus-visible,
+.audio-settings-trigger[aria-expanded="true"] {
+  color: #ffbd38;
+  border-color: #ffbd38;
+}
+.audio-settings-trigger:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+}
+.audio-settings-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  display: flex;
+  width: 225px;
+  flex-direction: column;
+  gap: 9px;
+  padding: 14px;
+  border: 1px solid #355971;
+  border-radius: 15px;
+  background: #0a1924;
+  box-shadow: 0 8px 24px #0009;
+  color: white;
+}
+.audio-settings-panel[hidden] {
+  display: none;
+}
+.audio-settings-panel strong {
+  padding: 0 3px 3px;
+  font-size: 15px;
+}
+.audio-settings-panel .sound-control,
+.audio-settings-panel .music-control {
+  position: static;
+  width: 100%;
+  justify-content: flex-start;
+  padding: 9px 11px;
+}
+.music-volume-control {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 3px 4px 2px;
+  color: #d6e4ec;
+  font-size: 13px;
+  font-weight: 700;
+}
+.music-volume-control > span {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.music-volume-control output {
+  color: #ffb020;
+}
+.music-volume-control input {
+  width: 100%;
+  accent-color: #ffb020;
+  cursor: pointer;
+}
+.music-volume-control input:focus-visible {
   outline: 2px solid #fff;
   outline-offset: 3px;
 }
@@ -1754,25 +1867,106 @@
   top: -6px;
   width: 640px;
   height: 360px;
-  border: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
   border-radius: 20px;
   background: #101a24d9;
+}
+.mission-details {
+  width: 410px;
+  max-width: 100%;
+  max-height: 100%;
+  overflow: auto;
+  border: 3px solid #b7d2d8;
+  border-radius: 16px;
+  background: #edf6f7;
+  color: #233541;
+  box-shadow: 0 10px 28px #0008;
+}
+.mission-details header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 15px;
+  background: #f28c28;
+  color: white;
+}
+.mission-details header small {
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+}
+.mission-details h2 {
+  margin: 0;
+  font-size: 20px;
+  line-height: 1.15;
+}
+.mission-details-close {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 50%;
+  background: #142531;
+  color: white;
+  font-size: 23px;
+  line-height: 1;
   cursor: pointer;
 }
-.mission-enlarged span {
-  display: block;
-  width: 175px;
-  height: 210px;
-  margin: auto;
-  border-top: 22px solid #f28c28;
-  border-radius: 12px;
-  background: repeating-linear-gradient(
-    to bottom,
-    #fff 0 20px,
-    #d1dbdd 20px 24px
-  );
-  transform: rotate(-4deg);
-  box-shadow: 0 6px 15px #0007;
+.mission-details-close:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+}
+.mission-details-body {
+  padding: 14px 16px 16px;
+  font-size: 14px;
+  line-height: 1.35;
+}
+.mission-details-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.mission-details-counts > span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  background: white;
+  font-weight: 700;
+}
+.mission-details-counts i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+.mission-wire-blue {
+  background: #58a6c8;
+}
+.mission-wire-red {
+  background: #e53935;
+}
+.mission-wire-yellow {
+  background: #ffc02f;
+}
+.mission-details h3 {
+  margin: 12px 0 4px;
+  font-size: 15px;
+}
+.mission-details p,
+.mission-details ul {
+  margin: 0;
+}
+.mission-details ul {
+  padding-left: 20px;
+}
+.mission-details .mission-details-equipment {
+  margin-top: 10px;
+  color: #526875;
 }
 .cut-mini {
   animation: cut-arrive 0.5s ease-out;
@@ -2007,4 +2201,253 @@
 .seat-right.seat-double .stand-rail:nth-child(2) .flag-token {
   left: calc(100% + 4px);
   right: auto;
+}
+.wire-tile.wire-pending-cut {
+  outline: 4px solid #ffb21a;
+  outline-offset: 3px;
+  box-shadow: 0 0 18px 4px #ffad2388;
+  z-index: 5;
+}
+
+.pending-cut-notice {
+  position: absolute;
+  z-index: 55;
+  left: 50%;
+  bottom: 25px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  border-radius: 28px;
+  background: #0c1925;
+  color: #f5f8fa;
+  box-shadow: 0 5px 20px #0009;
+  font-size: 14px;
+}
+.pending-observer-actions .action-bar {
+  opacity: 0.42;
+  pointer-events: none;
+}
+.pending-path-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.pending-path-overlay > path {
+  fill: none;
+  stroke: #ffb020;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-dasharray: 8 8;
+}
+.pending-dock-wire {
+  position: relative;
+  display: block;
+  flex: none;
+  width: 35px;
+  height: 58px;
+  border: 3px solid #ffb020;
+  border-radius: 7px;
+  background: #1c3345;
+}
+.pending-dock-wires {
+  display: flex;
+  gap: 6px;
+}
+.pending-dock-wire .wire-number {
+  font-size: 12px;
+}
+.pending-dock-wire .wire-yellow,
+.pending-dock-wire .wire-red {
+  width: 18px;
+  height: 18px;
+  border-width: 2px;
+}
+
+.pending-cut-notice strong {
+  color: #ffb21a;
+}
+.pending-cut-notice small {
+  color: #a8bac8;
+  white-space: nowrap;
+}
+.pending-cut-notice:has(small) {
+  display: grid;
+  grid-template-columns: repeat(3, max-content);
+  justify-items: center;
+  gap: 6px 12px;
+}
+.pending-cut-notice small {
+  grid-column: 1 / -1;
+  text-align: center;
+}
+.pending-cut-notice button {
+  flex: none;
+  border: 0;
+  border-radius: 9px;
+  padding: 10px 14px;
+  background: #ffad16;
+  color: #0c1925;
+  font-weight: 800;
+  cursor: pointer;
+}
+.pending-cut-notice button:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+.pending-cut-notice .pending-reveal-button {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  padding: 12px;
+}
+.pending-reveal-button svg {
+  width: 100%;
+  height: 100%;
+}
+.pending-dock-avatar,
+.pending-label-avatar {
+  display: inline-flex;
+  flex: none;
+  overflow: hidden;
+  border-radius: 50%;
+  border: 3px solid #ffb020;
+  background: white;
+}
+.pending-dock-avatar {
+  width: 58px;
+  height: 58px;
+  box-shadow: 0 0 20px #ffb02088;
+}
+.pending-dock-target {
+  box-shadow: none;
+}
+.pending-dock-arrow {
+  font-size: 28px;
+  color: #8da2b1;
+  line-height: 1;
+}
+.pending-dock-claim {
+  display: grid;
+  place-items: center;
+  width: 53px;
+  height: 50px;
+  border-radius: 12px;
+  background: #ffb020;
+  color: #0a1923;
+  font-size: 23px;
+  font-weight: 900;
+}
+.pending-yellow {
+  display: block;
+  width: 18px;
+  height: 18px;
+  border: 2px solid #805b00;
+  border-radius: 4px;
+  background: #ffd33b;
+}
+.seat-pending-actor .seat-identity .character-avatar,
+.seat-pending-target .seat-identity .character-avatar {
+  outline: 3px solid #ffb020;
+  box-shadow: 0 0 16px 4px #ffb02088;
+}
+.slot-cell:has(.wire-pending-cut) {
+  z-index: 8;
+}
+.pending-wire-label {
+  position: absolute;
+  z-index: 9;
+  left: 50%;
+  bottom: calc(100% + 12px);
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 68px;
+  height: 38px;
+  padding: 2px 10px 2px 3px;
+  border-radius: 22px;
+  background: #ffb020;
+  color: #0a1923;
+  font-size: 20px;
+  font-weight: 900;
+  pointer-events: none;
+  box-shadow: 0 4px 10px #0008;
+}
+.pending-wire-label::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  border: 7px solid transparent;
+  border-top-color: #ffb020;
+}
+.pending-label-avatar {
+  width: 32px;
+  height: 32px;
+  border-color: white;
+}
+.seat-top .pending-wire-label,
+.seat-top-left .pending-wire-label,
+.seat-top-right .pending-wire-label {
+  bottom: auto;
+  top: calc(100% + 12px);
+}
+.seat-top .pending-wire-label::after,
+.seat-top-left .pending-wire-label::after,
+.seat-top-right .pending-wire-label::after {
+  top: auto;
+  bottom: 100%;
+  border-top-color: transparent;
+  border-bottom-color: #ffb020;
+}
+.seat-left .pending-wire-label,
+.seat-right .pending-wire-label {
+  top: 50%;
+  bottom: auto;
+  transform: translateY(-50%);
+}
+.seat-left .pending-wire-label {
+  left: calc(100% + 15px);
+}
+.seat-right .pending-wire-label {
+  left: auto;
+  right: calc(100% + 15px);
+}
+.seat-left .pending-wire-label::after,
+.seat-right .pending-wire-label::after {
+  top: 50%;
+  left: auto;
+  bottom: auto;
+  transform: translateY(-50%);
+  border-top-color: transparent;
+}
+.seat-left .pending-wire-label::after {
+  right: 100%;
+  border-right-color: #ffb020;
+}
+.seat-right .pending-wire-label::after {
+  left: 100%;
+  border-left-color: #ffb020;
+}
+.seat-bottom .slot-cell:has(.flag-token) .pending-wire-label {
+  bottom: calc(100% + 46px);
+}
+.seat-top .slot-cell:has(.flag-token) .pending-wire-label,
+.seat-top-left .slot-cell:has(.flag-token) .pending-wire-label,
+.seat-top-right .slot-cell:has(.flag-token) .pending-wire-label {
+  top: calc(100% + 46px);
+}
+.seat-left .slot-cell:has(.flag-token) .pending-wire-label {
+  left: calc(100% + 50px);
+}
+.seat-right .slot-cell:has(.flag-token) .pending-wire-label {
+  right: calc(100% + 50px);
 }

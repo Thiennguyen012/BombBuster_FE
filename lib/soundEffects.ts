@@ -5,6 +5,7 @@ export type SoundEffect =
   | "exploded"
   | "missionWon"
   | "missionLost"
+  | "yourTurn"
   | "countdownTick"
   | "countdownGo";
 
@@ -15,9 +16,21 @@ export function playSound(effect: SoundEffect) {
   try {
     const Audio = window.AudioContext;
     if (!Audio) return;
+    if (context?.state === "closed") context = undefined;
     context ??= new Audio();
     const audio = context;
-    if (audio.state === "suspended") void audio.resume().catch(() => {});
+    if (audio.state === "suspended") {
+      const requestedAt = Date.now();
+      void audio
+        .resume()
+        .then(() => {
+          if (audio.state === "running" && Date.now() - requestedAt < 2000) {
+            playSound(effect);
+          }
+        })
+        .catch(() => {});
+      return;
+    }
     if (effect === "countdownTick" || effect === "countdownGo") {
       const now = audio.currentTime;
       const isGo = effect === "countdownGo";
@@ -47,18 +60,29 @@ export function playSound(effect: SoundEffect) {
       wrong: [300, 170, 0.18],
       exploded: [150, 45, 0.4],
     } as const;
-    if (effect === "missionWon" || effect === "missionLost") {
+    if (
+      effect === "missionWon" ||
+      effect === "missionLost" ||
+      effect === "yourTurn"
+    ) {
       const notes =
-        effect === "missionWon" ? [523, 659, 784, 1047] : [392, 330, 262, 196];
+        effect === "yourTurn"
+          ? [660, 880]
+          : effect === "missionWon"
+            ? [523, 659, 784, 1047]
+            : [392, 330, 262, 196];
       notes.forEach((frequency, index) => {
         const start = audio.currentTime + index * 0.14;
         const duration = index === notes.length - 1 ? 0.32 : 0.2;
         const oscillator = audio.createOscillator();
         const gain = audio.createGain();
-        oscillator.type = effect === "missionWon" ? "sine" : "triangle";
+        oscillator.type = effect === "missionLost" ? "triangle" : "sine";
         oscillator.frequency.setValueAtTime(frequency, start);
         gain.gain.setValueAtTime(0.0001, start);
-        gain.gain.exponentialRampToValueAtTime(0.055, start + 0.015);
+        gain.gain.exponentialRampToValueAtTime(
+          effect === "yourTurn" ? 0.1 : 0.055,
+          start + 0.015,
+        );
         gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
         oscillator.connect(gain);
         gain.connect(audio.destination);

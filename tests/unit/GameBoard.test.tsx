@@ -8,10 +8,12 @@ import {
   waitFor,
 } from "@testing-library/react";
 import GameBoard from "../../components/GameBoard";
-import { Dial } from "../../components/table/GameStage";
+import GameStage, { Dial } from "../../components/table/GameStage";
 import { toTableViewModel } from "../../lib/tableViewModel";
 import { useGameStore } from "../../store/gameStore";
 import type { GameProjection } from "../../types/game";
+
+vi.mock("../../components/table/GameMusic", () => ({ default: () => null }));
 
 const projection: GameProjection = {
   status: "playing",
@@ -59,6 +61,173 @@ const projection: GameProjection = {
     revealRed: false,
   },
 };
+
+describe("pending cut", () => {
+  it("highlights the selected wire and lets only its owner reveal", () => {
+    const pendingCut = {
+      actorId: "p1",
+      type: "DUAL_CUT" as const,
+      claim: 3,
+      targets: [{ playerId: "p2", standIndex: 0, slotIndex: 0 }],
+    };
+    const game = { ...projection, pendingCut, legalActions: {} };
+    const selection = { target: null, ownWire: null, detectorSlots: [] };
+    const ownerGame = {
+      ...game,
+      players: [
+        game.players[0],
+        {
+          ...game.players[1],
+          stands: [
+            [
+              {
+                slotIndex: 0,
+                state: "hidden" as const,
+                color: "red" as const,
+                value: "red",
+                sortKey: 8.5,
+              },
+              {
+                slotIndex: 1,
+                state: "hidden" as const,
+                color: "yellow" as const,
+                value: "yellow",
+                sortKey: 3.1,
+              },
+              {
+                slotIndex: 2,
+                state: "info" as const,
+                color: "blue" as const,
+                value: 7,
+                sortKey: 7,
+              },
+            ],
+          ],
+        },
+      ],
+    };
+    const ownerModel = toTableViewModel(
+      { ...ownerGame, legalActions: { revealPendingCut: true } },
+      "p2",
+      [],
+      selection,
+    );
+    const reveal = vi.fn();
+    const props = {
+      mode: "dual" as const,
+      selectedClaim: null,
+      showClaims: false,
+      canConfirm: false,
+      pendingCut,
+      onRevealPending: reveal,
+      onTile: vi.fn(),
+      onMode: vi.fn(),
+      onClaim: vi.fn(),
+      onConfirm: vi.fn(),
+      onReveal: vi.fn(),
+    };
+    const { rerender } = render(<GameStage {...props} model={ownerModel} />);
+    expect(screen.getByTestId("pending-cut-notice")).toHaveClass(
+      "pending-cut-target",
+    );
+    const preview = screen.getByLabelText("Dây của bạn được chọn: 8.5");
+    expect(preview).toHaveTextContent("8.5");
+    expect(preview.querySelector(".wire-red")).toBeInTheDocument();
+    expect(screen.getByTestId("wire-p2-0-0")).toHaveClass("wire-pending-cut");
+    expect(screen.getByTestId("pending-wire-label")).toHaveTextContent("3");
+    expect(screen.getByTestId("seat-p1")).toHaveClass("seat-pending-actor");
+    expect(screen.getByTestId("seat-p2")).toHaveClass("seat-pending-target");
+    fireEvent.click(screen.getByRole("button", { name: "Tiết lộ kết quả" }));
+    expect(reveal).toHaveBeenCalledOnce();
+    const actorModel = toTableViewModel(game, "p1", [], selection);
+    rerender(<GameStage {...props} model={actorModel} />);
+    expect(screen.queryByTestId("pending-dock-wire")).toBeNull();
+    expect(screen.getByTestId("pending-cut-notice")).toHaveClass(
+      "pending-cut-actor",
+    );
+    expect(screen.getByLabelText("Đoán 3")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Tiết lộ kết quả" }),
+    ).toBeNull();
+    const detector = {
+      ...pendingCut,
+      type: "USE_PERSONAL_EQUIPMENT" as const,
+      targets: [
+        ...pendingCut.targets,
+        { playerId: "p2", standIndex: 0, slotIndex: 2 },
+      ],
+    };
+    const detectorModel = toTableViewModel(
+      { ...game, pendingCut: detector },
+      "p1",
+      [],
+      selection,
+    );
+    rerender(
+      <GameStage {...props} pendingCut={detector} model={detectorModel} />,
+    );
+    expect(screen.getAllByTestId("pending-wire-label")).toHaveLength(2);
+    const ownerDetectorModel = toTableViewModel(
+      {
+        ...ownerGame,
+        pendingCut: detector,
+        legalActions: { revealPendingCut: true },
+      },
+      "p2",
+      [],
+      selection,
+    );
+    rerender(
+      <GameStage {...props} pendingCut={detector} model={ownerDetectorModel} />,
+    );
+    expect(screen.getAllByTestId("pending-dock-wire")).toHaveLength(2);
+    expect(
+      screen.getByLabelText("Dây của bạn được chọn: 7"),
+    ).toBeInTheDocument();
+    const yellow = {
+      ...pendingCut,
+      targets: [{ playerId: "p2", standIndex: 0, slotIndex: 1 }],
+    };
+    const yellowModel = toTableViewModel(
+      { ...ownerGame, pendingCut: yellow },
+      "p2",
+      [],
+      selection,
+    );
+    rerender(<GameStage {...props} pendingCut={yellow} model={yellowModel} />);
+    expect(
+      screen
+        .getByLabelText("Dây của bạn được chọn: 3.1")
+        .querySelector(".wire-yellow"),
+    ).toBeInTheDocument();
+    const spectatorGame = {
+      ...game,
+      players: [
+        ...game.players,
+        {
+          id: "p3",
+          isCaptain: false,
+          personalEquipmentUsed: false,
+          stands: [
+            [
+              {
+                slotIndex: 0,
+                state: "hidden" as const,
+                color: "blue" as const,
+                value: 1,
+              },
+            ],
+          ],
+        },
+      ],
+    };
+    const spectator = toTableViewModel(spectatorGame, "p3", [], selection);
+    rerender(<GameStage {...props} model={spectator} />);
+    expect(screen.queryByTestId("pending-cut-notice")).toBeNull();
+    expect(screen.getByTestId("pending-observer-path")).toBeInTheDocument();
+    expect(screen.getByTestId("action-dual")).toBeDisabled();
+  });
+});
 
 describe("detonator dial", () => {
   it("marks the final segment with a skull and points to it when the dial reaches it", () => {

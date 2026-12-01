@@ -29,6 +29,7 @@ export interface TableTileModel {
   isSelectedTarget?: boolean;
   isSelectedOwnWire?: boolean;
   isSelectedDetector?: boolean;
+  isPendingCut?: boolean;
   isDetectorChoice?: boolean;
   isMatchingClaim?: boolean;
   isInitialInfoOption?: boolean;
@@ -181,6 +182,12 @@ export function toTableViewModel(
           isSelectedTarget,
           isSelectedOwnWire,
           isSelectedDetector,
+          isPendingCut: !!projection.pendingCut?.targets.some(
+            (target) =>
+              target.playerId === player.id &&
+              target.standIndex === sIdx &&
+              target.slotIndex === slot.slotIndex,
+          ),
           isDetectorChoice:
             isViewer &&
             !!legalActions.detectorChoices?.some(

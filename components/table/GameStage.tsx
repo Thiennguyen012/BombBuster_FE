@@ -11,9 +11,13 @@ import type {
   BoardMarker,
   BoardProjection,
   EquipmentSlot as Equipment,
+  GameProjection,
+  MissionSummary,
 } from "../../types/game";
 import CharacterArt from "./CharacterArt";
 import GameSounds from "./GameSounds";
+import GameMusic from "./GameMusic";
+import AudioSettings from "./AudioSettings";
 import VoiceIndicator from "../VoiceIndicator";
 import "./stage.css";
 
@@ -21,6 +25,11 @@ export type StageMode = "dual" | "detector" | "solo";
 
 interface StageProps {
   model: TableViewModel;
+  mission?: MissionSummary;
+  pendingCut?: GameProjection["pendingCut"];
+  pendingActorName?: string;
+  pendingTargetName?: string;
+  onRevealPending?: () => void;
   overlay?: React.ReactNode;
   mode: StageMode;
   selectedClaim: number | string | null;
@@ -144,7 +153,7 @@ export function WireTile({
   return (
     <button
       type="button"
-      className={`wire-tile ${showFace ? "wire-face" : "wire-back"} ${slot.isMatchingClaim ? "wire-candidate" : ""} ${slot.isInitialInfoOption ? "wire-setup-option" : ""} ${slot.isDetectorChoice ? "wire-detector-choice" : ""} ${selected ? "wire-selected" : ""}`}
+      className={`wire-tile ${showFace ? "wire-face" : "wire-back"} ${slot.isMatchingClaim ? "wire-candidate" : ""} ${slot.isInitialInfoOption ? "wire-setup-option" : ""} ${slot.isDetectorChoice ? "wire-detector-choice" : ""} ${selected ? "wire-selected" : ""} ${slot.isPendingCut ? "wire-pending-cut" : ""}`}
       onClick={onClick}
       aria-label={label}
       title={label}
@@ -173,16 +182,47 @@ export function WireTile({
   );
 }
 
+function PendingWirePreview({ slot }: { slot: TableTileModel }) {
+  const value =
+    slot.color === "blue"
+      ? slot.value
+      : typeof slot.sortKey === "number"
+        ? slot.sortKey.toFixed(1)
+        : undefined;
+
+  return (
+    <span
+      className="wire-face pending-dock-wire"
+      data-testid="pending-dock-wire"
+      aria-label={`Dây của bạn được chọn${value !== undefined ? `: ${value}` : ""}`}
+    >
+      {value !== undefined && (
+        <b className="wire-number wire-number-top">{value}</b>
+      )}
+      {slot.color && <span className={`wire-line wire-line-${slot.color}`} />}
+      {value !== undefined && (
+        <b className="wire-number wire-number-bottom">{value}</b>
+      )}
+      {slot.color === "yellow" && <span className="wire-yellow" />}
+      {slot.color === "red" && <span className="wire-red" />}
+    </span>
+  );
+}
+
 export function StandRail({
   stand,
   onTile,
   onConfirmSetup,
   setupBusy,
+  pendingActor,
+  pendingClaim,
 }: {
   stand: StandModel;
   onTile: (slot: TableTileModel) => void;
   onConfirmSetup?: () => void;
   setupBusy?: boolean;
+  pendingActor?: PlayerStationModel;
+  pendingClaim?: number | string;
 }) {
   return (
     <div className="stand-rail" data-testid={`stand-${stand.standIndex}`}>
@@ -194,6 +234,26 @@ export function StandRail({
             data-testid={`cell-${slot.playerId}-${slot.standIndex}-${slot.slotIndex}`}
           >
             <WireTile slot={slot} onClick={() => onTile(slot)} />
+            {slot.isPendingCut &&
+              pendingActor &&
+              pendingClaim !== undefined && (
+                <span
+                  className="pending-wire-label"
+                  data-testid="pending-wire-label"
+                  aria-label={`${pendingActor.nickname} đoán ${pendingClaim === "yellow" ? "vàng" : pendingClaim}`}
+                >
+                  <span className="pending-label-avatar">
+                    <CharacterArt kind={pendingActor.characterKind} />
+                  </span>
+                  <strong>
+                    {pendingClaim === "yellow" ? (
+                      <span className="pending-yellow" />
+                    ) : (
+                      pendingClaim
+                    )}
+                  </strong>
+                </span>
+              )}
             {onConfirmSetup &&
               slot.isViewer &&
               slot.isInitialInfoOption &&
@@ -256,16 +316,22 @@ export function Seat({
   onTile,
   onConfirmSetup,
   setupBusy,
+  pendingActor,
+  pendingClaim,
+  pendingTarget,
 }: {
   station: PlayerStationModel;
   onTile: (slot: TableTileModel) => void;
   onConfirmSetup?: () => void;
   setupBusy?: boolean;
+  pendingActor?: PlayerStationModel;
+  pendingClaim?: number | string;
+  pendingTarget?: boolean;
 }) {
   const [characterOpen, setCharacterOpen] = useState(false);
   return (
     <section
-      className={`seat seat-${station.position} ${station.isActiveTurn ? "seat-active" : ""} ${station.stands.length > 1 ? "seat-double" : ""}`}
+      className={`seat seat-${station.position} ${station.isActiveTurn ? "seat-active" : ""} ${station.stands.length > 1 ? "seat-double" : ""} ${pendingActor?.id === station.id ? "seat-pending-actor" : ""} ${pendingTarget ? "seat-pending-target" : ""}`}
       data-testid={`seat-${station.id}`}
       aria-label={station.nickname}
     >
@@ -307,6 +373,8 @@ export function Seat({
             onTile={onTile}
             onConfirmSetup={onConfirmSetup}
             setupBusy={setupBusy}
+            pendingActor={pendingActor}
+            pendingClaim={pendingClaim}
           />
         ))}
       </div>
@@ -567,17 +635,32 @@ export function Dial({
 export function Board({
   board,
   onEquipment,
+  mission,
 }: {
   board: BoardProjection;
   onEquipment?: (id: string) => void;
+  mission?: MissionSummary;
 }) {
   const [missionOpen, setMissionOpen] = useState(false);
+  const missionTrigger = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!missionOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setMissionOpen(false);
+        missionTrigger.current?.focus();
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [missionOpen]);
   return (
     <section className="center-board" aria-label="Bàn chơi" data-testid="board">
       <EquipmentRow equipment={board.equipment} onEquipment={onEquipment} />
       <NumberTrack board={board} />
       <button
         type="button"
+        ref={missionTrigger}
         className="mission-card"
         aria-label="Nhiệm vụ"
         title="Nhiệm vụ"
@@ -593,15 +676,81 @@ export function Board({
       </div>
       <Dial index={board.dial.index} skullIndex={board.dial.skullIndex} />
       {missionOpen && (
-        <button
-          type="button"
+        <div
           className="mission-enlarged"
-          aria-label="Đóng thẻ nhiệm vụ"
-          onClick={() => setMissionOpen(false)}
-          data-testid="mission-close"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) {
+              setMissionOpen(false);
+              missionTrigger.current?.focus();
+            }
+          }}
         >
-          <span />
-        </button>
+          <section
+            className="mission-details"
+            role="dialog"
+            aria-labelledby="mission-details-title"
+          >
+            <header>
+              <div>
+                <small>NHIỆM VỤ</small>
+                <h2 id="mission-details-title">
+                  {mission?.title ?? "Nội dung nhiệm vụ"}
+                </h2>
+              </div>
+              <button
+                type="button"
+                className="mission-details-close"
+                aria-label="Đóng thẻ nhiệm vụ"
+                data-testid="mission-close"
+                autoFocus
+                onClick={() => {
+                  setMissionOpen(false);
+                  missionTrigger.current?.focus();
+                }}
+              >
+                ×
+              </button>
+            </header>
+            {mission ? (
+              <div className="mission-details-body">
+                <div className="mission-details-counts">
+                  <span>
+                    <i className="mission-wire-blue" /> Xanh{" "}
+                    <b>{mission.blueCount}</b>
+                  </span>
+                  <span>
+                    <i className="mission-wire-red" /> Đỏ{" "}
+                    <b>{mission.redCount}</b>
+                  </span>
+                  <span>
+                    <i className="mission-wire-yellow" /> Vàng{" "}
+                    <b>{mission.yellowCount}</b>
+                  </span>
+                </div>
+                <h3>Luật đặc biệt</h3>
+                {mission.specialRules.length > 0 ? (
+                  <ul>
+                    {mission.specialRules.map((rule, index) => (
+                      <li key={`${index}:${rule}`}>{rule}</li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p>Không có nội dung luật đặc biệt được cung cấp.</p>
+                )}
+                <p className="mission-details-equipment">
+                  Thiết bị:{" "}
+                  {mission.equipmentCount === "players"
+                    ? "Bằng số người chơi"
+                    : mission.equipmentCount}
+                </p>
+              </div>
+            ) : (
+              <div className="mission-details-body">
+                <p>Chưa tải được nội dung nhiệm vụ.</p>
+              </div>
+            )}
+          </section>
+        </div>
       )}
     </section>
   );
@@ -799,6 +948,16 @@ export function ResultOverlay({
 export default function GameStage(props: StageProps) {
   const [size, setSize] = useState({ width: 1440, height: 900 });
   const viewportRef = useRef<HTMLDivElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const [pendingPaths, setPendingPaths] = useState<string[]>([]);
+  const viewerId = props.model.viewer?.id;
+  const pendingRole = !props.pendingCut
+    ? null
+    : props.pendingCut.actorId === viewerId
+      ? "actor"
+      : props.pendingCut.targets.some((target) => target.playerId === viewerId)
+        ? "target"
+        : "observer";
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [leaveFailed, setLeaveFailed] = useState(false);
@@ -845,6 +1004,34 @@ export default function GameStage(props: StageProps) {
     ? Math.max(0.72, Math.min(size.width / 1440, size.height / 900))
     : Math.min(size.width / 1440, size.height / 900);
   useEffect(() => {
+    if (pendingRole !== "observer" || !stageRef.current) return;
+    const frame = requestAnimationFrame(() => {
+      const stage = stageRef.current;
+      const origin = stage?.querySelector<HTMLElement>(
+        ".seat-pending-actor .character-avatar",
+      );
+      if (!stage || !origin) return;
+      const stageRect = stage.getBoundingClientRect();
+      const factor = stageRect.width / 1440;
+      if (!factor) return;
+      const start = origin.getBoundingClientRect();
+      const x1 = (start.left + start.width / 2 - stageRect.left) / factor;
+      const y1 = (start.top + start.height / 2 - stageRect.top) / factor;
+      const paths = Array.from(
+        stage.querySelectorAll<HTMLElement>(".wire-pending-cut"),
+        (wire) => {
+          const rect = wire.getBoundingClientRect();
+          const x2 = (rect.left + rect.width / 2 - stageRect.left) / factor;
+          const y2 = (rect.top + rect.height / 2 - stageRect.top) / factor;
+          const bend = Math.max(12, Math.min(y1, y2) - 70);
+          return `M ${x1} ${y1} C ${x1} ${bend}, ${x2} ${bend}, ${x2} ${y2}`;
+        },
+      );
+      setPendingPaths(paths);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [pendingRole, props.pendingCut, props.model, size, scale]);
+  useEffect(() => {
     if (!mobile || !viewportRef.current) return;
     const viewport = viewportRef.current;
     viewport.scrollLeft = Math.max(
@@ -878,6 +1065,20 @@ export default function GameStage(props: StageProps) {
       stand.slots.some((slot) => slot.isSelectedTarget),
     ),
   );
+  const stations = [props.model.viewer, ...props.model.teammates];
+  const pendingActor =
+    stations.find((station) => station?.id === props.pendingCut?.actorId) ??
+    undefined;
+  const pendingTarget =
+    stations.find(
+      (station) => station?.id === props.pendingCut?.targets[0]?.playerId,
+    ) ?? undefined;
+  const pendingOwnWires =
+    pendingRole === "target"
+      ? (props.model.viewer?.stands
+          .flatMap((stand) => stand.slots)
+          .filter((slot) => slot.isPendingCut) ?? [])
+      : [];
   return (
     <div
       ref={viewportRef}
@@ -896,6 +1097,7 @@ export default function GameStage(props: StageProps) {
         }
       >
         <div
+          ref={stageRef}
           className={`game-stage ${mobile ? "game-stage-mobile" : ""}`}
           data-testid="game-stage"
           style={{
@@ -922,7 +1124,20 @@ export default function GameStage(props: StageProps) {
                   : undefined
               }
             >
-              <GameSounds outcome={props.outcome} status={props.model.status} />
+              <AudioSettings>
+                <GameSounds
+                  outcome={props.outcome}
+                  status={props.model.status}
+                  isViewerTurn={props.model.isViewerTurn}
+                  turnReady={!props.overlay}
+                />
+                <GameMusic
+                  active={
+                    props.model.status === "setup" ||
+                    props.model.status === "playing"
+                  }
+                />
+              </AudioSettings>
               <div
                 className="turn-indicator"
                 data-testid="turn-indicator"
@@ -955,16 +1170,23 @@ export default function GameStage(props: StageProps) {
                   key={station.id}
                   station={station}
                   onTile={props.onTile}
+                  pendingActor={pendingActor}
+                  pendingClaim={props.pendingCut?.claim}
+                  pendingTarget={pendingTarget?.id === station.id}
                 />
               ))}
               <Board
                 board={props.model.board}
                 onEquipment={props.onEquipment}
+                mission={props.mission}
               />
               {props.model.viewer && (
                 <Seat
                   station={props.model.viewer}
                   onTile={props.onTile}
+                  pendingActor={pendingActor}
+                  pendingClaim={props.pendingCut?.claim}
+                  pendingTarget={pendingTarget?.id === props.model.viewer.id}
                   onConfirmSetup={
                     props.model.status === "setup" ? props.onConfirm : undefined
                   }
@@ -988,13 +1210,143 @@ export default function GameStage(props: StageProps) {
                   }
                 />
               )}
-              <ActionBar
-                model={props.model}
-                mode={props.mode}
-                onMode={props.onMode}
-                onReveal={props.onReveal}
-                busy={props.busy}
-              />
+              {(!props.pendingCut || pendingRole === "observer") && (
+                <div
+                  className={
+                    pendingRole === "observer"
+                      ? "pending-observer-actions"
+                      : undefined
+                  }
+                >
+                  <ActionBar
+                    model={props.model}
+                    mode={props.mode}
+                    onMode={props.onMode}
+                    onReveal={props.onReveal}
+                    busy={props.busy || pendingRole === "observer"}
+                  />
+                </div>
+              )}
+              {pendingRole === "observer" && (
+                <svg
+                  className="pending-path-overlay"
+                  viewBox="0 0 1440 900"
+                  aria-hidden="true"
+                  data-testid="pending-observer-path"
+                >
+                  <defs>
+                    <marker
+                      id="pending-arrow"
+                      viewBox="0 0 10 10"
+                      refX="8"
+                      refY="5"
+                      markerWidth="5"
+                      markerHeight="5"
+                      orient="auto-start-reverse"
+                    >
+                      <path
+                        d="M 0 0 L 10 5 L 0 10"
+                        fill="none"
+                        stroke="#ffb020"
+                        strokeWidth="2"
+                      />
+                    </marker>
+                  </defs>
+                  {pendingPaths.map((path, index) => (
+                    <path
+                      key={index}
+                      d={path}
+                      markerEnd="url(#pending-arrow)"
+                    />
+                  ))}
+                </svg>
+              )}
+              {props.pendingCut && pendingRole !== "observer" && (
+                <div
+                  className={`pending-cut-notice pending-cut-${pendingRole}`}
+                  role="status"
+                  data-testid="pending-cut-notice"
+                  aria-label={`${props.pendingActorName ?? "Người chơi"} chọn dây của ${props.pendingTargetName ?? "đồng đội"}`}
+                >
+                  {pendingRole === "target" && pendingActor && (
+                    <span
+                      className="pending-dock-avatar"
+                      title={props.pendingActorName ?? pendingActor.nickname}
+                    >
+                      <CharacterArt kind={pendingActor.characterKind} />
+                    </span>
+                  )}
+                  {pendingRole === "target" && (
+                    <span className="pending-dock-arrow" aria-hidden="true">
+                      →
+                    </span>
+                  )}
+                  {pendingRole === "actor" && (
+                    <span
+                      className="pending-dock-claim"
+                      aria-label={`Đoán ${props.pendingCut.claim === "yellow" ? "vàng" : props.pendingCut.claim}`}
+                    >
+                      {props.pendingCut.claim === "yellow" ? (
+                        <span className="pending-yellow" />
+                      ) : (
+                        props.pendingCut.claim
+                      )}
+                    </span>
+                  )}
+                  {pendingRole === "target" && (
+                    <span className="pending-dock-wires">
+                      {pendingOwnWires.map((slot) => (
+                        <PendingWirePreview
+                          key={`${slot.standIndex}:${slot.slotIndex}`}
+                          slot={slot}
+                        />
+                      ))}
+                    </span>
+                  )}
+                  {pendingRole === "actor" && (
+                    <>
+                      <span className="pending-dock-arrow" aria-hidden="true">
+                        →
+                      </span>
+                      {pendingTarget && (
+                        <span
+                          className="pending-dock-avatar pending-dock-target"
+                          title={
+                            props.pendingTargetName ?? pendingTarget.nickname
+                          }
+                        >
+                          <CharacterArt kind={pendingTarget.characterKind} />
+                        </span>
+                      )}
+                    </>
+                  )}
+                  {props.model.legalActions.revealPendingCut ? (
+                    <button
+                      type="button"
+                      className="pending-reveal-button"
+                      aria-label="Tiết lộ kết quả"
+                      title="Tiết lộ kết quả"
+                      disabled={props.busy}
+                      onClick={props.onRevealPending}
+                    >
+                      <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2.2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        aria-hidden="true"
+                      >
+                        <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z" />
+                        <circle cx="12" cy="12" r="3" />
+                      </svg>
+                    </button>
+                  ) : (
+                    <small>Chờ tiết lộ kết quả</small>
+                  )}
+                </div>
+              )}
               {props.showClaims && props.model.status !== "setup" && (
                 <ClaimPopover
                   claims={claims}

@@ -9,6 +9,7 @@ import WaitingRoom from "../components/WaitingRoom";
 import GameBoard from "../components/GameBoard";
 import VoiceChat from "../components/VoiceChat";
 import RoomChat from "../components/RoomChat";
+import RecoveryLoading from "../components/RecoveryLoading";
 
 export default function Home() {
   const {
@@ -38,18 +39,13 @@ export default function Home() {
     return () => window.removeEventListener("storage", syncSession);
   }, [token, resetRoom, restoreSession]);
 
+  if (recoveryStatus === "checking" || recoveryStatus === "connecting") {
+    return <RecoveryLoading connecting={recoveryStatus === "connecting"} />;
+  }
   if (recoveryStatus !== "ready") {
     return (
       <main className="flex min-h-screen items-center justify-center bg-slate-950 p-6 text-white">
         <div className="w-full max-w-md rounded-2xl border border-slate-700 bg-slate-900 p-6 text-center">
-          {(recoveryStatus === "checking" ||
-            recoveryStatus === "connecting") && (
-            <p role="status">
-              {recoveryStatus === "connecting"
-                ? "Đang kết nối lại vào ván chơi..."
-                : "Đang khôi phục phòng..."}
-            </p>
-          )}
           {(recoveryStatus === "offline" ||
             recoveryStatus === "server-error") && (
             <>
