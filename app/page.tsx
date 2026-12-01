@@ -92,8 +92,7 @@ export default function Home() {
           </div>
         </>
       )}
-      {screen === "game" && <GameBoard />}
-      {screen === "result" && <GameBoard />}
+      {(screen === "game" || screen === "result") && <GameBoard />}
       {(screen === "room" || screen === "game" || screen === "result") && (
         <div
           className={`comms-shell ${screen === "room" ? "comms-room" : "comms-game"}`}

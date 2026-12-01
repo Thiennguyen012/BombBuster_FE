@@ -10,6 +10,7 @@ import {
 import GameBoard from "../../components/GameBoard";
 import GameStage, { Dial, WireTile } from "../../components/table/GameStage";
 import { toTableViewModel } from "../../lib/tableViewModel";
+import * as soundEffects from "../../lib/soundEffects";
 import { useGameStore } from "../../store/gameStore";
 import type { GameProjection } from "../../types/game";
 
@@ -689,6 +690,43 @@ describe("GameBoard", () => {
       vi.useRealTimers();
     },
   );
+
+  it("reveals the last cut for five seconds before playing victory", () => {
+    vi.useFakeTimers();
+    localStorage.removeItem("bombbusters:sfx");
+    const play = vi
+      .spyOn(soundEffects, "playSound")
+      .mockImplementation(() => {});
+    try {
+      render(<GameBoard />);
+      act(() =>
+        useGameStore.setState({
+          screen: "result",
+          gameState: {
+            ...projection,
+            status: "won",
+            turnTransition: {
+              until: 6000,
+              serverTime: 1000,
+              previousPlayerId: "p1",
+              outcome: "success",
+            },
+          },
+        }),
+      );
+      expect(play).toHaveBeenCalledWith("success");
+      expect(screen.queryByTestId("result-overlay")).toBeNull();
+      act(() => vi.advanceTimersByTime(4999));
+      expect(screen.queryByTestId("result-overlay")).toBeNull();
+      expect(play).not.toHaveBeenCalledWith("missionWon");
+      act(() => vi.advanceTimersByTime(1));
+      expect(screen.getByTestId("result-overlay")).toBeInTheDocument();
+      expect(play).toHaveBeenCalledWith("missionWon");
+    } finally {
+      play.mockRestore();
+      vi.useRealTimers();
+    }
+  });
 
   it("shows whose turn it is and updates when the server projection changes", () => {
     render(<GameBoard />);
