@@ -20,6 +20,7 @@ import {
 } from "../lib/api";
 import { useGameStore } from "../store/gameStore";
 import { useSoundboard } from "../store/soundboard";
+import SoundboardVolume from "./table/SoundboardVolume";
 
 const ALLOWED = new Set([
   "ayonima-laugh",
@@ -30,7 +31,7 @@ const ALLOWED = new Set([
 ]);
 
 export default function Soundboard() {
-  const { roomCode, roomId, gameId, playerId, token } = useGameStore();
+  const { roomCode, roomId, playerId, token } = useGameStore();
   const [open, setOpen] = useState(false);
   const [clips, setClips] = useState<
     Record<string, { label: string; durationMs: number }>
@@ -55,20 +56,16 @@ export default function Soundboard() {
     if (audio.current) audio.current.volume = volume / 100;
   }, [volume]);
 
-  const merge = useCallback(
-    (items: SoundboardItem[], serverTime: number) => {
-      offset.current = serverTime - Date.now();
-      for (const item of items) {
-        if (item.gameId === gameId && ALLOWED.has(item.clipId))
-          queue.current.set(item.id, item);
-      }
-      tickRef.current();
-    },
-    [gameId],
-  );
+  const merge = useCallback((items: SoundboardItem[], serverTime: number) => {
+    offset.current = serverTime - Date.now();
+    for (const item of items) {
+      if (ALLOWED.has(item.clipId)) queue.current.set(item.id, item);
+    }
+    tickRef.current();
+  }, []);
 
   useEffect(() => {
-    if (!roomCode || !roomId || !gameId || !playerId || !token) return;
+    if (!roomCode || !roomId || !playerId || !token) return;
     let active = true;
     let subscribed = false;
     let lastRefresh = 0;
@@ -77,7 +74,7 @@ export default function Soundboard() {
     blockedRef.current = false;
     const refresh = async () => {
       try {
-        const result = await getSoundboard(roomCode, gameId, token);
+        const result = await getSoundboard(roomCode, token);
         if (!active) return;
         lastRefresh = Date.now();
         setClips(result.clips);
@@ -184,14 +181,19 @@ export default function Soundboard() {
       tickRef.current = () => {};
       useSoundboard.getState().setPlayingPlayerId(null);
     };
-  }, [roomCode, roomId, gameId, playerId, token, merge]);
+  }, [roomCode, roomId, playerId, token, merge]);
 
   const send = async (clipId: string) => {
-    if (!roomCode || !gameId || !token || sending) return;
+    if (!roomCode || !token || sending) return;
     setSending(clipId);
     setError("");
     try {
-      const result = await queueSoundboard(roomCode, gameId, clipId, token);
+      const result = await queueSoundboard(
+        roomCode,
+        clipId,
+        token,
+        useGameStore.getState().gameId,
+      );
       merge([result.item], result.serverTime);
     } catch {
       setError("Không thể thêm âm thanh. Hãy thử lại.");
@@ -247,6 +249,7 @@ export default function Soundboard() {
             </button>
           </header>
           <p>Âm thanh sẽ phát lần lượt trong phòng.</p>
+          <SoundboardVolume />
           <div className="soundboard-list">
             {Object.entries(clips)
               .filter(([id]) => ALLOWED.has(id))

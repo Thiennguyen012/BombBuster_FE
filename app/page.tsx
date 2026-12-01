@@ -100,7 +100,7 @@ export default function Home() {
         >
           <VoiceChat />
           <RoomChat />
-          {screen === "game" && <Soundboard />}
+          <Soundboard />
         </div>
       )}
       {roomNotice && (

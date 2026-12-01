@@ -115,7 +115,7 @@ export type ChatMessage = {
 
 export type SoundboardItem = {
   id: number;
-  gameId: number;
+  gameId: number | null;
   senderId: string;
   clipId: string;
   startsAt: number;
@@ -127,9 +127,9 @@ export type SoundboardSnapshot = {
   serverTime: number;
 };
 
-export function getSoundboard(code: string, gameId: number, token: string) {
+export function getSoundboard(code: string, token: string) {
   return request<SoundboardSnapshot>(
-    `/api/rooms/${code.toUpperCase()}/soundboard?gameId=${gameId}`,
+    `/api/rooms/${code.toUpperCase()}/soundboard`,
     {},
     token,
   );
@@ -137,9 +137,9 @@ export function getSoundboard(code: string, gameId: number, token: string) {
 
 export function queueSoundboard(
   code: string,
-  gameId: number,
   clipId: string,
   token: string,
+  gameId?: number | null,
 ) {
   return request<{ item: SoundboardItem; serverTime: number }>(
     `/api/rooms/${code.toUpperCase()}/soundboard`,

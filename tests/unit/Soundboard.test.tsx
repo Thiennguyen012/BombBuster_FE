@@ -81,7 +81,6 @@ it("plays queued sounds in order at 40 percent and lights the sender's mic", asy
   render(
     <>
       <Soundboard />
-      <SoundboardVolume />
       <VoiceIndicator playerId="p1" nickname="An" />
       <VoiceIndicator playerId="p2" nickname="Bình" />
     </>,
@@ -127,6 +126,52 @@ it("restores the saved soundboard volume", () => {
     screen.getByRole("slider", { name: "Âm lượng soundboard" }),
   ).toHaveValue("25");
   expect(screen.getByText("25%")).toBeInTheDocument();
+});
+
+it("works in the waiting room and keeps playing when the game starts", async () => {
+  const now = Date.now();
+  const item = {
+    id: 12,
+    gameId: null,
+    senderId: "p1",
+    clipId: "cat-laugh",
+    startsAt: now + 100,
+    endsAt: now + 4000,
+  };
+  mocked.get.mockImplementation(async () => ({
+    items: [item],
+    clips: { "cat-laugh": { label: "Mèo cười", durationMs: 3900 } },
+    serverTime: Date.now(),
+  }));
+  mocked.send.mockResolvedValue({ item, serverTime: now });
+  const pause = vi.fn();
+  const audio = vi.fn(function () {
+    return {
+      volume: 0,
+      currentTime: 0,
+      preload: "",
+      play: vi.fn().mockResolvedValue(undefined),
+      pause,
+    };
+  });
+  vi.stubGlobal("Audio", audio);
+  useGameStore.setState({ gameId: null, screen: "room" });
+  render(<Soundboard />);
+  await act(async () => {
+    await Promise.resolve();
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Mở soundboard" }));
+  fireEvent.click(screen.getByRole("button", { name: /Mèo cười/ }));
+  await act(async () => {
+    await Promise.resolve();
+    vi.advanceTimersByTime(200);
+    await Promise.resolve();
+  });
+  expect(mocked.send).toHaveBeenCalledWith("ABC123", "cat-laugh", "test", null);
+  expect(audio).toHaveBeenCalledTimes(1);
+  act(() => useGameStore.setState({ gameId: 10, screen: "game" }));
+  expect(pause).not.toHaveBeenCalled();
+  expect(audio).toHaveBeenCalledTimes(1);
 });
 
 it("allows a player to enable playback if the browser blocks autoplay", async () => {
