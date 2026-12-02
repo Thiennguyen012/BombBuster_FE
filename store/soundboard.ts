@@ -1,9 +1,9 @@
 import { create } from "zustand";
 
 export const useSoundboard = create<{
-  playingPlayerId: string | null;
-  setPlayingPlayerId: (id: string | null) => void;
+  playingPlayerIds: string[];
+  setPlayingPlayerIds: (ids: string[]) => void;
 }>((set) => ({
-  playingPlayerId: null,
-  setPlayingPlayerId: (playingPlayerId) => set({ playingPlayerId }),
+  playingPlayerIds: [],
+  setPlayingPlayerIds: (playingPlayerIds) => set({ playingPlayerIds }),
 }));

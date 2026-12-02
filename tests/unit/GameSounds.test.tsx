@@ -144,20 +144,15 @@ describe("game sound effects", () => {
     expect(sounds.play).toHaveBeenCalledWith("click");
   });
 
-  it.each([
-    ["won", "success", "missionWon"],
-    ["lost", "exploded", "missionLost"],
-  ] as const)(
-    "plays the %s sound once when the mission ends",
-    (status, outcome, expected) => {
-      const view = render(<GameSounds status="playing" />);
-      view.rerender(<GameSounds status={status} outcome={outcome} />);
-      expect(sounds.play).toHaveBeenCalledOnce();
-      expect(sounds.play).toHaveBeenCalledWith(expected);
-      view.rerender(<GameSounds status={status} outcome={outcome} />);
-      expect(sounds.play).toHaveBeenCalledOnce();
-    },
-  );
+  it("plays victory once and remains silent on failure", () => {
+    const view = render(<GameSounds status="playing" />);
+    view.rerender(<GameSounds status="lost" outcome="exploded" />);
+    expect(sounds.play).not.toHaveBeenCalled();
+    view.rerender(<GameSounds status="playing" />);
+    view.rerender(<GameSounds status="won" outcome="success" />);
+    expect(sounds.play).toHaveBeenCalledOnce();
+    expect(sounds.play).toHaveBeenCalledWith("missionWon");
+  });
 
   it("does not play a result sound while muted or when reconnecting to a finished game", () => {
     localStorage.setItem("bombbusters:sfx", "off");

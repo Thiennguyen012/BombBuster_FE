@@ -24,7 +24,7 @@ type Peer = {
 export default function VoiceChat() {
   const { roomCode, roomId, playerId, token, room } = useGameStore();
   const playingSound = useSoundboard(
-    (state) => !!playerId && state.playingPlayerId === playerId,
+    (state) => !!playerId && state.playingPlayerIds.includes(playerId),
   );
   const [status, setStatus] = useState<"off" | "connecting" | "on">("off");
   const [muted, setMuted] = useState(false);

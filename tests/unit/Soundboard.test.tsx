@@ -24,14 +24,14 @@ beforeEach(() => {
     playerId: "p1",
     token: "test",
   });
-  useSoundboard.getState().setPlayingPlayerId(null);
+  useSoundboard.getState().setPlayingPlayerIds([]);
   mocked.get.mockReset();
   mocked.send.mockReset();
 });
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
-  useSoundboard.getState().setPlayingPlayerId(null);
+  useSoundboard.getState().setPlayingPlayerIds([]);
 });
 
 it("plays queued sounds in order at 40 percent and lights the sender's mic", async () => {
@@ -107,8 +107,7 @@ it("plays queued sounds in order at 40 percent and lights the sender's mic", asy
   expect(players[0].volume).toBe(0.7);
   expect(localStorage.getItem("bombbusters:soundboard-volume")).toBe("70");
   await act(async () => {
-    vi.advanceTimersByTime(1200);
-    await Promise.resolve();
+    await vi.advanceTimersByTimeAsync(1200);
   });
   expect(players).toHaveLength(2);
   expect(players[0].pause).toHaveBeenCalled();
@@ -126,6 +125,92 @@ it("restores the saved soundboard volume", () => {
     screen.getByRole("slider", { name: "Âm lượng soundboard" }),
   ).toHaveValue("25");
   expect(screen.getByText("25%")).toBeInTheDocument();
+});
+
+it("overlaps sounds and restarts only the same player's repeated sound", async () => {
+  const now = Date.now();
+  const items = [
+    {
+      id: 1,
+      gameId: 10,
+      senderId: "p1",
+      clipId: "cat-laugh",
+      startsAt: now + 100,
+      endsAt: now + 4000,
+    },
+    {
+      id: 2,
+      gameId: 10,
+      senderId: "p2",
+      clipId: "cat-laugh",
+      startsAt: now + 100,
+      endsAt: now + 4000,
+    },
+    {
+      id: 3,
+      gameId: 10,
+      senderId: "p1",
+      clipId: "cat-laugh",
+      startsAt: now + 500,
+      endsAt: now + 4000,
+    },
+  ];
+  mocked.get.mockImplementation(async () => ({
+    items,
+    clips: {},
+    serverTime: Date.now(),
+  }));
+  const players: Array<{
+    pause: ReturnType<typeof vi.fn>;
+    play: ReturnType<typeof vi.fn>;
+  }> = [];
+  class FakeAudio {
+    volume = 1;
+    currentTime = 0;
+    preload = "";
+    pause = vi.fn();
+    play = vi.fn().mockResolvedValue(undefined);
+    constructor() {
+      players.push(this);
+    }
+  }
+  vi.stubGlobal("Audio", FakeAudio);
+  render(<Soundboard />);
+  await act(async () => {
+    await Promise.resolve();
+    vi.advanceTimersByTime(100);
+    await Promise.resolve();
+  });
+  expect(players).toHaveLength(2);
+  expect(useSoundboard.getState().playingPlayerIds).toEqual(
+    expect.arrayContaining(["p1", "p2"]),
+  );
+  await act(async () => {
+    vi.advanceTimersByTime(400);
+    await Promise.resolve();
+  });
+  expect(players).toHaveLength(3);
+  expect(players[0].pause).toHaveBeenCalled();
+  expect(players[1].pause).not.toHaveBeenCalled();
+});
+
+it("accepts repeated clicks while earlier requests are still pending", async () => {
+  mocked.get.mockResolvedValue({
+    items: [],
+    clips: { approved: { label: "Approved", durationMs: 1550 } },
+    serverTime: Date.now(),
+  });
+  mocked.send.mockImplementation(() => new Promise(() => {}));
+  render(<Soundboard />);
+  await act(async () => {
+    await Promise.resolve();
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Mở soundboard" }));
+  const button = screen.getByRole("button", { name: /Approved/ });
+  fireEvent.click(button);
+  fireEvent.click(button);
+  fireEvent.click(button);
+  expect(mocked.send).toHaveBeenCalledTimes(3);
 });
 
 it("works in the waiting room and keeps playing when the game starts", async () => {
@@ -216,5 +301,5 @@ it("allows a player to enable playback if the browser blocks autoplay", async ()
     await Promise.resolve();
   });
   expect(play).toHaveBeenCalledTimes(2);
-  expect(useSoundboard.getState().playingPlayerId).toBe("p2");
+  expect(useSoundboard.getState().playingPlayerIds).toContain("p2");
 });

@@ -1547,15 +1547,6 @@ export default function GameStage(props: StageProps) {
               />
             )}
             {props.overlay}
-            {props.model.status === "lost" && props.lossPhase === "target" && (
-              <div
-                className="loss-reveal-notice"
-                role="status"
-                data-testid="loss-reveal-notice"
-              >
-                Lật dây được chọn
-              </div>
-            )}
             {isReadyTurn && showTurnBanner && (
               <div
                 className="turn-banner-overlay"

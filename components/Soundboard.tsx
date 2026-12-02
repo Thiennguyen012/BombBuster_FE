@@ -23,6 +23,9 @@ import { useSoundboard } from "../store/soundboard";
 import SoundboardVolume from "./table/SoundboardVolume";
 
 const ALLOWED = new Set([
+  "approved",
+  "faaah",
+  "huh",
   "ayonima-laugh",
   "cat-laugh",
   "indian-song",
@@ -38,12 +41,21 @@ export default function Soundboard() {
   >({});
   const [error, setError] = useState("");
   const [blocked, setBlocked] = useState(false);
-  const [sending, setSending] = useState<string | null>(null);
   const queue = useRef(new Map<number, SoundboardItem>());
   const attempted = useRef(new Set<number>());
   const offset = useRef(0);
-  const audio = useRef<HTMLAudioElement | null>(null);
-  const current = useRef<number | null>(null);
+  const playing = useRef(
+    new Map<
+      string,
+      {
+        id: number;
+        senderId: string;
+        audio: HTMLAudioElement;
+        started: boolean;
+      }
+    >(),
+  );
+  const latest = useRef(new Map<string, number>());
   const blockedRef = useRef(false);
   const tickRef = useRef<() => void>(() => {});
   const volume = useSyncExternalStore(
@@ -53,7 +65,8 @@ export default function Soundboard() {
   );
 
   useEffect(() => {
-    if (audio.current) audio.current.volume = volume / 100;
+    for (const entry of playing.current.values())
+      entry.audio.volume = volume / 100;
   }, [volume]);
 
   const merge = useCallback((items: SoundboardItem[], serverTime: number) => {
@@ -69,8 +82,10 @@ export default function Soundboard() {
     let active = true;
     let subscribed = false;
     let lastRefresh = 0;
+    const activePlayers = playing.current;
     queue.current.clear();
     attempted.current.clear();
+    latest.current.clear();
     blockedRef.current = false;
     const refresh = async () => {
       try {
@@ -83,6 +98,17 @@ export default function Soundboard() {
         /* Retry on the next poll. */
       }
     };
+    const updatePlaying = () => {
+      useSoundboard
+        .getState()
+        .setPlayingPlayerIds([
+          ...new Set(
+            [...playing.current.values()]
+              .filter((entry) => entry.started)
+              .map((entry) => entry.senderId),
+          ),
+        ]);
+    };
     const tick = () => {
       if (!active) return;
       const now = Date.now() + offset.current;
@@ -92,55 +118,76 @@ export default function Soundboard() {
       for (const item of items) {
         if (item.endsAt > now) continue;
         queue.current.delete(item.id);
-        attempted.current.delete(item.id);
-        if (current.current === item.id) {
-          audio.current?.pause();
-          audio.current = null;
-          current.current = null;
-          useSoundboard.getState().setPlayingPlayerId(null);
+        const key = item.senderId + ":" + item.clipId;
+        const current = playing.current.get(key);
+        if (current?.id === item.id) {
+          current.audio.pause();
+          playing.current.delete(key);
+          updatePlaying();
         }
       }
-      if (current.current !== null || blockedRef.current) return;
-      const next = items.find(
-        (item) =>
-          item.startsAt <= now &&
-          item.endsAt > now &&
-          !attempted.current.has(item.id),
-      );
-      if (!next) return;
-      attempted.current.add(next.id);
-      const player = new Audio(`/audio/soundboard/${next.clipId}.mp3`);
-      player.volume = getSoundboardVolume() / 100;
-      player.preload = "auto";
-      audio.current = player;
-      current.current = next.id;
-      try {
-        const position = Math.max(0, (now - next.startsAt) / 1000);
-        if (position > 0) player.currentTime = position;
-        void player
-          .play()
-          .then(() => {
-            if (!active || current.current !== next.id) {
-              player.pause();
-              return;
-            }
-            useSoundboard.getState().setPlayingPlayerId(next.senderId);
-          })
-          .catch(() => {
-            if (!active || current.current !== next.id) return;
-            current.current = null;
-            audio.current = null;
-            attempted.current.delete(next.id);
-            blockedRef.current = true;
-            setBlocked(true);
-            useSoundboard.getState().setPlayingPlayerId(null);
-          });
-      } catch {
-        current.current = null;
-        audio.current = null;
-        attempted.current.delete(next.id);
-        blockedRef.current = true;
-        setBlocked(true);
+      if (blockedRef.current) return;
+      for (const next of items) {
+        if (
+          next.startsAt > now ||
+          next.endsAt <= now ||
+          attempted.current.has(next.id)
+        )
+          continue;
+        const key = next.senderId + ":" + next.clipId;
+        if (
+          (latest.current.get(key) ?? 0) > next.id ||
+          items.some(
+            (item) =>
+              item.senderId === next.senderId &&
+              item.clipId === next.clipId &&
+              item.id > next.id &&
+              item.startsAt <= now &&
+              item.endsAt > now,
+          )
+        ) {
+          attempted.current.add(next.id);
+          continue;
+        }
+        attempted.current.add(next.id);
+        latest.current.set(key, next.id);
+        playing.current.get(key)?.audio.pause();
+        const player = new Audio(`/audio/soundboard/${next.clipId}.mp3`);
+        player.volume = getSoundboardVolume() / 100;
+        player.preload = "auto";
+        playing.current.set(key, {
+          id: next.id,
+          senderId: next.senderId,
+          audio: player,
+          started: false,
+        });
+        updatePlaying();
+        const rejected = () => {
+          if (!active || playing.current.get(key)?.id !== next.id) return;
+          playing.current.delete(key);
+          attempted.current.delete(next.id);
+          blockedRef.current = true;
+          setBlocked(true);
+          updatePlaying();
+        };
+        try {
+          const position = Math.max(0, (now - next.startsAt) / 1000);
+          if (position > 0) player.currentTime = position;
+          void player
+            .play()
+            .then(() => {
+              const entry = playing.current.get(key);
+              if (!active || entry?.id !== next.id) {
+                player.pause();
+                return;
+              }
+              entry.started = true;
+              updatePlaying();
+            })
+            .catch(rejected);
+        } catch {
+          rejected();
+        }
       }
     };
     tickRef.current = tick;
@@ -168,24 +215,22 @@ export default function Soundboard() {
     void refresh();
     const poll = setInterval(() => {
       if (!subscribed || Date.now() - lastRefresh >= 5000) void refresh();
-    }, 900);
+    }, 400);
     const scheduler = setInterval(tick, 100);
     return () => {
       active = false;
       clearInterval(poll);
       clearInterval(scheduler);
       client?.disconnect();
-      audio.current?.pause();
-      audio.current = null;
-      current.current = null;
+      for (const entry of activePlayers.values()) entry.audio.pause();
+      activePlayers.clear();
       tickRef.current = () => {};
-      useSoundboard.getState().setPlayingPlayerId(null);
+      useSoundboard.getState().setPlayingPlayerIds([]);
     };
   }, [roomCode, roomId, playerId, token, merge]);
 
   const send = async (clipId: string) => {
-    if (!roomCode || !token || sending) return;
-    setSending(clipId);
+    if (!roomCode || !token) return;
     setError("");
     try {
       const result = await queueSoundboard(
@@ -197,8 +242,6 @@ export default function Soundboard() {
       merge([result.item], result.serverTime);
     } catch {
       setError("Không thể thêm âm thanh. Hãy thử lại.");
-    } finally {
-      setSending(null);
     }
   };
 
@@ -248,18 +291,13 @@ export default function Soundboard() {
               ×
             </button>
           </header>
-          <p>Âm thanh sẽ phát lần lượt trong phòng.</p>
+          <p>Các âm thanh có thể phát cùng lúc. Nhấn lại để phát từ đầu.</p>
           <SoundboardVolume />
           <div className="soundboard-list">
             {Object.entries(clips)
               .filter(([id]) => ALLOWED.has(id))
               .map(([id, clip]) => (
-                <button
-                  type="button"
-                  key={id}
-                  disabled={sending !== null}
-                  onClick={() => void send(id)}
-                >
+                <button type="button" key={id} onClick={() => void send(id)}>
                   <span>▶</span>
                   {clip.label}
                 </button>

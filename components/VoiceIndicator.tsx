@@ -16,8 +16,8 @@ export function VoiceAvatar({
   const speaking = useVoicePresence(
     (state) => state.players[playerId]?.state === "speaking",
   );
-  const playingSound = useSoundboard(
-    (state) => state.playingPlayerId === playerId,
+  const playingSound = useSoundboard((state) =>
+    state.playingPlayerIds.includes(playerId),
   );
   return (
     <span
@@ -37,8 +37,8 @@ export default function VoiceIndicator({
   nickname: string;
 }) {
   const presence = useVoicePresence((state) => state.players[playerId]);
-  const playingSound = useSoundboard(
-    (state) => state.playingPlayerId === playerId,
+  const playingSound = useSoundboard((state) =>
+    state.playingPlayerIds.includes(playerId),
   );
   const voiceState = playingSound ? "speaking" : (presence?.state ?? "off");
   const label =

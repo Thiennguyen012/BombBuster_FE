@@ -656,9 +656,7 @@ describe("GameBoard", () => {
     });
     render(<GameBoard />);
     if (status === "lost") {
-      expect(screen.getByTestId("loss-reveal-notice")).toHaveTextContent(
-        "Lật dây được chọn",
-      );
+      expect(screen.queryByTestId("loss-reveal-notice")).toBeNull();
       act(() => vi.advanceTimersByTime(1800));
       expect(screen.queryByTestId("loss-reveal-notice")).toBeNull();
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
