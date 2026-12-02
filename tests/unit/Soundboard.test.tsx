@@ -201,6 +201,21 @@ it("accepts repeated clicks while earlier requests are still pending", async () 
     serverTime: Date.now(),
   });
   mocked.send.mockImplementation(() => new Promise(() => {}));
+  const players: Array<{
+    pause: ReturnType<typeof vi.fn>;
+    play: ReturnType<typeof vi.fn>;
+  }> = [];
+  class FakeAudio {
+    volume = 1;
+    currentTime = 0;
+    preload = "";
+    pause = vi.fn();
+    play = vi.fn().mockResolvedValue(undefined);
+    constructor() {
+      players.push(this);
+    }
+  }
+  vi.stubGlobal("Audio", FakeAudio);
   render(<Soundboard />);
   await act(async () => {
     await Promise.resolve();
@@ -210,6 +225,10 @@ it("accepts repeated clicks while earlier requests are still pending", async () 
   fireEvent.click(button);
   fireEvent.click(button);
   fireEvent.click(button);
+  expect(players).toHaveLength(3);
+  expect(players[0].pause).toHaveBeenCalled();
+  expect(players[1].pause).toHaveBeenCalled();
+  expect(players[2].play).toHaveBeenCalledOnce();
   expect(mocked.send).toHaveBeenCalledTimes(3);
 });
 

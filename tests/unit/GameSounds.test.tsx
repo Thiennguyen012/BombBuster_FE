@@ -144,10 +144,12 @@ describe("game sound effects", () => {
     expect(sounds.play).toHaveBeenCalledWith("click");
   });
 
-  it("plays victory once and remains silent on failure", () => {
+  it("plays each mission result sound once", () => {
     const view = render(<GameSounds status="playing" />);
     view.rerender(<GameSounds status="lost" outcome="exploded" />);
-    expect(sounds.play).not.toHaveBeenCalled();
+    expect(sounds.play).toHaveBeenCalledWith("missionLost");
+    expect(sounds.play).toHaveBeenCalledOnce();
+    sounds.play.mockClear();
     view.rerender(<GameSounds status="playing" />);
     view.rerender(<GameSounds status="won" outcome="success" />);
     expect(sounds.play).toHaveBeenCalledOnce();

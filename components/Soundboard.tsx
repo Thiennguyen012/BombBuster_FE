@@ -24,8 +24,13 @@ import SoundboardVolume from "./table/SoundboardVolume";
 
 const ALLOWED = new Set([
   "approved",
+  "bruhh",
   "faaah",
   "huh",
+  "okay",
+  "oi-doi-oi",
+  "sayonara",
+  "suuuuuuuuuuuuu",
   "ayonima-laugh",
   "cat-laugh",
   "indian-song",
@@ -56,6 +61,11 @@ export default function Soundboard() {
     >(),
   );
   const latest = useRef(new Map<string, number>());
+  const localClips = useRef(new Set<string>());
+  const localSequence = useRef(0);
+  const playLocalRef = useRef<(clipId: string, duration: number) => void>(
+    () => {},
+  );
   const blockedRef = useRef(false);
   const tickRef = useRef<() => void>(() => {});
   const volume = useSyncExternalStore(
@@ -72,7 +82,14 @@ export default function Soundboard() {
   const merge = useCallback((items: SoundboardItem[], serverTime: number) => {
     offset.current = serverTime - Date.now();
     for (const item of items) {
-      if (ALLOWED.has(item.clipId)) queue.current.set(item.id, item);
+      if (
+        ALLOWED.has(item.clipId) &&
+        !(
+          item.senderId === useGameStore.getState().playerId &&
+          localClips.current.has(item.clipId)
+        )
+      )
+        queue.current.set(item.id, item);
     }
     tickRef.current();
   }, []);
@@ -86,6 +103,7 @@ export default function Soundboard() {
     queue.current.clear();
     attempted.current.clear();
     latest.current.clear();
+    localClips.current.clear();
     blockedRef.current = false;
     const refresh = async () => {
       try {
@@ -109,6 +127,69 @@ export default function Soundboard() {
           ),
         ]);
     };
+    const playItem = (next: SoundboardItem, now: number) => {
+      const key = next.senderId + ":" + next.clipId;
+      playing.current.get(key)?.audio.pause();
+      const player = new Audio(`/audio/soundboard/${next.clipId}.mp3`);
+      player.volume = getSoundboardVolume() / 100;
+      player.preload = "auto";
+      playing.current.set(key, {
+        id: next.id,
+        senderId: next.senderId,
+        audio: player,
+        started: false,
+      });
+      updatePlaying();
+      const rejected = () => {
+        if (!active || playing.current.get(key)?.id !== next.id) return;
+        playing.current.delete(key);
+        attempted.current.delete(next.id);
+        blockedRef.current = true;
+        setBlocked(true);
+        updatePlaying();
+      };
+      try {
+        const position = Math.max(0, (now - next.startsAt) / 1000);
+        if (position > 0) player.currentTime = position;
+        void player
+          .play()
+          .then(() => {
+            const entry = playing.current.get(key);
+            if (!active || entry?.id !== next.id) {
+              player.pause();
+              return;
+            }
+            entry.started = true;
+            updatePlaying();
+          })
+          .catch(rejected);
+      } catch {
+        rejected();
+      }
+    };
+    playLocalRef.current = (clipId, duration) => {
+      localClips.current.add(clipId);
+      for (const [id, item] of queue.current) {
+        if (item.senderId === playerId && item.clipId === clipId) {
+          queue.current.delete(id);
+          attempted.current.delete(id);
+        }
+      }
+      const now = Date.now() + offset.current;
+      const item: SoundboardItem = {
+        id: --localSequence.current,
+        gameId: null,
+        senderId: playerId,
+        clipId,
+        startsAt: now,
+        endsAt: now + duration,
+      };
+      queue.current.set(item.id, item);
+      attempted.current.add(item.id);
+      blockedRef.current = false;
+      setBlocked(false);
+      playItem(item, now);
+    };
     const tick = () => {
       if (!active) return;
       const now = Date.now() + offset.current;
@@ -118,6 +199,7 @@ export default function Soundboard() {
       for (const item of items) {
         if (item.endsAt > now) continue;
         queue.current.delete(item.id);
+        attempted.current.delete(item.id);
         const key = item.senderId + ":" + item.clipId;
         const current = playing.current.get(key);
         if (current?.id === item.id) {
@@ -136,7 +218,7 @@ export default function Soundboard() {
           continue;
         const key = next.senderId + ":" + next.clipId;
         if (
-          (latest.current.get(key) ?? 0) > next.id ||
+          (next.id > 0 && (latest.current.get(key) ?? 0) > next.id) ||
           items.some(
             (item) =>
               item.senderId === next.senderId &&
@@ -150,44 +232,8 @@ export default function Soundboard() {
           continue;
         }
         attempted.current.add(next.id);
-        latest.current.set(key, next.id);
-        playing.current.get(key)?.audio.pause();
-        const player = new Audio(`/audio/soundboard/${next.clipId}.mp3`);
-        player.volume = getSoundboardVolume() / 100;
-        player.preload = "auto";
-        playing.current.set(key, {
-          id: next.id,
-          senderId: next.senderId,
-          audio: player,
-          started: false,
-        });
-        updatePlaying();
-        const rejected = () => {
-          if (!active || playing.current.get(key)?.id !== next.id) return;
-          playing.current.delete(key);
-          attempted.current.delete(next.id);
-          blockedRef.current = true;
-          setBlocked(true);
-          updatePlaying();
-        };
-        try {
-          const position = Math.max(0, (now - next.startsAt) / 1000);
-          if (position > 0) player.currentTime = position;
-          void player
-            .play()
-            .then(() => {
-              const entry = playing.current.get(key);
-              if (!active || entry?.id !== next.id) {
-                player.pause();
-                return;
-              }
-              entry.started = true;
-              updatePlaying();
-            })
-            .catch(rejected);
-        } catch {
-          rejected();
-        }
+        if (next.id > 0) latest.current.set(key, next.id);
+        playItem(next, now);
       }
     };
     tickRef.current = tick;
@@ -225,12 +271,14 @@ export default function Soundboard() {
       for (const entry of activePlayers.values()) entry.audio.pause();
       activePlayers.clear();
       tickRef.current = () => {};
+      playLocalRef.current = () => {};
       useSoundboard.getState().setPlayingPlayerIds([]);
     };
   }, [roomCode, roomId, playerId, token, merge]);
 
   const send = async (clipId: string) => {
     if (!roomCode || !token) return;
+    playLocalRef.current(clipId, clips[clipId]?.durationMs ?? 5000);
     setError("");
     try {
       const result = await queueSoundboard(

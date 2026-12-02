@@ -66,7 +66,8 @@ export default function GameSounds({
   useEffect(() => {
     const ended =
       (status === "won" || status === "lost") && status !== lastStatus.current;
-    if (ended && soundEnabled && status === "won") playSound("missionWon");
+    if (ended && soundEnabled)
+      playSound(status === "won" ? "missionWon" : "missionLost");
     else if (
       status === "playing" &&
       turnReady &&

@@ -689,6 +689,29 @@ describe("GameBoard", () => {
     },
   );
 
+  it("plays the failure sound when the result appears after revealing wires", () => {
+    vi.useFakeTimers();
+    localStorage.removeItem("bombbusters:sfx");
+    const play = vi
+      .spyOn(soundEffects, "playSound")
+      .mockImplementation(() => {});
+    try {
+      render(<GameBoard />);
+      act(() =>
+        useGameStore.setState({ gameState: { ...projection, status: "lost" } }),
+      );
+      expect(play).not.toHaveBeenCalledWith("missionLost");
+      act(() => vi.advanceTimersByTime(4199));
+      expect(play).not.toHaveBeenCalledWith("missionLost");
+      act(() => vi.advanceTimersByTime(1));
+      expect(screen.getByTestId("result-overlay")).toBeInTheDocument();
+      expect(play).toHaveBeenCalledWith("missionLost");
+    } finally {
+      play.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
   it("reveals the last cut for five seconds before playing victory", () => {
     vi.useFakeTimers();
     localStorage.removeItem("bombbusters:sfx");
