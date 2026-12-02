@@ -114,6 +114,10 @@
   gap: 8px;
   max-height: min(45vh, 320px);
   overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #426174 #0a1721;
+  padding-right: 6px;
 }
 .soundboard-list button {
   display: flex;
@@ -336,22 +340,27 @@
   gap: 10px;
   padding: 8px 6px 8px 0;
 }
-.chat-messages::-webkit-scrollbar {
+.chat-messages::-webkit-scrollbar,
+.soundboard-list::-webkit-scrollbar {
   width: 7px;
 }
-.chat-messages::-webkit-scrollbar-track {
+.chat-messages::-webkit-scrollbar-track,
+.soundboard-list::-webkit-scrollbar-track {
   background: #0a1721;
   border-radius: 8px;
 }
-.chat-messages::-webkit-scrollbar-thumb {
+.chat-messages::-webkit-scrollbar-thumb,
+.soundboard-list::-webkit-scrollbar-thumb {
   background: #426174;
   border: 2px solid #0a1721;
   border-radius: 8px;
 }
-.chat-messages::-webkit-scrollbar-thumb:hover {
+.chat-messages::-webkit-scrollbar-thumb:hover,
+.soundboard-list::-webkit-scrollbar-thumb:hover {
   background: #68889b;
 }
-.chat-messages::-webkit-scrollbar-button {
+.chat-messages::-webkit-scrollbar-button,
+.soundboard-list::-webkit-scrollbar-button {
   display: none;
 }
 .chat-message {
