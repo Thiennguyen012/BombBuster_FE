@@ -170,6 +170,141 @@ describe("voice chat", () => {
     vi.unstubAllGlobals();
   });
 
+  it("retries discovery for peers that did not connect and stops after leaving voice", async () => {
+    const intervals = vi.spyOn(globalThis, "setInterval");
+    const room = useGameStore.getState().room!;
+    useGameStore.setState({
+      room: {
+        ...room,
+        players: [...room.players, { id: "2", nickname: "Bình", ready: false }],
+      },
+    });
+    render(<VoiceChat />);
+    fireEvent.click(screen.getByRole("button", { name: /Vào voice/ }));
+    await waitFor(() =>
+      expect(screen.getByText("Voice · 1 người")).toBeInTheDocument(),
+    );
+    const retry = intervals.mock.calls.find(([, delay]) => delay === 8000)?.[0];
+    expect(retry).toBeTypeOf("function");
+    mocks.signal.mockClear();
+    (retry as () => void)();
+    expect(mocks.signal).toHaveBeenCalledWith("ABC123", "token", {
+      recipient: "2",
+      type: "hello",
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Rời voice" }));
+    mocks.signal.mockClear();
+    (retry as () => void)();
+    expect(mocks.signal).not.toHaveBeenCalled();
+    intervals.mockRestore();
+  });
+
+  it("retransmits a pending offer and relay candidates when a peer retries", async () => {
+    const connection = {
+      signalingState: "have-local-offer",
+      localDescription: {
+        type: "offer",
+        sdp: "v=0\r\na=candidate:private typ host\r\n",
+      },
+      onicecandidate: null as ((event: unknown) => void) | null,
+      addTrack: vi.fn(),
+      close: vi.fn(),
+    };
+    vi.stubGlobal(
+      "RTCPeerConnection",
+      vi.fn().mockImplementation(function () {
+        return connection;
+      }),
+    );
+    const room = useGameStore.getState().room!;
+    useGameStore.setState({
+      room: {
+        ...room,
+        players: [...room.players, { id: "2", nickname: "Bình", ready: false }],
+      },
+    });
+    render(<VoiceChat />);
+    fireEvent.click(screen.getByRole("button", { name: /Vào voice/ }));
+    await waitFor(() => expect(mocks.listener).toBeDefined());
+    mocks.listener?.({ roomId: 7, sender: "2", type: "ready" });
+    await waitFor(() =>
+      expect(mocks.signal).toHaveBeenCalledWith(
+        "ABC123",
+        "token",
+        expect.objectContaining({
+          recipient: "2",
+          type: "offer",
+          sdp: "v=0\r\n",
+        }),
+      ),
+    );
+    connection.onicecandidate?.({
+      candidate: {
+        candidate:
+          "candidate:1 1 udp 1 203.0.113.1 4000 typ relay raddr 192.168.1.2 rport 1234",
+        sdpMid: "0",
+        sdpMLineIndex: 0,
+      },
+    });
+    mocks.signal.mockClear();
+    mocks.listener?.({ roomId: 7, sender: "2", type: "ready" });
+    await waitFor(() =>
+      expect(mocks.signal).toHaveBeenCalledWith(
+        "ABC123",
+        "token",
+        expect.objectContaining({
+          type: "candidate",
+          candidate: expect.stringContaining("raddr 0.0.0.0 rport 0"),
+        }),
+      ),
+    );
+  });
+
+  it("retransmits the answer when a repeated offer arrives after relay candidates", async () => {
+    const setRemoteDescription = vi.fn();
+    vi.stubGlobal(
+      "RTCPeerConnection",
+      vi.fn().mockImplementation(function () {
+        return {
+          connectionState: "connecting",
+          signalingState: "stable",
+          remoteDescription: {
+            type: "offer",
+            sdp: "v=0\r\na=sendrecv\r\na=candidate:1 typ relay\r\n",
+          },
+          localDescription: { type: "answer", sdp: "v=0\r\na=sendrecv\r\n" },
+          addTrack: vi.fn(),
+          close: vi.fn(),
+          setRemoteDescription,
+        };
+      }),
+    );
+    const room = useGameStore.getState().room!;
+    useGameStore.setState({
+      room: {
+        ...room,
+        players: [...room.players, { id: "2", nickname: "Bình", ready: false }],
+      },
+    });
+    render(<VoiceChat />);
+    fireEvent.click(screen.getByRole("button", { name: /Vào voice/ }));
+    await waitFor(() => expect(mocks.listener).toBeDefined());
+    mocks.listener?.({
+      roomId: 7,
+      sender: "2",
+      type: "offer",
+      sdp: "v=0\r\na=sendrecv",
+    });
+    await waitFor(() =>
+      expect(mocks.signal).toHaveBeenCalledWith(
+        "ABC123",
+        "token",
+        expect.objectContaining({ recipient: "2", type: "answer" }),
+      ),
+    );
+    expect(setRemoteDescription).not.toHaveBeenCalled();
+  });
+
   it.each(["offer", "answer"] as const)(
     "restores the final line ending of a received %s",
     async (type) => {

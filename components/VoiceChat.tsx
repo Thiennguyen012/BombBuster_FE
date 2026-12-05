@@ -17,6 +17,7 @@ import "./voice.css";
 type Peer = {
   connection: RTCPeerConnection;
   pending: RTCIceCandidateInit[];
+  sentCandidates: Omit<VoiceSignal, "sender" | "roomId">[];
   offering: boolean;
   audio?: HTMLAudioElement;
 };
@@ -35,6 +36,7 @@ export default function VoiceChat() {
   const deafenedRef = useRef(false);
   const mutedRef = useRef(false);
   const presenceTimer = useRef<ReturnType<typeof setInterval> | null>(null);
+  const retryTimer = useRef<ReturnType<typeof setInterval> | null>(null);
   const voiceContext = useRef<AudioContext | null>(null);
   const peers = useRef(new Map<string, Peer>());
   const stream = useRef<MediaStream | null>(null);
@@ -60,6 +62,8 @@ export default function VoiceChat() {
       generation.current++;
       if (presenceTimer.current) clearInterval(presenceTimer.current);
       presenceTimer.current = null;
+      if (retryTimer.current) clearInterval(retryTimer.current);
+      retryTimer.current = null;
       if (voiceContext.current)
         void voiceContext.current.close().catch(() => {});
       voiceContext.current = null;
@@ -209,6 +213,20 @@ export default function VoiceChat() {
               setError("Không gửi được tín hiệu voice. Hãy thử kết nối lại."),
             );
           }
+        if (!retryTimer.current) {
+          retryTimer.current = setInterval(() => {
+            if (generation.current !== currentGeneration) return;
+            for (const id of members.current) {
+              if (
+                id !== playerId &&
+                peers.current.get(id)?.connection.connectionState !==
+                  "connected"
+              ) {
+                void send(id, { type: "hello" }).catch(() => {});
+              }
+            }
+          }, 8000);
+        }
       };
       const closePeer = (id: string) => {
         const peer = peers.current.get(id);
@@ -229,7 +247,12 @@ export default function VoiceChat() {
           iceServers: config.iceServers,
           iceTransportPolicy: "relay",
         });
-        const peer: Peer = { connection, pending: [], offering: false };
+        const peer: Peer = {
+          connection,
+          pending: [],
+          sentCandidates: [],
+          offering: false,
+        };
         peers.current.set(id, peer);
         media.getTracks().forEach((track) => connection.addTrack(track, media));
         connection.onicecandidate = (event) => {
@@ -237,7 +260,7 @@ export default function VoiceChat() {
             event.candidate &&
             /\btyp\s+relay\b/i.test(event.candidate.candidate)
           ) {
-            void send(id, {
+            const signal: Omit<VoiceSignal, "sender" | "roomId"> = {
               type: "candidate",
               candidate: event.candidate.candidate.replace(
                 /\s+raddr\s+\S+\s+rport\s+\d+/i,
@@ -245,7 +268,11 @@ export default function VoiceChat() {
               ),
               sdpMid: event.candidate.sdpMid,
               sdpMLineIndex: event.candidate.sdpMLineIndex,
-            }).catch(() => setError("Không gửi được tín hiệu voice."));
+            };
+            peer.sentCandidates.push(signal);
+            void send(id, signal).catch(() =>
+              setError("Không gửi được tín hiệu voice."),
+            );
           }
         };
         connection.ontrack = (event) => {
@@ -283,6 +310,10 @@ export default function VoiceChat() {
               ),
           )
           .join("\r\n");
+      const resendCandidates = (id: string, peer: Peer) => {
+        for (const candidate of peer.sentCandidates)
+          void send(id, candidate).catch(() => {});
+      };
       const onSignal = async (message: VoiceSignal) => {
         if (
           generation.current !== currentGeneration ||
@@ -301,6 +332,12 @@ export default function VoiceChat() {
           if (message.type === "hello") await send(id, { type: "ready" });
           if (
             (message.type === "hello" || message.type === "ready") &&
+            peer.connection.connectionState !== "connected"
+          ) {
+            resendCandidates(id, peer);
+          }
+          if (
+            (message.type === "hello" || message.type === "ready") &&
             BigInt(playerId) < BigInt(id) &&
             peer.connection.signalingState === "stable" &&
             !peer.offering &&
@@ -317,7 +354,31 @@ export default function VoiceChat() {
             } finally {
               peer.offering = false;
             }
+          } else if (
+            message.type === "ready" &&
+            BigInt(playerId) < BigInt(id) &&
+            peer.connection.signalingState === "have-local-offer" &&
+            peer.connection.localDescription?.sdp
+          ) {
+            await send(id, {
+              type: "offer",
+              sdp: strippedSdp(peer.connection.localDescription.sdp),
+            });
           } else if (message.type === "offer" && message.sdp) {
+            if (
+              peer.connection.remoteDescription?.type === "offer" &&
+              strippedSdp(
+                peer.connection.remoteDescription.sdp ?? "",
+              ).trimEnd() === message.sdp.trimEnd() &&
+              peer.connection.localDescription?.type === "answer"
+            ) {
+              await send(id, {
+                type: "answer",
+                sdp: strippedSdp(peer.connection.localDescription.sdp ?? ""),
+              });
+              resendCandidates(id, peer);
+              return;
+            }
             await peer.connection.setRemoteDescription({
               type: "offer",
               sdp: `${message.sdp.trimEnd()}\r\n`,
@@ -331,6 +392,11 @@ export default function VoiceChat() {
               sdp: strippedSdp(answer.sdp ?? ""),
             });
           } else if (message.type === "answer" && message.sdp) {
+            if (
+              peer.connection.signalingState === "stable" &&
+              peer.connection.remoteDescription
+            )
+              return;
             await peer.connection.setRemoteDescription({
               type: "answer",
               sdp: `${message.sdp.trimEnd()}\r\n`,

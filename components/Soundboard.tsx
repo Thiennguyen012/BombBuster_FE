@@ -23,7 +23,9 @@ import { useSoundboard } from "../store/soundboard";
 import SoundboardVolume from "./table/SoundboardVolume";
 
 const ALLOWED = new Set([
+  "alert",
   "approved",
+  "bonk",
   "bruhh",
   "faaah",
   "huh",
