@@ -14,7 +14,7 @@
   }
 }
 .ek-card-new {
-  animation: ek-card-in 0.55s cubic-bezier(0.2, 0.8, 0.3, 1) both;
+  animation: ek-card-in 0.55s cubic-bezier(0.2, 0.8, 0.3, 1) backwards;
 }
 @keyframes ek-stage-in {
   0% {

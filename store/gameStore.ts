@@ -738,7 +738,12 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
           void get().fetchRoom();
           return;
         }
-        if (["VERSION_CONFLICT", "STALE_REACTION"].includes(err.code)) {
+        // Đua với timeout / bấm 2 lần: chỉ cần tải lại state, không báo lỗi.
+        if (
+          ["VERSION_CONFLICT", "STALE_REACTION", "NOT_YOUR_REACTION"].includes(
+            err.code,
+          )
+        ) {
           await get().fetchGameState();
           return;
         }

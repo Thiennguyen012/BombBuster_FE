@@ -389,10 +389,10 @@ type Side = "top" | "left" | "right";
 function BackFan({ count, side }: { count: number; side: Side }) {
   const n = Math.min(count, 24);
   if (n <= 0) return null;
-  const step = n > 1 ? Math.min(0.46, 3.2 / (n - 1)) : 0;
+  const step = n > 1 ? Math.min(side === "top" ? 0.46 : 0.3, 3.2 / (n - 1)) : 0;
   const w = 0.66 + (n - 1) * step; // đơn vị --c
   const h = 0.92;
-  const tilt = side === "top" ? 0 : side === "left" ? -16 : 16;
+  const tilt = side === "top" ? 0 : side === "left" ? 72 : -72;
   const rad = (Math.abs(tilt) * Math.PI) / 180;
   const boxW = w * Math.cos(rad) + h * Math.sin(rad);
   const boxH = w * Math.sin(rad) + h * Math.cos(rad);
@@ -695,8 +695,8 @@ function Table({
     const added = view.hand.filter((id) => !before.includes(id));
     if (added.length === 0) return;
     setFresh(added);
-    const timer = setTimeout(() => setFresh([]), 900);
-    return () => clearTimeout(timer);
+    // Không huỷ timer khi tay bài đổi tiếp: nếu không, lớp animation sẽ kẹt lại và chặn hover.
+    setTimeout(() => setFresh([]), 900);
   }, [view.hand]);
   const sel = selected.filter((id) => view.hand.includes(id));
   const myTurn =
@@ -765,6 +765,13 @@ function Table({
     };
   }, [myTurn, paused]);
 
+  // Mỗi phiên bản state chỉ gửi 1 phản ứng (chống bấm 2 lần).
+  const reactedAt = useRef(-1);
+  const react = (payload: { type: string } & Record<string, unknown>) => {
+    if (reactedAt.current === version) return;
+    reactedAt.current = version;
+    void perform(payload);
+  };
   const reactionTurn =
     view.phase === "REACTION_WINDOW" && responder === view.you && alive;
 
@@ -993,7 +1000,7 @@ function Table({
     >
       {error && (
         <AlertBanner
-          className="mb-3"
+          className="mb-3 ml-14"
           message={ekError(error)}
           onClose={clearError}
           autoDismissMs={5000}
@@ -1040,15 +1047,15 @@ function Table({
           </div>
         )}
 
-        <div className="grid flex-1 items-center gap-4 md:grid-cols-[200px_minmax(0,1fr)_200px]">
+        <div className="grid flex-1 items-center gap-4 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
           <div className="flex flex-wrap justify-center gap-3 md:flex-col md:items-start md:self-center">
             {seats.left.map((p) => renderSeat(p, "left"))}
           </div>
 
           <div className="flex flex-col items-center gap-6">
-            <div className="flex flex-wrap items-start justify-center gap-6 lg:gap-10">
+            <div className="grid grid-cols-3 items-start justify-items-center gap-2 lg:gap-4">
               <div
-                className="flex flex-col items-center gap-1.5"
+                className="flex w-[calc(var(--c,96px)*2)] flex-col items-center gap-1.5 text-center"
                 data-ek="draw-pile"
               >
                 <div data-ek="pile-top">
@@ -1074,14 +1081,14 @@ function Table({
                 myNope={myNope}
                 onNope={() =>
                   myNope &&
-                  void perform({
+                  react({
                     type: "PLAY_NOPE",
                     cardId: myNope,
                     chainLength: chain.length,
                   })
                 }
                 onPass={() =>
-                  void perform({
+                  react({
                     type: "PASS_REACTION",
                     chainLength: chain.length,
                   })
@@ -1093,7 +1100,7 @@ function Table({
                 onClick={() => setShowDiscard(true)}
                 aria-label="Xem chồng bỏ"
                 data-testid="ek-discard"
-                className="flex cursor-pointer flex-col items-center gap-1.5 rounded-xl p-1 transition hover:bg-white/5 disabled:cursor-default"
+                className="flex w-[calc(var(--c,96px)*2)] cursor-pointer flex-col items-center gap-1.5 rounded-xl text-center transition hover:bg-white/5 disabled:cursor-default"
               >
                 {discardTop ? (
                   <CardView cardId={discardTop} size="fluidLg" />
@@ -1216,7 +1223,7 @@ function Table({
                                     type="button"
                                     onClick={() => {
                                       resetSelection();
-                                      void perform({
+                                      react({
                                         type: "PLAY_NOPE",
                                         cardId: sel[0],
                                         chainLength: chain.length,
