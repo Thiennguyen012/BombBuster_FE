@@ -38,6 +38,8 @@ import DrawAnimation from "./DrawAnimation";
 import "./ek.css";
 
 const MAX_COMBO = 3;
+/** Mỗi người được hỏi có 10 giây (cố định, khớp BE). */
+const REACTION_TURN_MS = 10000;
 
 /** Đồng hồ đếm ngược theo giờ server (bù lệch đồng hồ client) + kích hoạt tick khi quá hạn. */
 function usePhaseClock(view: EKView, fetchGameState: () => Promise<void>) {
@@ -892,12 +894,16 @@ function Table({
   const turnPlayer = view.players.find((p) => p.id === view.turn.playerId);
   const banner = view.finished
     ? "Ván đấu kết thúc"
-    : myTurn
-      ? `Lượt của bạn${view.turn.turnsRemaining > 1 ? ` — còn ${view.turn.turnsRemaining} lượt` : ""}`
-      : `${phaseLabel(view.phase)} · ${nameOf(turnPlayer?.id)}`;
+    : view.phase === "REACTION_WINDOW" && responder
+      ? responder === view.you
+        ? "Đến lượt bạn: Đồng ý hay Nope?"
+        : `Chờ ${nameOf(responder)} đồng ý`
+      : myTurn
+        ? `Lượt của bạn${view.turn.turnsRemaining > 1 ? ` — còn ${view.turn.turnsRemaining} lượt` : ""}`
+        : `${phaseLabel(view.phase)} · ${nameOf(turnPlayer?.id)}`;
   const phaseTotal =
     view.phase === "REACTION_WINDOW"
-      ? view.options.nopeWindowMs
+      ? REACTION_TURN_MS
       : view.phase === "AWAITING_FAVOR_CHOICE"
         ? view.options.favorTimeoutMs
         : view.phase === "AWAITING_DEFUSE"

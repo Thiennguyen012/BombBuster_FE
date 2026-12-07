@@ -77,7 +77,7 @@ export function phaseLabel(phase: string): string {
     case "TURN_ACTION":
       return "Đến lượt";
     case "REACTION_WINDOW":
-      return "Cửa sổ NOPE";
+      return "Chờ đồng ý";
     case "AWAITING_FAVOR_CHOICE":
       return "Chờ đưa bài";
     case "AWAITING_DEFUSE":

@@ -53,7 +53,6 @@ export type EKNotice =
 export type EKOptions = {
   fastVariant: boolean | null;
   combosEnabled: boolean;
-  nopeWindowMs: number;
   turnTimeoutMs: number;
   favorTimeoutMs: number;
   defuseTimeoutMs: number;
@@ -84,7 +83,6 @@ export type EKView = {
 export const EK_DEFAULT_OPTIONS: EKOptions = {
   fastVariant: null,
   combosEnabled: true,
-  nopeWindowMs: 10000,
   turnTimeoutMs: 45000,
   favorTimeoutMs: 15000,
   defuseTimeoutMs: 15000,
