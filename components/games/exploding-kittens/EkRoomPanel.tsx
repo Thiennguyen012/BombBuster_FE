@@ -7,7 +7,6 @@ import {
   type EKOptions,
 } from "../../../lib/games/exploding-kittens/types";
 
-const NOPE_CHOICES = [2000, 3000, 5000];
 const TURN_CHOICES = [30000, 45000, 60000, 90000];
 
 /** Panel phòng chờ của Exploding Kitten: host chỉnh luật phòng, người khác chỉ xem. */
@@ -81,24 +80,10 @@ export default function EkRoomPanel() {
         />
       </label>
 
-      <label className="flex items-center justify-between gap-3 text-sm text-slate-200">
-        <span>Thời gian cửa sổ NOPE!</span>
-        <select
-          className={select}
-          disabled={!isHost}
-          value={options.nopeWindowMs}
-          onChange={(event) =>
-            change({ nopeWindowMs: Number(event.target.value) })
-          }
-        >
-          {NOPE_CHOICES.map((ms) => (
-            <option key={ms} value={ms}>
-              {ms / 1000} giây
-            </option>
-          ))}
-        </select>
-      </label>
-
+      <p className="text-sm text-slate-300">
+        Khi có người đánh bài, lần lượt từng người có 10 giây để Đồng ý hoặc
+        Nope.
+      </p>
       <label className="flex items-center justify-between gap-3 text-sm text-slate-200">
         <span>Thời gian mỗi lượt</span>
         <select

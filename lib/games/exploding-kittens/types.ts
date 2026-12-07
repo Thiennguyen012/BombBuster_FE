@@ -84,7 +84,7 @@ export type EKView = {
 export const EK_DEFAULT_OPTIONS: EKOptions = {
   fastVariant: null,
   combosEnabled: true,
-  nopeWindowMs: 3000,
+  nopeWindowMs: 10000,
   turnTimeoutMs: 45000,
   favorTimeoutMs: 15000,
   defuseTimeoutMs: 15000,

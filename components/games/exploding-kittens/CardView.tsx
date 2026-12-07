@@ -8,7 +8,7 @@ import {
   CARD_HINTS,
 } from "../../../lib/games/exploding-kittens/cards";
 
-type Size = "xs" | "sm" | "md" | "lg" | "fluid" | "fluidSm";
+type Size = "xs" | "sm" | "md" | "lg" | "fluid" | "fluidSm" | "fluidLg";
 
 const SIZE: Record<Size, string> = {
   xs: "w-11 h-[62px] text-[8px]",
@@ -18,6 +18,8 @@ const SIZE: Record<Size, string> = {
   // Cỡ co giãn theo biến --c do bàn chơi đặt theo kích thước màn hình.
   fluid:
     "w-[var(--c,96px)] h-[calc(var(--c,96px)*1.4)] text-[length:calc(var(--c,96px)*0.11)]",
+  fluidLg:
+    "w-[calc(var(--c,96px)*1.2)] h-[calc(var(--c,96px)*1.68)] text-[length:calc(var(--c,96px)*0.13)]",
   fluidSm:
     "w-[calc(var(--c,96px)*0.66)] h-[calc(var(--c,96px)*0.92)] text-[length:calc(var(--c,96px)*0.08)]",
 };

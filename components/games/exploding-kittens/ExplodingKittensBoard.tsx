@@ -1,6 +1,12 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useGameStore } from "../../../store/gameStore";
 import type { DisconnectedPlayer } from "../../../types/game";
 import {
@@ -204,37 +210,83 @@ function Avatar({
   );
 }
 
-function ReactionStage({
+/** Lá vừa được đánh bay từ tay (hoặc ghế người đánh) vào ô hành động. */
+function SlotCard({
+  cardId,
+  by,
+  you,
+  transform,
+  z,
+}: {
+  cardId: string;
+  by: string;
+  you: string;
+  transform: string;
+  z: number;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || typeof el.animate !== "function") return;
+    const reduced =
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const origin = document.querySelector(
+      by === you ? '[data-ek="hand"]' : `[data-testid="ek-seat-${by}"]`,
+    );
+    if (!origin || reduced) return;
+    const from = origin.getBoundingClientRect();
+    const to = el.getBoundingClientRect();
+    const dx = from.left + from.width / 2 - (to.left + to.width / 2);
+    const dy = from.top + from.height / 2 - (to.top + to.height / 2);
+    const animation = el.animate(
+      [
+        { transform: `translate(${dx}px, ${dy}px) scale(0.6) ${transform}` },
+        { transform },
+      ],
+      { duration: 520, easing: "cubic-bezier(.2,.8,.3,1)" },
+    );
+    return () => animation.cancel();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return (
+    <div
+      ref={ref}
+      className="absolute inset-0"
+      style={{ transform, zIndex: z }}
+    >
+      <CardView cardId={cardId} size="fluidLg" />
+    </div>
+  );
+}
+
+/**
+ * Ô "Hành động hiện tại" cạnh chồng rút / chồng bỏ: lá vừa đánh nằm ở đây, mỗi Nope đè lên
+ * (nằm ngang, chồng lên lá trước). Người đang được hỏi bấm Đồng ý hoặc đánh Nope; hết vòng
+ * không ai Nope thì hiệu ứng được áp dụng.
+ */
+function ActionSlot({
   view,
   nameOf,
-  remaining,
-  total,
   myNope,
   onNope,
   onPass,
 }: {
   view: EKView;
   nameOf: (id: string | null | undefined) => string;
-  remaining: number | null;
-  total: number;
   myNope: string | undefined;
   onNope: () => void;
   onPass: () => void;
 }) {
   const pending = view.pending;
-  const action = pending?.action;
-  if (!action) return null;
+  const action =
+    view.phase === "REACTION_WINDOW" ? (pending?.action ?? null) : null;
   const chain = pending?.nopeChain ?? [];
   const passes = pending?.passes ?? [];
   const order = pending?.order ?? [];
   const responder = pending?.responder ?? null;
   const cancelled = chain.length % 2 === 1;
-  const mine = action.by === view.you;
-  const actor = mine ? "BẠN" : nameOf(action.by).toUpperCase();
-  const label =
-    action.kind === "COMBO"
-      ? `${action.cardIds.length}× ${cardName(action.card)}`
-      : cardName(action.card);
+  const mine = action?.by === view.you;
   const next = (() => {
     const cur = view.players.find((p) => p.id === view.turn.playerId);
     if (!cur) return "người kế tiếp";
@@ -246,8 +298,9 @@ function ReactionStage({
     }
     return "người kế tiếp";
   })();
-  const effect =
-    action.card === "ATTACK"
+  const effect = !action
+    ? ""
+    : action.card === "ATTACK"
       ? `Kết thúc lượt, ${next} chơi ${view.turn.underAttack ? view.turn.turnsRemaining + 2 : 2} lượt`
       : action.card === "SKIP"
         ? "Kết thúc lượt mà không rút bài"
@@ -260,108 +313,131 @@ function ReactionStage({
               : action.kind === "COMBO"
                 ? `Lấy bài của ${nameOf(action.target)}`
                 : "";
-  const lastNope = chain[chain.length - 1];
-  const myTurnToAct = responder === view.you;
-  const rows = order.length
-    ? order
-    : view.players.filter((p) => p.status === "ALIVE").map((p) => p.id);
   const statusOf = (id: string) =>
     chain.some((n) => n.by === id)
       ? { text: "Đã Nope", cls: "text-red-400" }
       : id === responder
         ? { text: "Đang nghĩ…", cls: "text-amber-300" }
         : passes.includes(id)
-          ? { text: "Bỏ qua", cls: "text-slate-400" }
+          ? { text: "Đồng ý", cls: "text-emerald-300" }
           : { text: "Chờ", cls: "text-slate-500" };
+  const myTurnToAct = !!action && responder === view.you;
+  const cards = action?.cardIds ?? [];
+  const mid = (cards.length - 1) / 2;
   return (
     <div
-      className="ek-stage grid w-full max-w-3xl gap-4 rounded-2xl border border-slate-700 bg-black/40 p-4 md:grid-cols-[auto_minmax(0,1fr)]"
-      data-testid="ek-reaction"
+      className="flex w-[calc(var(--c,96px)*2)] flex-col items-center gap-1.5"
+      data-ek="action-slot"
+      data-testid="ek-action-slot"
     >
-      <div className="flex flex-col items-center gap-2 text-center">
-        <p className="text-xs font-black uppercase tracking-wide text-amber-300">
-          {actor} ĐÁNH {label.toUpperCase()}
-          {action.target ? ` → ${nameOf(action.target)}` : ""}
-        </p>
-        <div className="ek-stage-card flex gap-1">
-          {action.cardIds.map((id) => (
-            <CardView key={id} cardId={id} size="fluid" />
-          ))}
-        </div>
-        {effect && (
-          <p className="max-w-[16rem] text-xs text-slate-300">
-            Nếu không bị Nope: <span className="font-bold">{effect}</span>
-          </p>
-        )}
-      </div>
-      <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-slate-700 bg-slate-950/60 p-3">
-        <div className="flex items-center justify-between gap-2">
-          <h3 className="text-sm font-black uppercase text-white">
-            Cửa sổ NOPE
-          </h3>
-          <span className="text-xs tabular-nums text-slate-400">
-            {remaining === null ? "" : `${Math.ceil(remaining / 1000)}s`}
+      <div
+        className={`relative h-[calc(var(--c,96px)*1.68)] w-[calc(var(--c,96px)*1.2)] rounded-lg border-2 ${
+          action
+            ? cancelled
+              ? "border-red-500/80 shadow-[0_0_22px_rgba(239,68,68,.45)]"
+              : "border-amber-400/80 shadow-[0_0_22px_rgba(251,191,36,.4)]"
+            : "border-dashed border-emerald-800"
+        }`}
+      >
+        {!action && (
+          <span className="absolute inset-0 flex items-center justify-center px-1 text-center text-xs text-emerald-200/70">
+            Hành động
           </span>
-        </div>
-        <TimerBar remaining={remaining} total={total} />
-        <ul
-          className="flex flex-col gap-1 text-sm"
-          aria-label="Thứ tự phản ứng"
-        >
-          <li className="flex justify-between text-slate-300">
-            <span>{mine ? "Bạn" : nameOf(action.by)} (người đánh)</span>
-            <span className="text-emerald-300">Đã đánh</span>
-          </li>
-          {rows.map((id) => {
-            const st = statusOf(id);
-            return (
-              <li
-                key={id}
-                className="flex justify-between text-slate-200"
-                data-testid={`ek-react-${id}`}
-              >
-                <span>{id === view.you ? "Bạn" : nameOf(id)}</span>
-                <span className={`font-bold ${st.cls}`}>{st.text}</span>
-              </li>
-            );
-          })}
-        </ul>
-        {lastNope && (
-          <p className="text-xs text-red-300">
-            Mới nhất: {nameOf(lastNope.by)} đánh Nope
-          </p>
         )}
-        <p
-          className={`text-sm font-black ${cancelled ? "text-red-400" : "text-emerald-300"}`}
-        >
-          {cancelled ? "Hành động sẽ bị HUỶ" : "Hành động sẽ được thực hiện"}
-        </p>
-        {myTurnToAct ? (
-          <div className="flex gap-2">
-            <button
-              type="button"
-              disabled={!myNope}
-              onClick={onNope}
-              className="rounded-xl bg-red-600 px-6 py-2.5 text-lg font-black shadow-lg hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-30"
-            >
-              NOPE!
-            </button>
-            <button
-              type="button"
-              onClick={onPass}
-              className="rounded-xl bg-slate-700 px-4 py-2.5 font-bold hover:bg-slate-600"
-            >
-              Bỏ qua
-            </button>
-          </div>
-        ) : (
-          <p className="text-xs text-slate-400">
-            {responder
-              ? `Đang chờ ${nameOf(responder)} quyết định…`
-              : "Đang áp dụng hiệu ứng…"}
-          </p>
-        )}
+        {action &&
+          cards.map((id, index) => (
+            <SlotCard
+              key={id}
+              cardId={id}
+              by={action.by}
+              you={view.you}
+              z={index}
+              transform={`translateX(calc(var(--c, 96px) * ${(index - mid) * 0.3})) rotate(${(index - mid) * 4}deg)`}
+            />
+          ))}
+        {action &&
+          chain.map((nope, index) => (
+            <SlotCard
+              key={nope.cardId}
+              cardId={nope.cardId}
+              by={nope.by}
+              you={view.you}
+              z={20 + index}
+              transform={`translate(calc(var(--c, 96px) * ${0.1 + index * 0.08}), calc(var(--c, 96px) * ${0.12 + index * 0.1})) rotate(${index % 2 === 0 ? 90 : 84}deg) scale(0.78)`}
+            />
+          ))}
       </div>
+      {action ? (
+        <div
+          className="flex w-full flex-col items-center gap-1 text-center"
+          data-testid="ek-reaction"
+        >
+          <p className="text-[11px] font-black uppercase tracking-wide text-amber-300">
+            {mine ? "BẠN" : nameOf(action.by).toUpperCase()} ĐÁNH{" "}
+            {(action.kind === "COMBO"
+              ? `${action.cardIds.length}× ${cardName(action.card)}`
+              : cardName(action.card)
+            ).toUpperCase()}
+            {action.target ? ` → ${nameOf(action.target)}` : ""}
+          </p>
+          {effect && (
+            <p className="text-[11px] text-slate-300">
+              Nếu không bị Nope: <b>{effect}</b>
+            </p>
+          )}
+          <p
+            className={`text-xs font-black ${cancelled ? "text-red-400" : "text-emerald-300"}`}
+          >
+            {cancelled ? "Hành động sẽ bị HUỶ" : "Hành động sẽ được thực hiện"}
+          </p>
+          <ul
+            className="flex flex-wrap justify-center gap-x-3 gap-y-0.5 text-[11px]"
+            aria-label="Thứ tự phản ứng"
+          >
+            {order.map((id) => {
+              const st = statusOf(id);
+              return (
+                <li key={id} data-testid={`ek-react-${id}`}>
+                  <span className="text-slate-300">
+                    {id === view.you ? "Bạn" : nameOf(id)}:{" "}
+                  </span>
+                  <span className={`font-bold ${st.cls}`}>{st.text}</span>
+                </li>
+              );
+            })}
+          </ul>
+          {myTurnToAct ? (
+            <div className="flex gap-2">
+              {myNope && (
+                <button
+                  type="button"
+                  onClick={onNope}
+                  className="rounded-xl bg-red-600 px-4 py-2 text-base font-black shadow-lg hover:brightness-110"
+                >
+                  NOPE!
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onPass}
+                className="rounded-xl bg-emerald-500 px-4 py-2 text-base font-black text-slate-950 shadow-lg hover:brightness-110"
+              >
+                Đồng ý
+              </button>
+            </div>
+          ) : (
+            <p className="text-[11px] text-slate-400">
+              {responder
+                ? `Đang chờ ${nameOf(responder)} quyết định…`
+                : "Đang áp dụng hiệu ứng…"}
+            </p>
+          )}
+        </div>
+      ) : (
+        <span className="text-sm font-bold text-slate-200">
+          Hành động hiện tại
+        </span>
+      )}
     </div>
   );
 }
@@ -688,7 +764,7 @@ function Table({
   const myTurn =
     view.phase === "TURN_ACTION" && view.turn.playerId === view.you && alive;
   const pending = view.pending;
-  const action = pending?.action;
+  const responder = pending?.responder ?? null;
   const chain = pending?.nopeChain ?? [];
   const myNope = view.hand.find((id) => cardType(id) === "NOPE");
 
@@ -730,28 +806,8 @@ function Table({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [noticeKey]);
 
-  // Tới lượt mình phản ứng mà không có Nope thì buộc đồng ý: tự bỏ qua sau một nhịp ngắn.
-  const responder = pending?.responder ?? null;
-  const chainLen = chain.length;
-  useEffect(() => {
-    if (view.phase !== "REACTION_WINDOW" || !action || !alive) return;
-    if (responder !== view.you || myNope) return;
-    const timer = setTimeout(
-      () => void perform({ type: "PASS_REACTION", chainLength: chainLen }),
-      600,
-    );
-    return () => clearTimeout(timer);
-  }, [
-    view.phase,
-    action,
-    alive,
-    responder,
-    myNope,
-    chainLen,
-    version,
-    view.you,
-    perform,
-  ]);
+  const reactionTurn =
+    view.phase === "REACTION_WINDOW" && responder === view.you && alive;
 
   // ---- chọn bài / mục tiêu
   const selTypes = Array.from(new Set(sel.map(cardType)));
@@ -929,7 +985,7 @@ function Table({
                     key={`${id}-${index}`}
                     className="flex flex-col items-center gap-1"
                   >
-                    <CardView cardId={id} size="sm" />
+                    <CardView cardId={id} size="md" />
                     <span className="text-[10px] font-bold text-slate-400">
                       #{index + 1}
                     </span>
@@ -988,7 +1044,7 @@ function Table({
         style={
           {
             "--c":
-              "clamp(44px, min(6.6vw, calc((100dvh - 520px) / 3.3)), 124px)",
+              "clamp(44px, min(6.6vw, calc((100dvh - 500px) / 4.4)), 124px)",
           } as React.CSSProperties
         }
         className="relative flex min-h-0 flex-1 flex-col justify-between gap-3 overflow-y-auto rounded-3xl [scrollbar-width:none] [&::-webkit-scrollbar]:hidden border border-emerald-950 bg-[radial-gradient(ellipse_at_center,#0f3d2e_0%,#082219_80%)] p-4 shadow-inner"
@@ -1029,14 +1085,14 @@ function Table({
           </div>
 
           <div className="flex flex-col items-center gap-6">
-            <div className="flex items-start justify-center gap-14">
+            <div className="flex flex-wrap items-start justify-center gap-6 lg:gap-10">
               <div
                 className="flex flex-col items-center gap-1.5"
                 data-ek="draw-pile"
               >
                 <div data-ek="pile-top">
                   <CardBack
-                    size="fluid"
+                    size="fluidLg"
                     className="shadow-[3px_3px_0_#7f1d1d,6px_6px_0_#450a0a]"
                   >
                     <span className="absolute bottom-1 rounded bg-black/70 px-1.5 text-sm font-black">
@@ -1051,6 +1107,25 @@ function Table({
                   Còn {view.kittensLeft} Exploding Kitten · {odds}% nổ
                 </span>
               </div>
+              <ActionSlot
+                view={view}
+                nameOf={nameOf}
+                myNope={myNope}
+                onNope={() =>
+                  myNope &&
+                  void perform({
+                    type: "PLAY_NOPE",
+                    cardId: myNope,
+                    chainLength: chain.length,
+                  })
+                }
+                onPass={() =>
+                  void perform({
+                    type: "PASS_REACTION",
+                    chainLength: chain.length,
+                  })
+                }
+              />
               <button
                 type="button"
                 disabled={view.discardPile.length === 0}
@@ -1060,9 +1135,9 @@ function Table({
                 className="flex cursor-pointer flex-col items-center gap-1.5 rounded-xl p-1 transition hover:bg-white/5 disabled:cursor-default"
               >
                 {discardTop ? (
-                  <CardView cardId={discardTop} size="fluid" />
+                  <CardView cardId={discardTop} size="fluidLg" />
                 ) : (
-                  <div className="flex h-[calc(var(--c,96px)*1.4)] w-[var(--c,96px)] items-center justify-center rounded-lg border-2 border-dashed border-emerald-800 text-xs text-emerald-200/70">
+                  <div className="flex h-[calc(var(--c,96px)*1.68)] w-[calc(var(--c,96px)*1.2)] items-center justify-center rounded-lg border-2 border-dashed border-emerald-800 text-xs text-emerald-200/70">
                     Trống
                   </div>
                 )}
@@ -1082,30 +1157,6 @@ function Table({
                 )}
               </button>
             </div>
-
-            {view.phase === "REACTION_WINDOW" && action ? (
-              <ReactionStage
-                view={view}
-                nameOf={nameOf}
-                remaining={remaining}
-                total={phaseTotal}
-                myNope={myNope}
-                onNope={() =>
-                  myNope &&
-                  void perform({
-                    type: "PLAY_NOPE",
-                    cardId: myNope,
-                    chainLength: chain.length,
-                  })
-                }
-                onPass={() =>
-                  void perform({
-                    type: "PASS_REACTION",
-                    chainLength: chain.length,
-                  })
-                }
-              />
-            ) : null}
           </div>
 
           <div className="flex flex-wrap justify-center gap-3 md:flex-col md:items-end md:self-center">
@@ -1185,7 +1236,7 @@ function Table({
                           zIndex: isHover ? 50 : isSel ? 30 : index,
                         }}
                       >
-                        {myTurn && index === popoverIndex && (
+                        {(myTurn || reactionTurn) && index === popoverIndex && (
                           <div
                             className="absolute left-1/2 z-[60] flex -translate-x-1/2 flex-col items-center gap-1.5 whitespace-nowrap rounded-xl border border-amber-400/60 bg-slate-950/95 px-2.5 py-2 shadow-xl"
                             style={{
@@ -1193,7 +1244,33 @@ function Table({
                             }}
                             data-testid="ek-card-actions"
                           >
-                            {picking ? (
+                            {reactionTurn ? (
+                              <div className="flex items-center gap-2">
+                                {single === "NOPE" ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      resetSelection();
+                                      void perform({
+                                        type: "PLAY_NOPE",
+                                        cardId: sel[0],
+                                        chainLength: chain.length,
+                                      });
+                                    }}
+                                    aria-label="Đánh Nope"
+                                    title="Đánh Nope"
+                                    className="grid h-9 w-9 place-items-center rounded-lg bg-red-600 text-lg font-black text-white hover:brightness-110"
+                                  >
+                                    ▶
+                                  </button>
+                                ) : (
+                                  <span className="text-xs text-slate-300">
+                                    Lúc này chỉ đánh được Nope
+                                  </span>
+                                )}
+                                {cancelButton}
+                              </div>
+                            ) : picking ? (
                               <div className="flex items-center gap-2">
                                 <span className="text-xs font-bold text-emerald-300">
                                   Chọn một đối thủ trên bàn

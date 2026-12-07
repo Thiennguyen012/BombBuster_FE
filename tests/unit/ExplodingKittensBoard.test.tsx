@@ -202,7 +202,7 @@ describe("Exploding Kittens board", () => {
     });
   });
 
-  it("auto-passes the reaction window when holding no Nope", async () => {
+  it("without a Nope the responder only gets an agree button", () => {
     setup(
       makeView({
         hand: ["ATTACK_01"],
@@ -225,15 +225,16 @@ describe("Exploding Kittens board", () => {
       }),
     );
     render(<ExplodingKittensBoard />);
-    await waitFor(() =>
-      expect(perform).toHaveBeenCalledWith({
-        type: "PASS_REACTION",
-        chainLength: 0,
-      }),
-    );
+    expect(screen.queryByRole("button", { name: "NOPE!" })).toBeNull();
+    expect(perform).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Đồng ý" }));
+    expect(perform).toHaveBeenCalledWith({
+      type: "PASS_REACTION",
+      chainLength: 0,
+    });
   });
 
-  it("does not auto-pass or offer buttons while another player is deciding", async () => {
+  it("shows no buttons while another player is deciding", async () => {
     setup(
       makeView({
         hand: ["ATTACK_01", "NOPE_02"],
@@ -258,8 +259,7 @@ describe("Exploding Kittens board", () => {
     render(<ExplodingKittensBoard />);
     expect(screen.getByTestId("ek-react-p3")).toHaveTextContent("Đang nghĩ");
     expect(screen.queryByRole("button", { name: "NOPE!" })).toBeNull();
-    await new Promise((r) => setTimeout(r, 800));
-    expect(perform).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: "Đồng ý" })).toBeNull();
   });
 
   it("offers the defuse prompt after drawing a kitten", () => {
@@ -393,20 +393,20 @@ describe("Exploding Kittens room panel and registry", () => {
         gameType: "exploding-kittens",
         players,
         gameId: null,
-        options: { nopeWindowMs: 3000 },
+        options: { turnTimeoutMs: 45000 },
       },
     });
     const { unmount } = render(<EkRoomPanel />);
-    fireEvent.change(screen.getByDisplayValue("3 giây"), {
-      target: { value: "5000" },
+    fireEvent.change(screen.getByDisplayValue("45 giây"), {
+      target: { value: "60000" },
     });
     expect(setRoomOptions).toHaveBeenCalledWith(
-      expect.objectContaining({ nopeWindowMs: 5000, combosEnabled: true }),
+      expect.objectContaining({ turnTimeoutMs: 60000, combosEnabled: true }),
     );
     unmount();
     useGameStore.setState({ isHost: false });
     render(<EkRoomPanel />);
-    expect(screen.getByDisplayValue("3 giây")).toBeDisabled();
+    expect(screen.getByDisplayValue("45 giây")).toBeDisabled();
   });
 
   it("maps card ids to art and registry entries", () => {
