@@ -62,7 +62,7 @@ export default function GameShell({
           {children}
         </main>
         {sidebar && (
-          <aside className="flex min-h-0 min-w-0 flex-col gap-3 pb-[76px] md:overflow-hidden md:pb-[88px]">
+          <aside className="flex min-h-0 min-w-0 flex-col gap-3 pb-[84px] md:overflow-hidden md:pb-[100px]">
             {sidebar}
           </aside>
         )}
