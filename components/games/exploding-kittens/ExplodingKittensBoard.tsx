@@ -1048,7 +1048,7 @@ function Table({
             <ol className="max-h-[320px] min-h-0 flex-1 space-y-2.5 overflow-y-auto pr-1 text-sm text-slate-200 [scrollbar-width:thin] [scrollbar-color:#35576d_transparent] md:max-h-none">
               {[...view.log]
                 .reverse()
-                .slice(0, 24)
+                .slice(0, 20)
                 .map((entry) => (
                   <li
                     key={entry.seq}

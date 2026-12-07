@@ -36,7 +36,7 @@ export default function GameShell({
   }, []);
   return (
     <div
-      className="relative mx-auto flex w-full max-w-[2000px] flex-1 flex-col md:h-[calc(100dvh-3rem)] md:min-h-0 md:overflow-hidden gap-3 px-3 py-1 text-white"
+      className="relative mx-auto flex w-full max-w-[2000px] flex-1 flex-col gap-3 px-3 py-1 text-white md:h-[calc(100dvh-3.5rem)] md:max-h-[calc(100dvh-3.5rem)] md:min-h-0 md:flex-none md:overflow-hidden"
       data-testid={testId}
     >
       <h1 className="sr-only">{title}</h1>
