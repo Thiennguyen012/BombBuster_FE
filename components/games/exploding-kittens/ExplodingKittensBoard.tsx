@@ -19,7 +19,6 @@ import {
 import {
   describeLog,
   ekError,
-  phaseLabel,
 } from "../../../lib/games/exploding-kittens/text";
 import type {
   EKPlayer,
@@ -436,8 +435,11 @@ function OpponentSeat({
   chosen,
   onPick,
   side,
+  thinking,
 }: {
   side: Side;
+  /** Số giây còn lại nếu người này đang phải quyết định (đồng ý/Nope, đưa bài...). */
+  thinking: number | null;
   player: EKPlayer;
   name: string;
   isTurn: boolean;
@@ -453,11 +455,13 @@ function OpponentSeat({
     ? player.status === "LEFT"
       ? "Đã rời bàn"
       : "Đã nổ"
-    : isTurn
-      ? `Đang chơi${turnsLeft > 1 ? ` ×${turnsLeft}` : ""}`
-      : isNext
-        ? "Kế tiếp"
-        : "Đang chờ";
+    : thinking !== null
+      ? `Đang suy nghĩ… ${thinking}s`
+      : isTurn
+        ? `Đang chơi${turnsLeft > 1 ? ` ×${turnsLeft}` : ""}`
+        : isNext
+          ? "Kế tiếp"
+          : "Đang chờ";
   return (
     <Tag
       {...(selectable
@@ -477,11 +481,13 @@ function OpponentSeat({
         className={`flex max-w-[220px] items-center gap-2 rounded-full border bg-black/55 py-1 pl-1 pr-3 ${
           dead
             ? "border-slate-700"
-            : isTurn
-              ? "border-amber-400 shadow-[0_0_18px_rgba(251,191,36,.55)]"
-              : isNext
-                ? "border-sky-400/70"
-                : "border-emerald-900/80"
+            : thinking !== null
+              ? "animate-pulse border-fuchsia-400 shadow-[0_0_18px_rgba(232,121,249,.55)]"
+              : isTurn
+                ? "border-amber-400 shadow-[0_0_18px_rgba(251,191,36,.55)]"
+                : isNext
+                  ? "border-sky-400/70"
+                  : "border-emerald-900/80"
         }`}
       >
         <Avatar name={name} seat={player.seat} size={36} />
@@ -494,12 +500,15 @@ function OpponentSeat({
             className={`block text-[11px] font-bold leading-tight ${
               dead
                 ? "text-red-300"
-                : isTurn
-                  ? "text-amber-300"
-                  : isNext
-                    ? "text-sky-300"
-                    : "text-slate-400"
+                : thinking !== null
+                  ? "text-fuchsia-300"
+                  : isTurn
+                    ? "text-amber-300"
+                    : isNext
+                      ? "text-sky-300"
+                      : "text-slate-400"
             }`}
+            data-testid={thinking !== null ? "ek-thinking" : undefined}
           >
             {chip}
           </span>
@@ -890,13 +899,23 @@ function Table({
   const turnPlayer = view.players.find((p) => p.id === view.turn.playerId);
   const banner = view.finished
     ? "Ván đấu kết thúc"
-    : view.phase === "REACTION_WINDOW" && responder
-      ? responder === view.you
-        ? "Đến lượt bạn: Đồng ý hay Nope?"
-        : `Chờ ${nameOf(responder)} đồng ý`
-      : myTurn
-        ? `Lượt của bạn${view.turn.turnsRemaining > 1 ? ` — còn ${view.turn.turnsRemaining} lượt` : ""}`
-        : `${phaseLabel(view.phase)} · ${nameOf(turnPlayer?.id)}`;
+    : ownsTurn
+      ? `Lượt của bạn${view.turn.turnsRemaining > 1 ? ` — còn ${view.turn.turnsRemaining} lượt` : ""}`
+      : `Lượt của ${nameOf(turnPlayer?.id)}`;
+  // Ai đang phải quyết định ngoài bước chơi bình thường (đồng ý/Nope, đưa bài, gỡ mìn, nhét mèo):
+  // đồng hồ đếm ngược hiện ngay trên tên người đó thay vì ở góc.
+  const thinkingId =
+    view.phase === "REACTION_WINDOW"
+      ? responder
+      : view.phase === "AWAITING_FAVOR_CHOICE"
+        ? (pending?.favor?.from ?? null)
+        : view.phase === "AWAITING_DEFUSE"
+          ? (pending?.defuse?.player ?? null)
+          : view.phase === "AWAITING_KITTEN_PLACEMENT"
+            ? (pending?.placement?.player ?? null)
+            : null;
+  const thinkingSecs =
+    thinkingId && remaining !== null ? Math.ceil(remaining / 1000) : null;
   const phaseTotal =
     view.phase === "REACTION_WINDOW"
       ? REACTION_TURN_MS
@@ -942,6 +961,7 @@ function Table({
       isTurn={view.turn.playerId === player.id && !view.finished}
       isNext={nextId === player.id && !view.finished}
       turnsLeft={view.turn.turnsRemaining}
+      thinking={thinkingId === player.id ? thinkingSecs : null}
       selectable={
         myTurn && picking && player.status === "ALIVE" && player.handCount > 0
       }
@@ -1081,11 +1101,11 @@ function Table({
           title={turnHint}
           aria-live="polite"
         >
-          {!view.finished && (
+          {!view.finished && view.phase === "TURN_ACTION" && (
             <TimerRing remaining={remaining} total={phaseTotal} small />
           )}
           <p
-            className={`min-w-0 truncate text-sm font-black ${myTurn ? "text-amber-300" : "text-white"}`}
+            className={`min-w-0 truncate text-sm font-black ${ownsTurn ? "text-amber-300" : "text-white"}`}
             data-testid="ek-banner"
           >
             {banner}
@@ -1227,6 +1247,14 @@ function Table({
                 <span className="max-w-[120px] truncate text-sm font-black">
                   {nameOf(view.you)}
                 </span>
+                {thinkingId === view.you && thinkingSecs !== null && (
+                  <span
+                    className="animate-pulse rounded-full bg-fuchsia-500/20 px-2 py-0.5 text-xs font-black text-fuchsia-300"
+                    data-testid="ek-thinking"
+                  >
+                    Đang suy nghĩ… {thinkingSecs}s
+                  </span>
+                )}
                 <span
                   className="flex items-center gap-1 text-sm font-black text-slate-200"
                   title={`${hand.length} lá trên tay`}

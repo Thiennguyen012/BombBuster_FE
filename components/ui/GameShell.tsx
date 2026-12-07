@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { GameModal, GameSettings } from "./GameDialogs";
 
 /**
@@ -28,6 +28,12 @@ export default function GameShell({
   testId?: string;
 }) {
   const [showRules, setShowRules] = useState(false);
+  // Khi đang chơi, trang ngoài không cuộn (màn >= md): bàn chơi luôn vừa khít màn hình.
+  useEffect(() => {
+    const root = document.documentElement;
+    root.classList.add("gu-lock-scroll");
+    return () => root.classList.remove("gu-lock-scroll");
+  }, []);
   return (
     <div
       className="relative mx-auto flex w-full max-w-[2000px] flex-1 flex-col md:h-[calc(100dvh-3rem)] md:min-h-0 md:overflow-hidden gap-3 px-3 py-1 text-white"

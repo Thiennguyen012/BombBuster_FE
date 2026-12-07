@@ -332,25 +332,28 @@ describe("Exploding Kittens board", () => {
       makeView({
         hand: ["ATTACK_01", "NOPE_02"],
         phase: "REACTION_WINDOW",
-        turn: { playerId: "p2", turnsRemaining: 1, underAttack: false },
+        turn: { playerId: "p1", turnsRemaining: 1, underAttack: false },
         pending: {
           action: {
             kind: "CARD",
             card: "SKIP",
-            by: "p2",
+            by: "p1",
             cardIds: ["SKIP_01"],
             target: null,
             named: null,
           },
           nopeChain: [],
           passes: [],
-          order: ["p3", "p1"],
-          responder: "p3",
+          order: ["p2"],
+          responder: "p2",
         },
       }),
     );
     render(<ExplodingKittensBoard />);
     expect(screen.getByTestId("ek-reaction")).toHaveTextContent(/Chờ/);
+    // Đồng hồ nằm trên ghế người đang quyết định, góc trên vẫn ghi lượt của ai.
+    expect(screen.getByTestId("ek-seat-p2")).toHaveTextContent(/Đang suy nghĩ/);
+    expect(screen.getByTestId("ek-banner")).toHaveTextContent("Lượt của");
     expect(screen.queryByRole("button", { name: "NOPE!" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Đồng ý" })).toBeNull();
   });
