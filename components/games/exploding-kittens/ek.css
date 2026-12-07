@@ -80,3 +80,48 @@
     animation: none;
   }
 }
+
+/* Xáo chồng rút: lá tách trái/phải, nhấc lên rồi đan lại. */
+@keyframes ek-riffle-l {
+  0% {
+    transform: none;
+  }
+  35% {
+    transform: translateX(-70%) rotate(-14deg) translateY(-8%);
+  }
+  65% {
+    transform: translateX(-20%) rotate(-4deg) translateY(-4%);
+  }
+  100% {
+    transform: none;
+    opacity: 0;
+  }
+}
+@keyframes ek-riffle-r {
+  0% {
+    transform: none;
+  }
+  35% {
+    transform: translateX(70%) rotate(14deg) translateY(-8%);
+  }
+  65% {
+    transform: translateX(20%) rotate(4deg) translateY(-4%);
+  }
+  100% {
+    transform: none;
+    opacity: 0;
+  }
+}
+.ek-riffle-l {
+  animation: ek-riffle-l 0.9s cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+.ek-riffle-r {
+  animation: ek-riffle-r 0.9s cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ek-riffle-l,
+  .ek-riffle-r {
+    animation: none;
+    opacity: 0;
+  }
+}

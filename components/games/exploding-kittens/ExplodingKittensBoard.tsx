@@ -676,6 +676,24 @@ function Table({
   const [picking, setPicking] = useState(false);
   const [showDiscard, setShowDiscard] = useState(false);
   const { remaining } = usePhaseClock(view, fetchGameState);
+  // Phát hiệu ứng xáo khi có mục log SHUFFLED mới (không phát lại lúc mở trang).
+  const lastShuffle =
+    [...view.log].reverse().find((entry) => entry.type === "SHUFFLED")?.seq ??
+    0;
+  const seenShuffle = useRef<number | null>(null);
+  const [shuffleKey, setShuffleKey] = useState(0);
+  useEffect(() => {
+    if (seenShuffle.current === null) {
+      seenShuffle.current = lastShuffle;
+      return;
+    }
+    if (lastShuffle <= seenShuffle.current) return;
+    seenShuffle.current = lastShuffle;
+    setShuffleKey(lastShuffle);
+    const done = setTimeout(() => setShuffleKey(0), 1300);
+    return () => clearTimeout(done);
+  }, [lastShuffle]);
+  const gameId = useGameStore((state) => state.room?.gameId ?? null);
 
   const nameOf = (id: string | null | undefined) =>
     id ? (nicknames[id] ?? "Người chơi") : "Ai đó";
@@ -746,23 +764,32 @@ function Table({
 
   // Thông báo "LƯỢT CỦA BẠN" khoảng 2 giây mỗi khi tới lượt mình (như Bomb Buster).
   const [turnBanner, setTurnBanner] = useState(false);
-  const announcedTurn = useRef(false);
   // Theo người giữ lượt, không theo phase: đánh bài -> chờ đồng ý -> quay lại vẫn là cùng một lượt.
   const ownsTurn = view.turn.playerId === view.you && alive && !view.finished;
+  // Mỗi lượt có một mục log TURN riêng; lưu mốc đã thông báo vào sessionStorage để
+  // tải lại trang giữa lượt không thông báo lại.
+  const turnSeq =
+    [...view.log].reverse().find((entry) => entry.type === "TURN")?.seq ?? 0;
+  const turnKey = `${gameId ?? roomCode}:${turnSeq}`;
   useEffect(() => {
-    if (!ownsTurn) {
-      announcedTurn.current = false;
+    if (!ownsTurn || paused) {
       const reset = setTimeout(() => setTurnBanner(false), 0);
       return () => clearTimeout(reset);
     }
-    if (paused) {
-      announcedTurn.current = false;
-      const reset = setTimeout(() => setTurnBanner(false), 0);
-      return () => clearTimeout(reset);
+    const storageKey = "ek-turn-announced";
+    let announced: string | null = null;
+    try {
+      announced = sessionStorage.getItem(storageKey);
+    } catch {
+      // sessionStorage có thể bị chặn: khi đó chỉ không nhớ được qua reload.
     }
-    if (announcedTurn.current) return;
+    if (announced === turnKey) return;
     const show = setTimeout(() => {
-      announcedTurn.current = true;
+      try {
+        sessionStorage.setItem(storageKey, turnKey);
+      } catch {
+        // bỏ qua
+      }
       setTurnBanner(true);
     }, 0);
     const hide = setTimeout(() => setTurnBanner(false), 1900);
@@ -770,7 +797,7 @@ function Table({
       clearTimeout(show);
       clearTimeout(hide);
     };
-  }, [ownsTurn, paused]);
+  }, [ownsTurn, paused, turnKey]);
 
   // Mỗi phiên bản state chỉ gửi 1 phản ứng (chống bấm 2 lần).
   const reactedAt = useRef(-1);
@@ -964,7 +991,13 @@ function Table({
                         key={`${id}-${index}`}
                         className="flex flex-col items-center gap-0.5"
                       >
-                        <CardView cardId={id} size="md" />
+                        {/* Cột phụ hẹp hơn ở màn vừa: lá nhỏ; màn rộng: lá to. */}
+                        <CardView cardId={id} size="sm" className="xl:hidden" />
+                        <CardView
+                          cardId={id}
+                          size="md"
+                          className="hidden xl:block"
+                        />
                         <span className="text-[10px] font-bold text-slate-400">
                           #{index + 1}
                         </span>
@@ -992,7 +1025,7 @@ function Table({
             ariaLabel="Nhật ký ván đấu"
             className="flex min-h-0 flex-1 flex-col"
           >
-            <ol className="max-h-[320px] min-h-0 flex-1 space-y-2.5 overflow-y-auto pr-1 text-sm text-slate-200 [scrollbar-width:thin] [scrollbar-color:#35576d_transparent] lg:max-h-none">
+            <ol className="max-h-[320px] min-h-0 flex-1 space-y-2.5 overflow-y-auto pr-1 text-sm text-slate-200 [scrollbar-width:thin] [scrollbar-color:#35576d_transparent] md:max-h-none">
               {[...view.log]
                 .reverse()
                 .slice(0, 24)
@@ -1058,13 +1091,20 @@ function Table({
             {banner}
           </p>
         </div>
-        {seats.top.length > 0 && (
+        {seats.top.length > 0 ? (
           <div
             className="flex flex-wrap justify-center gap-3"
             aria-label="Đối thủ phía trên"
           >
             {seats.top.map((p) => renderSeat(p, "top"))}
           </div>
+        ) : (
+          // Không ai ngồi phía trên: đệm bằng chiều cao tay bài để khu giữa nằm đúng tâm bàn
+          // (co lại trước tiên khi màn hình thấp).
+          <div
+            aria-hidden="true"
+            className="min-h-0 shrink basis-[calc(var(--c,96px)*1.7+64px)]"
+          />
         )}
 
         <div className="grid flex-1 content-center items-center gap-4 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
@@ -1078,7 +1118,26 @@ function Table({
                 className="flex w-[calc(var(--c,96px)*2)] flex-col items-center gap-1.5 text-center"
                 data-ek="draw-pile"
               >
-                <div data-ek="pile-top">
+                <div data-ek="pile-top" className="relative">
+                  {/* Hiệu ứng xáo: các lá úp tách sang hai bên rồi đan lại vào chồng. */}
+                  {shuffleKey > 0 && (
+                    <div
+                      key={shuffleKey}
+                      className="pointer-events-none absolute inset-0 z-10"
+                      aria-hidden="true"
+                      data-testid="ek-shuffle-fx"
+                    >
+                      {[0, 1, 2, 3, 4, 5].map((i) => (
+                        <div
+                          key={i}
+                          className={`absolute inset-0 ${i % 2 === 0 ? "ek-riffle-l" : "ek-riffle-r"}`}
+                          style={{ animationDelay: `${i * 70}ms` }}
+                        >
+                          <CardBack size="fluidLg" />
+                        </div>
+                      ))}
+                    </div>
+                  )}
                   <CardBack
                     size="fluidLg"
                     className="shadow-[3px_3px_0_#7f1d1d,6px_6px_0_#450a0a]"

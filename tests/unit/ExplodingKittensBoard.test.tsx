@@ -97,6 +97,7 @@ describe("Exploding Kittens board", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    sessionStorage.clear();
   });
 
   it("shows own hand and only counts for opponents", () => {
@@ -229,6 +230,27 @@ describe("Exploding Kittens board", () => {
     rerender(<ExplodingKittensBoard />);
     await new Promise((r) => setTimeout(r, 100));
     expect(screen.queryByTestId("ek-turn-banner")).toBeNull();
+  });
+
+  it("does not re-announce the same turn after a page reload", async () => {
+    sessionStorage.clear();
+    setup(makeView());
+    const first = render(<ExplodingKittensBoard />);
+    await screen.findByTestId("ek-turn-banner");
+    first.unmount();
+    // "Tải lại": component mới, cùng lượt.
+    render(<ExplodingKittensBoard />);
+    await new Promise((r) => setTimeout(r, 100));
+    expect(screen.queryByTestId("ek-turn-banner")).toBeNull();
+  });
+
+  it("plays the shuffle effect when the draw pile gets shuffled", () => {
+    setup(makeView());
+    const { rerender } = render(<ExplodingKittensBoard />);
+    expect(screen.queryByTestId("ek-shuffle-fx")).toBeNull();
+    setup(makeView({ log: [{ seq: 50, type: "SHUFFLED", by: "p2" }] }));
+    rerender(<ExplodingKittensBoard />);
+    expect(screen.getByTestId("ek-shuffle-fx")).toBeInTheDocument();
   });
 
   it("cannot act when it is not your turn", () => {

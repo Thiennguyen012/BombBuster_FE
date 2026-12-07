@@ -30,7 +30,7 @@ export default function GameShell({
   const [showRules, setShowRules] = useState(false);
   return (
     <div
-      className="relative mx-auto flex w-full max-w-[2000px] flex-1 flex-col lg:h-[calc(100dvh-3rem)] lg:min-h-0 gap-3 px-3 py-1 text-white"
+      className="relative mx-auto flex w-full max-w-[2000px] flex-1 flex-col md:h-[calc(100dvh-3rem)] md:min-h-0 md:overflow-hidden gap-3 px-3 py-1 text-white"
       data-testid={testId}
     >
       <h1 className="sr-only">{title}</h1>
@@ -50,13 +50,13 @@ export default function GameShell({
       </GameSettings>
 
       <div
-        className={`grid flex-1 gap-3 lg:min-h-0 lg:grid-rows-[minmax(0,1fr)] ${sidebar ? "lg:grid-cols-[minmax(0,1fr)_340px]" : ""}`}
+        className={`grid flex-1 gap-3 md:min-h-0 md:grid-rows-[minmax(0,1fr)] ${sidebar ? "md:grid-cols-[minmax(0,1fr)_260px] xl:grid-cols-[minmax(0,1fr)_340px]" : ""}`}
       >
-        <main className="flex min-h-[560px] min-w-0 flex-col lg:min-h-0">
+        <main className="flex min-h-[560px] min-w-0 flex-col md:min-h-0">
           {children}
         </main>
         {sidebar && (
-          <aside className="flex min-h-0 min-w-0 flex-col gap-3 lg:overflow-hidden">
+          <aside className="flex min-h-0 min-w-0 flex-col gap-3 pb-[76px] md:overflow-hidden md:pb-[88px]">
             {sidebar}
           </aside>
         )}

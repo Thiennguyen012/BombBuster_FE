@@ -39,6 +39,8 @@ export function describeLog(
   switch (entry.type) {
     case "TURN":
       return `Lượt của ${by}${Number(entry.turns) > 1 ? ` (${entry.turns} lượt)` : ""}`;
+    case "SHUFFLED":
+      return "Chồng rút đã được xáo trộn";
     case "PLAY_CARD":
       return `${by} đánh ${cardName(String(entry.card))}${entry.target ? ` lên ${target}` : ""}`;
     case "PLAY_COMBO":
