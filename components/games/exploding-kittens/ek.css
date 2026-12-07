@@ -35,3 +35,48 @@
     animation: none;
   }
 }
+
+/* Thông báo "LƯỢT CỦA BẠN" toàn màn hình (theo kiểu Bomb Buster). */
+.ek-turn-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: flex;
+  align-items: center;
+  background: #061019a8;
+  backdrop-filter: blur(3px);
+  pointer-events: none;
+}
+.ek-turn-banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  width: 100%;
+  min-height: 130px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    #ffb020 22%,
+    #ff790d 78%,
+    transparent
+  );
+  color: #111820;
+  font-size: clamp(32px, 6vw, 64px);
+  animation: ek-turn-arrive 350ms ease-out both;
+}
+@keyframes ek-turn-arrive {
+  from {
+    opacity: 0;
+    transform: translateX(-35px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ek-turn-banner {
+    animation: none;
+  }
+}

@@ -159,6 +159,43 @@ describe("Exploding Kittens board", () => {
     });
   });
 
+  it("plays a triple: name a card, then pick the target", () => {
+    setup(
+      makeView({
+        hand: ["CAT_1_01", "CAT_1_02", "CAT_1_03", "ATTACK_01"],
+      }),
+    );
+    render(<ExplodingKittensBoard />);
+    for (const card of screen.getAllByRole("button", { name: "Beard Cat" })) {
+      fireEvent.click(card);
+    }
+    const play = screen.getByRole("button", { name: "Đánh bộ ba" });
+    expect(play).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("Gọi tên lá muốn lấy"), {
+      target: { value: "DEFUSE" },
+    });
+    fireEvent.click(play);
+    fireEvent.click(screen.getByTestId("ek-seat-p2"));
+    expect(perform).toHaveBeenCalledWith({
+      type: "PLAY_COMBO",
+      cardIds: ["CAT_1_01", "CAT_1_02", "CAT_1_03"],
+      targetPlayerId: "p2",
+      namedCardType: "DEFUSE",
+    });
+  });
+
+  it("announces your turn with a banner that goes away", async () => {
+    setup(makeView());
+    render(<ExplodingKittensBoard />);
+    expect(await screen.findByTestId("ek-turn-banner")).toHaveTextContent(
+      "LƯỢT CỦA BẠN",
+    );
+    await waitFor(
+      () => expect(screen.queryByTestId("ek-turn-banner")).toBeNull(),
+      { timeout: 3000 },
+    );
+  });
+
   it("cannot act when it is not your turn", () => {
     setup(
       makeView({
@@ -193,7 +230,6 @@ describe("Exploding Kittens board", () => {
       }),
     );
     render(<ExplodingKittensBoard />);
-    expect(screen.getByText("Hành động sẽ bị HUỶ")).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "NOPE!" }));
     expect(perform).toHaveBeenCalledWith({
       type: "PLAY_NOPE",
@@ -257,7 +293,7 @@ describe("Exploding Kittens board", () => {
       }),
     );
     render(<ExplodingKittensBoard />);
-    expect(screen.getByTestId("ek-react-p3")).toHaveTextContent("Đang nghĩ");
+    expect(screen.getByTestId("ek-reaction")).toHaveTextContent(/Chờ/);
     expect(screen.queryByRole("button", { name: "NOPE!" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Đồng ý" })).toBeNull();
   });

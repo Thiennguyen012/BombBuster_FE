@@ -284,45 +284,9 @@ function ActionSlot({
   const action =
     view.phase === "REACTION_WINDOW" ? (pending?.action ?? null) : null;
   const chain = pending?.nopeChain ?? [];
-  const passes = pending?.passes ?? [];
-  const order = pending?.order ?? [];
   const responder = pending?.responder ?? null;
   const cancelled = chain.length % 2 === 1;
   const mine = action?.by === view.you;
-  const next = (() => {
-    const cur = view.players.find((p) => p.id === view.turn.playerId);
-    if (!cur) return "người kế tiếp";
-    for (let i = 1; i <= view.players.length; i++) {
-      const cand = view.players.find(
-        (p) => p.seat === (cur.seat + i) % view.players.length,
-      );
-      if (cand && cand.status === "ALIVE") return nameOf(cand.id);
-    }
-    return "người kế tiếp";
-  })();
-  const effect = !action
-    ? ""
-    : action.card === "ATTACK"
-      ? `Kết thúc lượt, ${next} chơi ${view.turn.underAttack ? view.turn.turnsRemaining + 2 : 2} lượt`
-      : action.card === "SKIP"
-        ? "Kết thúc lượt mà không rút bài"
-        : action.card === "SHUFFLE"
-          ? "Xáo trộn chồng rút"
-          : action.card === "SEE_THE_FUTURE"
-            ? "Xem 3 lá trên cùng chồng rút"
-            : action.card === "FAVOR"
-              ? `${nameOf(action.target)} đưa cho ${nameOf(action.by)} 1 lá`
-              : action.kind === "COMBO"
-                ? `Lấy bài của ${nameOf(action.target)}`
-                : "";
-  const statusOf = (id: string) =>
-    chain.some((n) => n.by === id)
-      ? { text: "Đã Nope", cls: "text-red-400" }
-      : id === responder
-        ? { text: "Đang nghĩ…", cls: "text-amber-300" }
-        : passes.includes(id)
-          ? { text: "Đồng ý", cls: "text-emerald-300" }
-          : { text: "Chờ", cls: "text-slate-500" };
   const myTurnToAct = !!action && responder === view.you;
   const cards = action?.cardIds ?? [];
   const mid = (cards.length - 1) / 2;
@@ -382,32 +346,6 @@ function ActionSlot({
             ).toUpperCase()}
             {action.target ? ` → ${nameOf(action.target)}` : ""}
           </p>
-          {effect && (
-            <p className="text-[11px] text-slate-300">
-              Nếu không bị Nope: <b>{effect}</b>
-            </p>
-          )}
-          <p
-            className={`text-xs font-black ${cancelled ? "text-red-400" : "text-emerald-300"}`}
-          >
-            {cancelled ? "Hành động sẽ bị HUỶ" : "Hành động sẽ được thực hiện"}
-          </p>
-          <ul
-            className="flex flex-wrap justify-center gap-x-3 gap-y-0.5 text-[11px]"
-            aria-label="Thứ tự phản ứng"
-          >
-            {order.map((id) => {
-              const st = statusOf(id);
-              return (
-                <li key={id} data-testid={`ek-react-${id}`}>
-                  <span className="text-slate-300">
-                    {id === view.you ? "Bạn" : nameOf(id)}:{" "}
-                  </span>
-                  <span className={`font-bold ${st.cls}`}>{st.text}</span>
-                </li>
-              );
-            })}
-          </ul>
           {myTurnToAct ? (
             <div className="flex gap-2">
               {myNope && (
@@ -429,9 +367,7 @@ function ActionSlot({
             </div>
           ) : (
             <p className="text-[11px] text-slate-400">
-              {responder
-                ? `Đang chờ ${nameOf(responder)} quyết định…`
-                : "Đang áp dụng hiệu ứng…"}
+              {responder ? `Chờ ${nameOf(responder)}…` : "Đang áp dụng…"}
             </p>
           )}
         </div>
@@ -808,6 +744,27 @@ function Table({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [noticeKey]);
 
+  // Thông báo "LƯỢT CỦA BẠN" khoảng 2 giây mỗi khi tới lượt mình (như Bomb Buster).
+  const [turnBanner, setTurnBanner] = useState(false);
+  const announcedTurn = useRef(false);
+  useEffect(() => {
+    if (!myTurn || paused) {
+      announcedTurn.current = false;
+      const reset = setTimeout(() => setTurnBanner(false), 0);
+      return () => clearTimeout(reset);
+    }
+    if (announcedTurn.current) return;
+    const show = setTimeout(() => {
+      announcedTurn.current = true;
+      setTurnBanner(true);
+    }, 0);
+    const hide = setTimeout(() => setTurnBanner(false), 1900);
+    return () => {
+      clearTimeout(show);
+      clearTimeout(hide);
+    };
+  }, [myTurn, paused]);
+
   const reactionTurn =
     view.phase === "REACTION_WINDOW" && responder === view.you && alive;
 
@@ -819,9 +776,7 @@ function Table({
   const needsTarget = single === "FAVOR" || isCombo;
   const needsName = isCombo && sel.length === 3;
   const canPlay =
-    myTurn &&
-    ((single !== null && SOLO_PLAYABLE.includes(single)) ||
-      (isCombo && (!needsName || !!named)));
+    myTurn && ((single !== null && SOLO_PLAYABLE.includes(single)) || isCombo);
   const giveTo =
     view.phase === "AWAITING_FAVOR_CHOICE" &&
     pending?.favor?.from === view.you &&
@@ -869,7 +824,7 @@ function Table({
   );
 
   const play = (pickedId?: string) => {
-    if (!canPlay) return;
+    if (!canPlay || (needsName && !named)) return;
     if (needsTarget && !pickedId) {
       setPicking(true);
       return;
@@ -1216,12 +1171,16 @@ function Table({
                     const isHover = hoverIndex === index;
                     const isSel = sel.includes(id);
                     // Lá đang trỏ vào bật lên, các lá hai bên dạt ra đúng bằng phần bị che.
+                    // Các lá kề bên dạt ra nhiều nhất rồi giảm dần theo khoảng cách (quạt không bị vỡ).
+                    const falloff =
+                      hoverIndex === null
+                        ? 0
+                        : ([0, 0.8, 0.45, 0.2][Math.abs(index - hoverIndex)] ??
+                          0);
                     const shift =
                       hoverIndex === null || isHover
                         ? 0
-                        : index < hoverIndex
-                          ? -overlap
-                          : overlap;
+                        : (index < hoverIndex ? -overlap : overlap) * falloff;
                     const lift = isHover ? -0.32 : isSel ? -0.23 : 0;
                     return (
                       // Khung ngoài đứng yên để bắt chuột (không nhấp nháy khi lá bật lên);
@@ -1419,6 +1378,19 @@ function Table({
             </button>
           </div>
         </GameModal>
+      )}
+
+      {turnBanner && (
+        <div
+          className="ek-turn-overlay"
+          role="status"
+          data-testid="ek-turn-banner"
+        >
+          <div className="ek-turn-banner">
+            <Avatar name={nameOf(view.you)} seat={me?.seat ?? 0} size={110} />
+            <strong>LƯỢT CỦA BẠN</strong>
+          </div>
+        </div>
       )}
 
       <DrawAnimation
