@@ -1084,8 +1084,7 @@ function Table({
       <section
         style={
           {
-            "--c":
-              "clamp(42px, min(6.4vw, calc((100dvh - 530px) / 4.5)), 118px)",
+            "--c": "clamp(40px, min(6vw, calc((100dvh - 560px) / 4.8)), 110px)",
           } as React.CSSProperties
         }
         className="relative flex min-h-0 flex-1 flex-col justify-between gap-3 overflow-y-auto rounded-3xl [scrollbar-width:none] [&::-webkit-scrollbar]:hidden border border-emerald-950 bg-[radial-gradient(ellipse_at_center,#0f3d2e_0%,#082219_80%)] p-4 shadow-inner"
