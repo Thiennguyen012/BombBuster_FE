@@ -50,7 +50,7 @@ export default function GameShell({
       </GameSettings>
 
       <div
-        className={`grid flex-1 gap-3 lg:min-h-0 ${sidebar ? "lg:grid-cols-[minmax(0,1fr)_340px]" : ""}`}
+        className={`grid flex-1 gap-3 lg:min-h-0 lg:grid-rows-[minmax(0,1fr)] ${sidebar ? "lg:grid-cols-[minmax(0,1fr)_340px]" : ""}`}
       >
         <main className="flex min-h-[560px] min-w-0 flex-col lg:min-h-0">
           {children}

@@ -442,7 +442,8 @@ describe("Exploding Kittens board", () => {
   it("shows only my peek and the final ranking", () => {
     setup(makeView({ peek: ["SKIP_01", "SHUFFLE_02", "EXPLODING_KITTEN_02"] }));
     const { unmount } = render(<ExplodingKittensBoard />);
-    expect(screen.getByText(/3 lá trên cùng/)).toBeVisible();
+    expect(screen.getByTestId("ek-peek")).toHaveTextContent("Shuffle");
+    expect(screen.getByText(/Có Exploding Kitten/)).toBeVisible();
     unmount();
 
     setup(makeView({ finished: true, phase: "GAME_OVER", winnerId: "p1" }));

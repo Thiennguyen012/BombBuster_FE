@@ -949,37 +949,50 @@ function Table({
       onLeave={view.finished ? undefined : () => setConfirmLeave(true)}
       sidebar={
         <>
-          {view.peek && (
-            <SidePanel title="See the Future" badge="Chỉ bạn thấy">
-              <p className="mb-2 text-[11px] text-slate-400">
-                🔮 3 lá trên cùng (chỉ bạn thấy, lá đầu là lá sắp rút)
-              </p>
-              <div className="flex justify-center gap-2">
-                {view.peek.map((id, index) => (
-                  <div
-                    key={`${id}-${index}`}
-                    className="flex flex-col items-center gap-1"
-                  >
-                    <CardView cardId={id} size="md" />
-                    <span className="text-[10px] font-bold text-slate-400">
-                      #{index + 1}
-                    </span>
+          {/* Ô See the Future cố định chiều cao (kể cả khi trống) để bố cục không nhảy. */}
+          <SidePanel
+            title="See the Future"
+            badge="Chỉ bạn thấy"
+            className="shrink-0"
+          >
+            <div className="flex h-[150px] flex-col" data-testid="ek-peek">
+              {view.peek ? (
+                <>
+                  <div className="flex justify-center gap-2">
+                    {view.peek.map((id, index) => (
+                      <div
+                        key={`${id}-${index}`}
+                        className="flex flex-col items-center gap-0.5"
+                      >
+                        <CardView cardId={id} size="md" />
+                        <span className="text-[10px] font-bold text-slate-400">
+                          #{index + 1}
+                        </span>
+                      </div>
+                    ))}
                   </div>
-                ))}
-              </div>
-              {view.peek.some((id) => cardType(id) === "EXPLODING_KITTEN") && (
-                <p className="mt-2 text-[11px] font-bold text-orange-400">
-                  Có Exploding Kitten trong 3 lá này!
+                  {view.peek.some(
+                    (id) => cardType(id) === "EXPLODING_KITTEN",
+                  ) && (
+                    <p className="mt-1 text-center text-[11px] font-bold text-orange-400">
+                      Có Exploding Kitten trong 3 lá này!
+                    </p>
+                  )}
+                </>
+              ) : (
+                <p className="m-auto text-center text-xs text-slate-500">
+                  🔮 Đánh See the Future để xem 3 lá trên cùng chồng rút (#1 là
+                  lá sắp rút).
                 </p>
               )}
-            </SidePanel>
-          )}
+            </div>
+          </SidePanel>
           <SidePanel
             title="Nhật ký ván"
             ariaLabel="Nhật ký ván đấu"
             className="flex min-h-0 flex-1 flex-col"
           >
-            <ol className="max-h-[320px] flex-1 space-y-2.5 overflow-y-auto pr-1 text-sm text-slate-200 [scrollbar-width:thin] [scrollbar-color:#35576d_transparent] lg:max-h-none">
+            <ol className="max-h-[320px] min-h-0 flex-1 space-y-2.5 overflow-y-auto pr-1 text-sm text-slate-200 [scrollbar-width:thin] [scrollbar-color:#35576d_transparent] lg:max-h-none">
               {[...view.log]
                 .reverse()
                 .slice(0, 24)
@@ -1054,7 +1067,7 @@ function Table({
           </div>
         )}
 
-        <div className="grid flex-1 items-center gap-4 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
+        <div className="grid flex-1 content-center items-center gap-4 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
           <div className="flex flex-wrap justify-center gap-3 md:flex-col md:items-start md:self-center">
             {seats.left.map((p) => renderSeat(p, "left"))}
           </div>
