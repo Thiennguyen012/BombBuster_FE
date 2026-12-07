@@ -196,6 +196,41 @@ describe("Exploding Kittens board", () => {
     );
   });
 
+  it("does not re-announce the turn after a card resolves", async () => {
+    setup(makeView());
+    const { rerender } = render(<ExplodingKittensBoard />);
+    await screen.findByTestId("ek-turn-banner");
+    await waitFor(
+      () => expect(screen.queryByTestId("ek-turn-banner")).toBeNull(),
+      { timeout: 3000 },
+    );
+    // Đánh Shuffle -> chờ đồng ý -> quay lại TURN_ACTION của chính mình.
+    setup(
+      makeView({
+        phase: "REACTION_WINDOW",
+        pending: {
+          action: {
+            kind: "CARD",
+            card: "SHUFFLE",
+            by: "p1",
+            cardIds: ["SHUFFLE_01"],
+            target: null,
+            named: null,
+          },
+          nopeChain: [],
+          passes: [],
+          order: ["p2"],
+          responder: "p2",
+        },
+      }),
+    );
+    rerender(<ExplodingKittensBoard />);
+    setup(makeView());
+    rerender(<ExplodingKittensBoard />);
+    await new Promise((r) => setTimeout(r, 100));
+    expect(screen.queryByTestId("ek-turn-banner")).toBeNull();
+  });
+
   it("cannot act when it is not your turn", () => {
     setup(
       makeView({

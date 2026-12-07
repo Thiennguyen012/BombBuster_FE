@@ -392,7 +392,7 @@ function BackFan({ count, side }: { count: number; side: Side }) {
   const step = n > 1 ? Math.min(side === "top" ? 0.46 : 0.3, 3.2 / (n - 1)) : 0;
   const w = 0.66 + (n - 1) * step; // đơn vị --c
   const h = 0.92;
-  const tilt = side === "top" ? 0 : side === "left" ? 72 : -72;
+  const tilt = side === "top" ? 0 : side === "left" ? 90 : -90;
   const rad = (Math.abs(tilt) * Math.PI) / 180;
   const boxW = w * Math.cos(rad) + h * Math.sin(rad);
   const boxH = w * Math.sin(rad) + h * Math.cos(rad);
@@ -747,8 +747,15 @@ function Table({
   // Thông báo "LƯỢT CỦA BẠN" khoảng 2 giây mỗi khi tới lượt mình (như Bomb Buster).
   const [turnBanner, setTurnBanner] = useState(false);
   const announcedTurn = useRef(false);
+  // Theo người giữ lượt, không theo phase: đánh bài -> chờ đồng ý -> quay lại vẫn là cùng một lượt.
+  const ownsTurn = view.turn.playerId === view.you && alive && !view.finished;
   useEffect(() => {
-    if (!myTurn || paused) {
+    if (!ownsTurn) {
+      announcedTurn.current = false;
+      const reset = setTimeout(() => setTurnBanner(false), 0);
+      return () => clearTimeout(reset);
+    }
+    if (paused) {
       announcedTurn.current = false;
       const reset = setTimeout(() => setTurnBanner(false), 0);
       return () => clearTimeout(reset);
@@ -763,7 +770,7 @@ function Table({
       clearTimeout(show);
       clearTimeout(hide);
     };
-  }, [myTurn, paused]);
+  }, [ownsTurn, paused]);
 
   // Mỗi phiên bản state chỉ gửi 1 phản ứng (chống bấm 2 lần).
   const reactedAt = useRef(-1);
