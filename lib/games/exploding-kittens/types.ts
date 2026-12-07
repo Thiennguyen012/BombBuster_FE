@@ -32,6 +32,10 @@ export type EKPending = {
   action?: EKPendingAction;
   nopeChain?: { by: string; cardId: string }[];
   passes?: string[];
+  /** Thứ tự người được hỏi lần lượt trong vòng phản ứng hiện tại. */
+  order?: string[];
+  /** Người đang được hỏi (tới lượt chọn Nope/Bỏ qua). */
+  responder?: string | null;
   favor?: { from: string; to: string };
   defuse?: { player: string };
   placement?: { player: string; pileSize: number };

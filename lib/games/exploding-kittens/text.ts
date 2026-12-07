@@ -12,10 +12,11 @@ export const EK_ERRORS: Record<string, string> = {
   INVALID_COMBO: "Combo phải gồm 2 hoặc 3 lá cùng tên.",
   INVALID_NAMED_CARD: "Hãy chọn tên lá muốn lấy.",
   COMBOS_DISABLED: "Phòng này đã tắt combo.",
-  INVALID_POSITION: "Vị trí đặt Mèo nổ không hợp lệ.",
+  INVALID_POSITION: "Vị trí đặt Exploding Kitten không hợp lệ.",
   PLAYER_EXPLODED: "Bạn đã nổ và không thể thao tác.",
   GAME_OVER: "Ván đấu đã kết thúc.",
   NOT_FAVOR_TARGET: "Bạn không phải người được nhờ.",
+  NOT_YOUR_REACTION: "Chưa tới lượt bạn phản ứng.",
   STALE_REACTION: "Tình huống đã thay đổi, hãy thử lại.",
   VERSION_CONFLICT: "Trạng thái vừa thay đổi, đang đồng bộ lại.",
   INVALID_OPTIONS: "Tùy chọn không hợp lệ.",
@@ -43,17 +44,17 @@ export function describeLog(
     case "PLAY_COMBO":
       return `${by} đánh ${entry.count} lá ${cardName(String(entry.card))} lên ${target}${entry.named ? `, gọi "${cardName(String(entry.named))}"` : ""}`;
     case "NOPE":
-      return `${by} đánh Không! (chuỗi ${entry.chain})`;
+      return `${by} đánh Nope (chuỗi ${entry.chain})`;
     case "ACTION_CANCELLED":
       return `${cardName(String(entry.card))} của ${by} đã bị huỷ`;
     case "DRAW":
       return `${by} rút một lá`;
     case "KITTEN_DRAWN":
-      return `${by} rút trúng Mèo nổ!`;
+      return `${by} rút trúng Exploding Kitten!`;
     case "DEFUSED":
       return `${by} đã gỡ mìn`;
     case "KITTEN_PLACED":
-      return `${by} bí mật nhét Mèo nổ lại vào chồng bài`;
+      return `${by} bí mật nhét Exploding Kitten lại vào chồng bài`;
     case "EXPLODED":
       return `${by} đã nổ tung 💥`;
     case "LEFT":
@@ -76,11 +77,11 @@ export function phaseLabel(phase: string): string {
     case "TURN_ACTION":
       return "Đến lượt";
     case "REACTION_WINDOW":
-      return "Cửa sổ Không!";
+      return "Cửa sổ NOPE";
     case "AWAITING_FAVOR_CHOICE":
       return "Chờ đưa bài";
     case "AWAITING_DEFUSE":
-      return "Gỡ mìn";
+      return "Defuse";
     case "AWAITING_KITTEN_PLACEMENT":
       return "Nhét mèo lại";
     default:

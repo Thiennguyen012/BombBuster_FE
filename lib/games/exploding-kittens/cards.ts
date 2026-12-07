@@ -123,27 +123,27 @@ const CAT_ART: Record<string, string> = {
 };
 
 export const CARD_NAMES: Record<string, string> = {
-  EXPLODING_KITTEN: "Mèo nổ",
-  DEFUSE: "Gỡ mìn",
-  ATTACK: "Tấn công",
-  FAVOR: "Nhờ vả",
-  NOPE: "Không!",
-  SHUFFLE: "Xáo bài",
-  SKIP: "Bỏ lượt",
-  SEE_THE_FUTURE: "Xem tương lai",
-  CAT_1: "Mèo râu",
-  CAT_2: "Mèo taco",
-  CAT_3: "Mèo cầu vồng",
-  CAT_4: "Mèo khoai tây",
-  CAT_5: "Mèo dưa hấu",
+  EXPLODING_KITTEN: "Exploding Kitten",
+  DEFUSE: "Defuse",
+  ATTACK: "Attack",
+  FAVOR: "Favor",
+  NOPE: "Nope",
+  SHUFFLE: "Shuffle",
+  SKIP: "Skip",
+  SEE_THE_FUTURE: "See the Future",
+  CAT_1: "Beard Cat",
+  CAT_2: "Tacocat",
+  CAT_3: "Rainbow Ralphing Cat",
+  CAT_4: "Hairy Potato Cat",
+  CAT_5: "Cattermelon",
 };
 
 export const CARD_HINTS: Record<string, string> = {
-  EXPLODING_KITTEN: "Rút trúng mà không có Gỡ mìn là nổ.",
-  DEFUSE: "Cứu bạn khỏi Mèo nổ, rồi nhét mèo lại chỗ bất kỳ.",
+  EXPLODING_KITTEN: "Rút trúng mà không có Defuse là nổ.",
+  DEFUSE: "Cứu bạn khỏi Exploding Kitten, rồi nhét mèo lại chỗ bất kỳ.",
   ATTACK: "Kết thúc lượt không rút; người kế tiếp chơi 2 lượt.",
   FAVOR: "Chọn một người, họ tự chọn đưa bạn 1 lá.",
-  NOPE: "Huỷ bất kỳ hành động nào (trừ Mèo nổ, Gỡ mìn). Có thể Nope lại Nope.",
+  NOPE: "Huỷ bất kỳ hành động nào (trừ Exploding Kitten, Defuse). Có thể Nope lại Nope.",
   SHUFFLE: "Xáo ngẫu nhiên chồng bài rút.",
   SKIP: "Kết thúc lượt mà không rút bài.",
   SEE_THE_FUTURE: "Xem riêng 3 lá trên cùng chồng rút.",
@@ -215,7 +215,7 @@ export function sortHand(hand: string[]): string[] {
   return [...hand].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
 }
 
-/** Các loại lá có thể gọi tên khi đánh bộ ba (không gồm Mèo nổ). */
+/** Các loại lá có thể gọi tên khi đánh bộ ba (không gồm Exploding Kitten). */
 export const NAMEABLE_TYPES = TYPE_ORDER.filter(
   (t) => t !== "EXPLODING_KITTEN",
 );

@@ -19,7 +19,7 @@ const SIZE: Record<Size, string> = {
   fluid:
     "w-[var(--c,96px)] h-[calc(var(--c,96px)*1.4)] text-[length:calc(var(--c,96px)*0.11)]",
   fluidSm:
-    "w-[calc(var(--c,96px)*0.58)] h-[calc(var(--c,96px)*0.81)] text-[length:calc(var(--c,96px)*0.07)]",
+    "w-[calc(var(--c,96px)*0.66)] h-[calc(var(--c,96px)*0.92)] text-[length:calc(var(--c,96px)*0.08)]",
 };
 
 type CardViewProps = {

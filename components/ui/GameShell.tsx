@@ -4,13 +4,12 @@ import React, { useState } from "react";
 import { GameModal, GameSettings } from "./GameDialogs";
 
 /**
- * Khung bàn chơi chung cho mọi game: thanh tiêu đề (logo + tên game + thông tin phòng, nút cài đặt /
- * "Luật chơi" / "Rời phòng"), khu bàn chơi bên trái và cột phụ (nhật ký, thông tin riêng) bên phải.
+ * Khung bàn chơi chung cho mọi game: nút cài đặt ở góc trên trái (trong panel có "Luật chơi" và
+ * "Rời phòng", giống Bomb Buster), khu bàn chơi bên trái và cột phụ (nhật ký, thông tin riêng) bên phải.
  * Game chỉ cần truyền nội dung; hộp xác nhận rời phòng do game quyết định (qua `onLeave`).
  */
 export default function GameShell({
   title,
-  icon,
   subtitle,
   rules,
   onLeave,
@@ -19,7 +18,6 @@ export default function GameShell({
   testId,
 }: {
   title: string;
-  icon?: React.ReactNode;
   subtitle?: React.ReactNode;
   /** Nội dung hộp "Luật chơi"; bỏ trống thì ẩn nút. */
   rules?: React.ReactNode;
@@ -32,47 +30,24 @@ export default function GameShell({
   const [showRules, setShowRules] = useState(false);
   return (
     <div
-      className="mx-auto flex w-full max-w-[2000px] flex-1 flex-col lg:h-[calc(100dvh-3rem)] lg:min-h-0 gap-3 px-3 py-1 text-white"
+      className="relative mx-auto flex w-full max-w-[2000px] flex-1 flex-col lg:h-[calc(100dvh-3rem)] lg:min-h-0 gap-3 px-3 py-1 text-white"
       data-testid={testId}
     >
-      <header className="gu-shell-bar relative flex items-center gap-3 rounded-2xl border border-slate-700/80 bg-[#0c1823] px-4 py-2.5">
-        <span
-          className="grid h-10 w-10 place-items-center rounded-xl bg-amber-400 text-xl text-slate-950"
-          aria-hidden="true"
-        >
-          {icon ?? "🎲"}
-        </span>
-        <div className="min-w-0">
-          <h1 className="truncate text-lg font-black uppercase tracking-wide">
-            {title}
-          </h1>
-          {subtitle && (
-            <p className="truncate text-xs text-slate-400">{subtitle}</p>
-          )}
-        </div>
-        <div className="ml-auto flex items-center gap-2">
-          <GameSettings />
-          {rules && (
-            <button
-              type="button"
-              className="rounded-xl border border-slate-600 bg-slate-800/80 px-3.5 py-2 text-sm font-bold hover:border-amber-400 hover:text-amber-300"
-              onClick={() => setShowRules(true)}
-            >
-              Luật chơi
-            </button>
-          )}
-          {onLeave && (
-            <button
-              type="button"
-              data-testid="shell-leave"
-              className="rounded-xl border border-red-500/60 bg-red-950/40 px-3.5 py-2 text-sm font-bold text-red-200 hover:bg-red-900/50"
-              onClick={onLeave}
-            >
-              Rời phòng
-            </button>
-          )}
-        </div>
-      </header>
+      <h1 className="sr-only">{title}</h1>
+      {/* Cài đặt ở góc trên trái như Bomb Buster; Luật chơi và Rời phòng nằm trong panel. */}
+      <GameSettings onLeave={onLeave}>
+        {subtitle && <p className="px-1 text-xs text-slate-400">{subtitle}</p>}
+        {rules && (
+          <button
+            type="button"
+            data-testid="settings-rules"
+            className="rounded-xl border border-slate-600 bg-slate-800/80 px-3 py-2 text-left text-sm font-bold hover:border-amber-400 hover:text-amber-300"
+            onClick={() => setShowRules(true)}
+          >
+            📖 Luật chơi
+          </button>
+        )}
+      </GameSettings>
 
       <div
         className={`grid flex-1 gap-3 lg:min-h-0 ${sidebar ? "lg:grid-cols-[minmax(0,1fr)_340px]" : ""}`}

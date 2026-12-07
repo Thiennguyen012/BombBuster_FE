@@ -32,7 +32,7 @@ export const GAMES: GameModule[] = [
   {
     slug: "exploding-kittens",
     title: "Exploding Kitten",
-    tagline: "Rút bài, tránh Mèo nổ — người cuối cùng sống sót thắng",
+    tagline: "Rút bài, tránh Exploding Kitten — người cuối cùng sống sót thắng",
     emoji: "😼",
     minPlayers: 2,
     maxPlayers: 5,

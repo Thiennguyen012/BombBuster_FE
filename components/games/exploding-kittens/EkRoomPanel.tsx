@@ -38,8 +38,8 @@ export default function EkRoomPanel() {
         )}
       </div>
       <p className="text-sm text-slate-300">
-        2–5 người. Ai rút trúng Mèo nổ mà không có Gỡ mìn thì bị loại — người
-        cuối cùng còn sống thắng.
+        2–5 người. Ai rút trúng Exploding Kitten mà không có Defuse thì bị loại
+        — người cuối cùng còn sống thắng.
       </p>
 
       <label className="flex items-center justify-between gap-3 text-sm text-slate-200">
@@ -82,7 +82,7 @@ export default function EkRoomPanel() {
       </label>
 
       <label className="flex items-center justify-between gap-3 text-sm text-slate-200">
-        <span>Thời gian cửa sổ KHÔNG!</span>
+        <span>Thời gian cửa sổ NOPE!</span>
         <select
           className={select}
           disabled={!isHost}

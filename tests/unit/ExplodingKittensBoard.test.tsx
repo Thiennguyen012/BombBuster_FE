@@ -103,9 +103,11 @@ describe("Exploding Kittens board", () => {
     setup(makeView());
     render(<ExplodingKittensBoard />);
     expect(screen.getByTestId("ek-banner")).toHaveTextContent("Lượt của bạn");
-    expect(screen.getByRole("button", { name: "Tấn công" })).toBeVisible();
-    expect(screen.getAllByRole("button", { name: "Mèo râu" })).toHaveLength(2);
-    expect(screen.getByTestId("ek-seat-p2")).toHaveTextContent("8 lá");
+    expect(screen.getByRole("button", { name: "Attack" })).toBeVisible();
+    expect(screen.getAllByRole("button", { name: "Beard Cat" })).toHaveLength(
+      2,
+    );
+    expect(screen.getByTestId("ek-seat-p2")).toHaveTextContent("8");
     expect(screen.getByTestId("ek-seat-p3")).toHaveTextContent("Đã nổ");
   });
 
@@ -119,23 +121,22 @@ describe("Exploding Kittens board", () => {
   it("plays a single action card", () => {
     setup(makeView());
     render(<ExplodingKittensBoard />);
-    fireEvent.click(screen.getByRole("button", { name: "Tấn công" }));
-    fireEvent.click(screen.getByRole("button", { name: "ĐÁNH TẤN CÔNG" }));
+    fireEvent.click(screen.getByRole("button", { name: "Attack" }));
+    fireEvent.click(screen.getByRole("button", { name: "Đánh Attack" }));
     expect(perform).toHaveBeenCalledWith({
       type: "PLAY_CARD",
       cardId: "ATTACK_01",
     });
   });
 
-  it("favor needs a target before it can be played", () => {
+  it("favor: play the card first, then pick the target on the table", () => {
     setup(makeView({ hand: ["FAVOR_01", "ATTACK_01"] }));
     render(<ExplodingKittensBoard />);
-    fireEvent.click(screen.getByRole("button", { name: "Nhờ vả" }));
-    const play = screen.getByRole("button", { name: "ĐÁNH NHỜ VẢ" });
-    expect(play).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Favor" }));
+    fireEvent.click(screen.getByRole("button", { name: "Đánh Favor" }));
+    expect(perform).not.toHaveBeenCalled();
+    expect(screen.getByText(/Chọn một đối thủ/)).toBeVisible();
     fireEvent.click(screen.getByTestId("ek-seat-p2"));
-    expect(play).toBeEnabled();
-    fireEvent.click(play);
     expect(perform).toHaveBeenCalledWith({
       type: "PLAY_CARD",
       cardId: "FAVOR_01",
@@ -143,14 +144,14 @@ describe("Exploding Kittens board", () => {
     });
   });
 
-  it("plays a pair against a chosen target", () => {
+  it("plays a pair, then picks the target", () => {
     setup(makeView());
     render(<ExplodingKittensBoard />);
-    for (const card of screen.getAllByRole("button", { name: "Mèo râu" })) {
+    for (const card of screen.getAllByRole("button", { name: "Beard Cat" })) {
       fireEvent.click(card);
     }
+    fireEvent.click(screen.getByRole("button", { name: "Đánh đôi" }));
     fireEvent.click(screen.getByTestId("ek-seat-p2"));
-    fireEvent.click(screen.getByRole("button", { name: "ĐÁNH ĐÔI" }));
     expect(perform).toHaveBeenCalledWith({
       type: "PLAY_COMBO",
       cardIds: ["CAT_1_01", "CAT_1_02"],
@@ -186,12 +187,14 @@ describe("Exploding Kittens board", () => {
           },
           nopeChain: [{ by: "p3", cardId: "NOPE_01" }],
           passes: [],
+          order: ["p1", "p2", "p4"],
+          responder: "p1",
         },
       }),
     );
     render(<ExplodingKittensBoard />);
     expect(screen.getByText("Hành động sẽ bị HUỶ")).toBeVisible();
-    fireEvent.click(screen.getByRole("button", { name: "KHÔNG!" }));
+    fireEvent.click(screen.getByRole("button", { name: "NOPE!" }));
     expect(perform).toHaveBeenCalledWith({
       type: "PLAY_NOPE",
       cardId: "NOPE_02",
@@ -199,7 +202,7 @@ describe("Exploding Kittens board", () => {
     });
   });
 
-  it("auto-passes the reaction window when holding no Nope", () => {
+  it("auto-passes the reaction window when holding no Nope", async () => {
     setup(
       makeView({
         hand: ["ATTACK_01"],
@@ -216,14 +219,47 @@ describe("Exploding Kittens board", () => {
           },
           nopeChain: [],
           passes: [],
+          order: ["p1", "p3"],
+          responder: "p1",
         },
       }),
     );
     render(<ExplodingKittensBoard />);
-    expect(perform).toHaveBeenCalledWith({
-      type: "PASS_REACTION",
-      chainLength: 0,
-    });
+    await waitFor(() =>
+      expect(perform).toHaveBeenCalledWith({
+        type: "PASS_REACTION",
+        chainLength: 0,
+      }),
+    );
+  });
+
+  it("does not auto-pass or offer buttons while another player is deciding", async () => {
+    setup(
+      makeView({
+        hand: ["ATTACK_01", "NOPE_02"],
+        phase: "REACTION_WINDOW",
+        turn: { playerId: "p2", turnsRemaining: 1, underAttack: false },
+        pending: {
+          action: {
+            kind: "CARD",
+            card: "SKIP",
+            by: "p2",
+            cardIds: ["SKIP_01"],
+            target: null,
+            named: null,
+          },
+          nopeChain: [],
+          passes: [],
+          order: ["p3", "p1"],
+          responder: "p3",
+        },
+      }),
+    );
+    render(<ExplodingKittensBoard />);
+    expect(screen.getByTestId("ek-react-p3")).toHaveTextContent("Đang nghĩ");
+    expect(screen.queryByRole("button", { name: "NOPE!" })).toBeNull();
+    await new Promise((r) => setTimeout(r, 800));
+    expect(perform).not.toHaveBeenCalled();
   });
 
   it("offers the defuse prompt after drawing a kitten", () => {
@@ -234,7 +270,7 @@ describe("Exploding Kittens board", () => {
       }),
     );
     render(<ExplodingKittensBoard />);
-    fireEvent.click(screen.getByRole("button", { name: "DÙNG GỠ MÌN" }));
+    fireEvent.click(screen.getByRole("button", { name: "DÙNG DEFUSE" }));
     expect(perform).toHaveBeenCalledWith({
       type: "USE_DEFUSE",
       cardId: "DEFUSE_01",
@@ -257,7 +293,7 @@ describe("Exploding Kittens board", () => {
     });
   });
 
-  it("lets the favor target pick a card to give", () => {
+  it("lets the favor giver click a hand card directly (no modal)", () => {
     setup(
       makeView({
         phase: "AWAITING_FAVOR_CHOICE",
@@ -265,15 +301,24 @@ describe("Exploding Kittens board", () => {
       }),
     );
     render(<ExplodingKittensBoard />);
-    const dialog = screen.getByRole("dialog");
-    fireEvent.click(
-      dialog.querySelector('button[aria-label="Tấn công"]') as HTMLElement,
-    );
-    fireEvent.click(screen.getByRole("button", { name: "ĐƯA LÁ NÀY" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByTestId("ek-give-hint")).toHaveTextContent("để đưa cho");
+    fireEvent.click(screen.getByRole("button", { name: "Attack" }));
     expect(perform).toHaveBeenCalledWith({
       type: "GIVE_FAVOR_CARD",
       cardId: "ATTACK_01",
     });
+  });
+
+  it("opens the discard pile to browse every discarded card", () => {
+    setup(makeView({ discardPile: ["SKIP_01", "ATTACK_02", "NOPE_01"] }));
+    render(<ExplodingKittensBoard />);
+    fireEvent.click(screen.getByTestId("ek-discard"));
+    const list = screen.getByTestId("ek-discard-list");
+    expect(list).toHaveTextContent("Nope");
+    expect(list).toHaveTextContent("Skip");
+    fireEvent.click(screen.getByRole("button", { name: "Đóng" }));
+    expect(screen.queryByTestId("ek-discard-list")).toBeNull();
   });
 
   it("asks for confirmation before leaving the table", async () => {
@@ -281,7 +326,7 @@ describe("Exploding Kittens board", () => {
     setup(makeView());
     useGameStore.setState({ leaveRoom, screen: "game" });
     render(<ExplodingKittensBoard />);
-    fireEvent.click(screen.getByTestId("shell-leave"));
+    fireEvent.click(screen.getByTestId("settings-leave"));
     expect(leaveRoom).not.toHaveBeenCalled();
     fireEvent.click(screen.getByTestId("leave-confirm"));
     await waitFor(() => expect(leaveRoom).toHaveBeenCalledTimes(1));

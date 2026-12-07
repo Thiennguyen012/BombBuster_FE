@@ -6,25 +6,24 @@ export default function EkRules() {
     <ul className="list-disc space-y-2 pl-5">
       <li>
         Mỗi lượt: đánh bao nhiêu lá tuỳ ý (hoặc không), rồi <b>rút 1 lá</b> để
-        kết thúc lượt. Rút trúng <b>Mèo nổ</b> mà không có <b>Gỡ mìn</b> là bị
-        loại; người cuối cùng còn sống thắng.
+        kết thúc lượt. Rút trúng <b>Exploding Kitten</b> mà không có{" "}
+        <b>Defuse</b> là bị loại; người cuối cùng còn sống thắng.
       </li>
       <li>
-        <b>Gỡ mìn</b>: cứu bạn khỏi Mèo nổ, rồi bí mật nhét Mèo nổ lại vào chồng
-        rút ở vị trí bất kỳ.
+        <b>Defuse</b>: cứu bạn khỏi Exploding Kitten, rồi bí mật nhét Exploding
+        Kitten lại vào chồng rút ở vị trí bất kỳ.
       </li>
       <li>
-        <b>Tấn công</b>: kết thúc lượt không rút; người kế tiếp chơi 2 lượt
-        (cộng dồn nếu bị tấn công tiếp). <b>Bỏ lượt</b>: kết thúc lượt mà không
-        rút.
+        <b>Attack</b>: kết thúc lượt không rút; người kế tiếp chơi 2 lượt (cộng
+        dồn nếu bị tấn công tiếp). <b>Skip</b>: kết thúc lượt mà không rút.
       </li>
       <li>
-        <b>Nhờ vả</b>: người bị chọn tự chọn 1 lá đưa bạn. <b>Xáo bài</b>: xáo
-        chồng rút. <b>Xem tương lai</b>: xem riêng 3 lá trên cùng.
+        <b>Favor</b>: người bị chọn tự chọn 1 lá đưa bạn. <b>Shuffle</b>: xáo
+        chồng rút. <b>See the Future</b>: xem riêng 3 lá trên cùng.
       </li>
       <li>
-        <b>Không!</b>: huỷ một hành động (trừ Mèo nổ và Gỡ mìn). Có thể Không!
-        lại một Không! — số lần lẻ là huỷ.
+        <b>Nope</b>: huỷ một hành động (trừ Exploding Kitten và Defuse). Có thể
+        Nope lại một Nope — số lần lẻ là huỷ.
       </li>
       <li>
         <b>Combo</b> (nếu bật): 2 lá giống nhau → cướp ngẫu nhiên 1 lá của một
