@@ -3,7 +3,9 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useGameStore } from "../store/gameStore";
 import type { MissionSummary, RoomPlayer } from "../types/game";
+import { getGame } from "../lib/games/registry";
 import VoiceIndicator, { VoiceAvatar } from "./VoiceIndicator";
+import { AlertBanner } from "./ui/GameDialogs";
 
 const FALLBACK_MISSIONS: MissionSummary[] = [
   {
@@ -137,7 +139,9 @@ export default function WaitingRoom() {
     error,
     clearError,
     playerId,
+    gameType,
   } = useGameStore();
+  const GamePanel = getGame(gameType).RoomPanel;
 
   const [copied, setCopied] = useState(false);
   const [showDisbandConfirm, setShowDisbandConfirm] = useState(false);
@@ -287,20 +291,7 @@ export default function WaitingRoom() {
 
       {/* Error Banner */}
       {error && (
-        <div
-          role="alert"
-          className="w-full p-3.5 rounded-xl bg-red-950/80 border border-red-700/80 text-red-200 text-sm flex items-center justify-between gap-3"
-        >
-          <span>{error}</span>
-          <button
-            type="button"
-            onClick={clearError}
-            aria-label="Đóng thông báo"
-            className="text-red-300 hover:text-white font-bold px-2 py-1 cursor-pointer"
-          >
-            ✕
-          </button>
-        </div>
+        <AlertBanner message={error} onClose={clearError} className="w-full" />
       )}
 
       {/* Main Two-Column Area */}
@@ -476,129 +467,133 @@ export default function WaitingRoom() {
           </div>
         </section>
 
-        {/* Right Panel: Mission Selector & Details */}
-        <section className="bg-[#0d1926] border border-slate-800/90 rounded-2xl p-5 flex flex-col shadow-2xl">
-          <div className="flex items-center justify-between gap-2 mb-3.5">
-            <h2 className="text-base font-extrabold text-white tracking-tight">
-              Nhiệm vụ
-            </h2>
-            {!isHost && (
-              <span className="text-xs text-slate-400 flex items-center gap-1">
-                <span aria-hidden="true">🔒</span> Chỉ chủ phòng chọn
-              </span>
-            )}
-          </div>
-
-          {/* Mission Number Strip */}
-          <div
-            className="flex flex-wrap items-center gap-1.5 mb-4"
-            role="radiogroup"
-            aria-label="Chọn nhiệm vụ"
-          >
-            {missionList.map((mission) => {
-              const isSelected = mission.id === activeMission.id;
-              const disabled = !isHost || !mission.implemented;
-              return (
-                <button
-                  key={mission.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={isSelected}
-                  disabled={disabled}
-                  title={
-                    !mission.implemented
-                      ? `${mission.title} (Chưa mở khóa)`
-                      : mission.title
-                  }
-                  onClick={() => void selectRoomMission(mission.id)}
-                  className={`min-w-[36px] h-9 px-2.5 rounded-lg text-sm font-extrabold transition-all ${
-                    isSelected
-                      ? "bg-amber-400 text-slate-950 shadow-md shadow-amber-500/25"
-                      : mission.implemented
-                        ? isHost
-                          ? "bg-[#1a2b3d] text-slate-200 hover:bg-[#24394f] cursor-pointer"
-                          : "bg-[#162433] text-slate-400 cursor-default"
-                        : "bg-[#111c28] text-slate-600 cursor-not-allowed opacity-60"
-                  }`}
-                >
-                  {mission.shortLabel}
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Mission Detail Board Card */}
-          <div className="flex-1 rounded-2xl bg-[#cfdbe4] text-slate-900 overflow-hidden flex flex-col shadow-inner border border-slate-300/60">
-            {/* Orange Header */}
-            <div className="bg-[#f28a26] px-4 py-3 flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <span className="w-8 h-8 rounded-full bg-slate-800 text-white font-black text-sm flex items-center justify-center shrink-0">
-                  {activeMission.shortLabel}
+        {/* Right Panel: Mission Selector (Bomb Busters) hoặc luật phòng của game khác */}
+        {GamePanel ? (
+          <GamePanel />
+        ) : (
+          <section className="bg-[#0d1926] border border-slate-800/90 rounded-2xl p-5 flex flex-col shadow-2xl">
+            <div className="flex items-center justify-between gap-2 mb-3.5">
+              <h2 className="text-base font-extrabold text-white tracking-tight">
+                Nhiệm vụ
+              </h2>
+              {!isHost && (
+                <span className="text-xs text-slate-400 flex items-center gap-1">
+                  <span aria-hidden="true">🔒</span> Chỉ chủ phòng chọn
                 </span>
-                <h3
-                  className="text-lg font-extrabold text-white truncate"
-                  data-testid="mission-title"
-                >
-                  {activeMission.title}
-                </h3>
-              </div>
-              <span className="px-3 py-1 rounded-full bg-slate-900/85 text-white text-xs font-bold shrink-0">
-                {tierLabel(activeMission.tier)}
-              </span>
+              )}
             </div>
 
-            {/* Body */}
-            <div className="p-4 flex-1 flex flex-col justify-between gap-4">
-              {/* 4 Stat Tiles */}
-              <div className="grid grid-cols-4 gap-2.5">
-                <div className="bg-white rounded-xl py-3 px-2 flex flex-col items-center justify-center gap-1.5 shadow-xs border border-slate-200/90">
-                  <WireMiniIcon kind="blue" />
-                  <span className="text-sm font-black text-slate-900">
-                    ×{activeMission.blueCount}
+            {/* Mission Number Strip */}
+            <div
+              className="flex flex-wrap items-center gap-1.5 mb-4"
+              role="radiogroup"
+              aria-label="Chọn nhiệm vụ"
+            >
+              {missionList.map((mission) => {
+                const isSelected = mission.id === activeMission.id;
+                const disabled = !isHost || !mission.implemented;
+                return (
+                  <button
+                    key={mission.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={isSelected}
+                    disabled={disabled}
+                    title={
+                      !mission.implemented
+                        ? `${mission.title} (Chưa mở khóa)`
+                        : mission.title
+                    }
+                    onClick={() => void selectRoomMission(mission.id)}
+                    className={`min-w-[36px] h-9 px-2.5 rounded-lg text-sm font-extrabold transition-all ${
+                      isSelected
+                        ? "bg-amber-400 text-slate-950 shadow-md shadow-amber-500/25"
+                        : mission.implemented
+                          ? isHost
+                            ? "bg-[#1a2b3d] text-slate-200 hover:bg-[#24394f] cursor-pointer"
+                            : "bg-[#162433] text-slate-400 cursor-default"
+                          : "bg-[#111c28] text-slate-600 cursor-not-allowed opacity-60"
+                    }`}
+                  >
+                    {mission.shortLabel}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Mission Detail Board Card */}
+            <div className="flex-1 rounded-2xl bg-[#cfdbe4] text-slate-900 overflow-hidden flex flex-col shadow-inner border border-slate-300/60">
+              {/* Orange Header */}
+              <div className="bg-[#f28a26] px-4 py-3 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span className="w-8 h-8 rounded-full bg-slate-800 text-white font-black text-sm flex items-center justify-center shrink-0">
+                    {activeMission.shortLabel}
                   </span>
+                  <h3
+                    className="text-lg font-extrabold text-white truncate"
+                    data-testid="mission-title"
+                  >
+                    {activeMission.title}
+                  </h3>
                 </div>
-                <div className="bg-white rounded-xl py-3 px-2 flex flex-col items-center justify-center gap-1.5 shadow-xs border border-slate-200/90">
-                  <WireMiniIcon kind="red" />
-                  <span className="text-sm font-black text-slate-900">
-                    ×{activeMission.redCount}
-                  </span>
-                </div>
-                <div className="bg-white rounded-xl py-3 px-2 flex flex-col items-center justify-center gap-1.5 shadow-xs border border-slate-200/90">
-                  <WireMiniIcon kind="yellow" />
-                  <span className="text-sm font-black text-slate-900">
-                    ×{activeMission.yellowCount}
-                  </span>
-                </div>
-                <div className="bg-white rounded-xl py-3 px-2 flex flex-col items-center justify-center gap-1.5 shadow-xs border border-slate-200/90">
-                  <WireMiniIcon kind="equip" />
-                  <span className="text-sm font-black text-slate-900">
-                    ×{equipmentDisplayCount}
-                  </span>
-                </div>
+                <span className="px-3 py-1 rounded-full bg-slate-900/85 text-white text-xs font-bold shrink-0">
+                  {tierLabel(activeMission.tier)}
+                </span>
               </div>
 
-              {/* Special Rules */}
-              <div className="flex-1 flex flex-col">
-                <span className="text-xs font-extrabold text-slate-700 mb-1.5">
-                  Luật đặc biệt
-                </span>
-                <div className="bg-white rounded-xl p-3.5 text-sm text-slate-700 space-y-1 flex-1 border border-slate-200/90 shadow-xs">
-                  {missionRuleLines(activeMission).map((line, idx) => (
-                    <p key={idx}>{line}</p>
-                  ))}
+              {/* Body */}
+              <div className="p-4 flex-1 flex flex-col justify-between gap-4">
+                {/* 4 Stat Tiles */}
+                <div className="grid grid-cols-4 gap-2.5">
+                  <div className="bg-white rounded-xl py-3 px-2 flex flex-col items-center justify-center gap-1.5 shadow-xs border border-slate-200/90">
+                    <WireMiniIcon kind="blue" />
+                    <span className="text-sm font-black text-slate-900">
+                      ×{activeMission.blueCount}
+                    </span>
+                  </div>
+                  <div className="bg-white rounded-xl py-3 px-2 flex flex-col items-center justify-center gap-1.5 shadow-xs border border-slate-200/90">
+                    <WireMiniIcon kind="red" />
+                    <span className="text-sm font-black text-slate-900">
+                      ×{activeMission.redCount}
+                    </span>
+                  </div>
+                  <div className="bg-white rounded-xl py-3 px-2 flex flex-col items-center justify-center gap-1.5 shadow-xs border border-slate-200/90">
+                    <WireMiniIcon kind="yellow" />
+                    <span className="text-sm font-black text-slate-900">
+                      ×{activeMission.yellowCount}
+                    </span>
+                  </div>
+                  <div className="bg-white rounded-xl py-3 px-2 flex flex-col items-center justify-center gap-1.5 shadow-xs border border-slate-200/90">
+                    <WireMiniIcon kind="equip" />
+                    <span className="text-sm font-black text-slate-900">
+                      ×{equipmentDisplayCount}
+                    </span>
+                  </div>
                 </div>
-              </div>
 
-              {/* Footer Meta */}
-              <div className="flex items-center gap-4 text-xs font-bold text-slate-700">
-                <span>
-                  {activeMission.minPlayers}–{activeMission.maxPlayers} người
-                </span>
-                <span>~30 phút</span>
+                {/* Special Rules */}
+                <div className="flex-1 flex flex-col">
+                  <span className="text-xs font-extrabold text-slate-700 mb-1.5">
+                    Luật đặc biệt
+                  </span>
+                  <div className="bg-white rounded-xl p-3.5 text-sm text-slate-700 space-y-1 flex-1 border border-slate-200/90 shadow-xs">
+                    {missionRuleLines(activeMission).map((line, idx) => (
+                      <p key={idx}>{line}</p>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Footer Meta */}
+                <div className="flex items-center gap-4 text-xs font-bold text-slate-700">
+                  <span>
+                    {activeMission.minPlayers}–{activeMission.maxPlayers} người
+                  </span>
+                  <span>~30 phút</span>
+                </div>
               </div>
             </div>
-          </div>
-        </section>
+          </section>
+        )}
       </div>
 
       {/* Bottom Floating Pill Dock */}

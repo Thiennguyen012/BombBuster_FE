@@ -1,6 +1,8 @@
 import {
   ActionPayload,
+  GameCatalogEntry,
   GameProjection,
+  GenericActionBody,
   MissionSummary,
   RoomDetails,
 } from "../types/game";
@@ -56,11 +58,30 @@ export type AuthResponse = {
   token: string;
 };
 
-export async function createRoom(nickname: string): Promise<AuthResponse> {
+export async function createRoom(
+  nickname: string,
+  gameType?: string,
+): Promise<AuthResponse> {
   return request<AuthResponse>("/api/rooms", {
     method: "POST",
-    body: JSON.stringify({ nickname }),
+    body: JSON.stringify(gameType ? { nickname, gameType } : { nickname }),
   });
+}
+
+export async function getGames(): Promise<{ games: GameCatalogEntry[] }> {
+  return request<{ games: GameCatalogEntry[] }>("/api/games");
+}
+
+export async function setRoomOptions(
+  code: string,
+  options: Record<string, unknown>,
+  token: string,
+): Promise<RoomDetails> {
+  return request<RoomDetails>(
+    `/api/rooms/${code.toUpperCase()}/options`,
+    { method: "POST", body: JSON.stringify({ options }) },
+    token,
+  );
 }
 
 export async function joinRoom(
@@ -190,6 +211,17 @@ export async function getVoiceConfig(
   );
 }
 
+export async function getVoiceSession(
+  code: string,
+  token: string,
+): Promise<{ url: string; token: string }> {
+  return request(
+    `/api/rooms/${encodeURIComponent(code)}/voice/session`,
+    { method: "POST" },
+    token,
+  );
+}
+
 export async function sendVoiceSignal(
   code: string,
   token: string,
@@ -303,14 +335,14 @@ export async function disbandRoom(code: string, token: string): Promise<void> {
 
 export async function startGame(
   code: string,
-  mission: string,
+  mission: string | undefined,
   token: string,
 ): Promise<{ gameId: number; version: number }> {
   return request<{ gameId: number; version: number }>(
     `/api/rooms/${code.toUpperCase()}/start`,
     {
       method: "POST",
-      body: JSON.stringify({ mission }),
+      body: JSON.stringify(mission ? { mission } : {}),
     },
     token,
   );
@@ -319,12 +351,18 @@ export async function startGame(
 export async function getGameState(
   gameId: number,
   token: string,
-): Promise<{ gameId: number; version: number; state: GameProjection }> {
-  return request<{ gameId: number; version: number; state: GameProjection }>(
-    `/api/games/${gameId}/state`,
-    {},
-    token,
-  );
+): Promise<{
+  gameId: number;
+  gameType?: string;
+  version: number;
+  state: GameProjection;
+}> {
+  return request<{
+    gameId: number;
+    gameType?: string;
+    version: number;
+    state: GameProjection;
+  }>(`/api/games/${gameId}/state`, {}, token);
 }
 
 export async function sendGameAction(
@@ -350,6 +388,25 @@ export async function sendGameAction(
       method: "POST",
       body: JSON.stringify(payload),
     },
+    token,
+  );
+}
+
+/** Gửi action của game không phải Bomb Busters (payload do module game quyết định). */
+export async function sendRawGameAction(
+  gameId: number,
+  payload: GenericActionBody & { version: number; idempotencyKey: string },
+  token: string,
+): Promise<{
+  gameId: number;
+  gameType?: string;
+  version: number;
+  state: unknown;
+  replayed?: boolean;
+}> {
+  return request(
+    `/api/games/${gameId}/actions`,
+    { method: "POST", body: JSON.stringify(payload) },
     token,
   );
 }

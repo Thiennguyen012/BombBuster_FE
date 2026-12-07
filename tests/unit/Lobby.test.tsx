@@ -141,6 +141,6 @@ describe("Lobby Component", () => {
       target: { value: "Player1" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Tạo phòng mới" }));
-    expect(createRoom).toHaveBeenCalledWith("Player1");
+    expect(createRoom).toHaveBeenCalledWith("Player1", "bombbusters");
   });
 });

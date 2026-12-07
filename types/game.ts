@@ -122,6 +122,10 @@ export type RoomDetails = {
   roomId: number;
   code: string;
   hostId: string;
+  /** Game của phòng (rooms.game_type); thiếu = bombbusters (BE cũ). */
+  gameType?: string;
+  /** Tùy chọn riêng của game do host chỉnh trong phòng chờ. */
+  options?: Record<string, unknown>;
   selectedMission?: string;
   readyCountdownEndsAt?: string | null;
   players: RoomPlayer[];
@@ -149,3 +153,21 @@ export type ActionPayload = {
   ownWire?: SlotRef;
   slots?: SlotRef[];
 };
+
+/** Mục trong catalogue game do BE trả về (GET /api/games). */
+export type GameCatalogEntry = {
+  slug: string;
+  title: string;
+  minPlayers: number;
+  maxPlayers: number;
+  defaultOptions: Record<string, unknown>;
+};
+
+/**
+ * Projection của game không phải Bomb Busters. FE lõi chỉ cần biết `finished`;
+ * phần còn lại do module của từng game tự định nghĩa kiểu và đọc.
+ */
+export type GenericGameView = { finished?: boolean } & Record<string, unknown>;
+
+/** Body action của game dùng chung: lõi chỉ thêm version + idempotencyKey. */
+export type GenericActionBody = { type: string } & Record<string, unknown>;

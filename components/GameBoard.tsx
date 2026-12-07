@@ -5,76 +5,8 @@ import { useGameStore } from "../store/gameStore";
 import { toTableViewModel, type TableTileModel } from "../lib/tableViewModel";
 import GameStage, { type StageMode } from "./table/GameStage";
 import GamePresentation from "./table/GamePresentation";
-import type { DisconnectedPlayer, SlotRef } from "../types/game";
-
-function computeRemainingSeconds(players: DisconnectedPlayer[]): number {
-  const now = Date.now();
-  let minRemaining = Infinity;
-  for (const player of players) {
-    const deadlineMs = Date.parse(player.reconnectDeadline);
-    const remaining = Number.isNaN(deadlineMs)
-      ? player.remainingSeconds
-      : Math.max(0, Math.ceil((deadlineMs - now) / 1000));
-    if (remaining < minRemaining) minRemaining = remaining;
-  }
-  return minRemaining === Infinity ? 0 : minRemaining;
-}
-
-function DisconnectPauseOverlay({
-  disconnectedPlayers,
-  onTimeoutReached,
-}: {
-  disconnectedPlayers: DisconnectedPlayer[];
-  onTimeoutReached: () => void;
-}) {
-  const [secondsLeft, setSecondsLeft] = useState(() =>
-    computeRemainingSeconds(disconnectedPlayers),
-  );
-
-  useEffect(() => {
-    const update = () => {
-      const next = computeRemainingSeconds(disconnectedPlayers);
-      setSecondsLeft(next);
-      if (next <= 0) onTimeoutReached();
-    };
-    const timer = setInterval(update, 1000);
-    return () => clearInterval(timer);
-  }, [disconnectedPlayers, onTimeoutReached]);
-
-  const names = disconnectedPlayers.map((p) => p.nickname).join(", ");
-
-  return (
-    <div
-      className="result-overlay"
-      role="alertdialog"
-      aria-modal="true"
-      aria-labelledby="disconnect-title"
-      aria-describedby="disconnect-description"
-      data-testid="disconnect-overlay"
-    >
-      <div className="result-panel">
-        <span className="result-icon" aria-hidden="true">
-          ⏸
-        </span>
-        <h1 id="disconnect-title">Tạm dừng ván đấu</h1>
-        <p id="disconnect-description">
-          <strong>{names}</strong> đang bị mất kết nối. Mọi thao tác trong ván
-          chơi tạm thời bị vô hiệu hóa cho tới khi người chơi kết nối lại.
-        </p>
-        <p
-          className="text-2xl font-extrabold text-amber-400 font-mono"
-          data-testid="disconnect-countdown"
-        >
-          Còn lại: {secondsLeft}s
-        </p>
-        <p className="text-xs text-slate-400">
-          Nếu quá 90 giây không kết nối lại, ván đấu sẽ bị hủy và tất cả người
-          chơi sẽ trở về phòng chờ.
-        </p>
-      </div>
-    </div>
-  );
-}
+import { DisconnectPauseOverlay } from "./ui/GameDialogs";
+import type { SlotRef } from "../types/game";
 
 export default function GameBoard() {
   const [mode, setMode] = useState<StageMode>("dual");

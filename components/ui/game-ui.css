@@ -1,0 +1,157 @@
+/*
+ * Kiểu giao diện dùng chung cho mọi game (modal, hộp xác nhận, cảnh báo).
+ * Cùng bảng màu với bàn Bomb Busters (stage.css: .leave-panel / .result-panel) nhưng
+ * dùng `position: fixed` nên đặt được ở bất kỳ bàn chơi nào, không cần khung stage.
+ */
+.gu-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 150;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: #040b11d9;
+  backdrop-filter: blur(4px);
+  overflow-y: auto;
+}
+.gu-panel {
+  width: 460px;
+  max-width: 100%;
+  padding: 28px;
+  border: 2px solid #36505d;
+  border-radius: 24px;
+  background: #0c1a25;
+  box-shadow: 0 20px 48px #0008;
+  color: #fff;
+  text-align: center;
+  animation: gu-arrive 0.25s ease-out both;
+}
+.gu-panel-wide {
+  width: 560px;
+}
+.gu-panel-amber {
+  border-color: #ffb020;
+}
+.gu-panel-red {
+  border-color: #f04438;
+}
+.gu-panel-emerald {
+  border-color: #34d399;
+}
+.gu-icon {
+  display: inline-grid;
+  width: 58px;
+  height: 58px;
+  place-items: center;
+  border-radius: 18px;
+  background: #263e4d;
+  color: #ffb020;
+  font-size: 30px;
+}
+.gu-panel h2 {
+  margin: 14px 0 8px;
+  font-size: 26px;
+  font-weight: 900;
+  line-height: 1.2;
+}
+.gu-panel p {
+  margin: 0;
+  color: #c5d4dc;
+  font-size: 16px;
+  line-height: 1.4;
+}
+.gu-panel .gu-error {
+  margin-top: 12px;
+  color: #ff8989;
+}
+.gu-actions {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 22px;
+}
+.gu-actions button {
+  min-width: 140px;
+  padding: 11px 20px;
+  border: 0;
+  border-radius: 12px;
+  font: inherit;
+  font-size: 17px;
+  font-weight: 800;
+  color: #fff;
+  background: #294353;
+  cursor: pointer;
+}
+.gu-actions button:hover:not(:disabled) {
+  filter: brightness(1.15);
+}
+.gu-actions button.gu-primary {
+  background: #ffb020;
+  color: #111;
+}
+.gu-actions button.gu-danger {
+  background: #f04438;
+}
+.gu-actions button:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+.gu-actions button:focus-visible {
+  outline: 3px solid #ffb020;
+  outline-offset: 3px;
+}
+.gu-alert {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid #b91c1ccc;
+  border-radius: 12px;
+  background: #450a0acc;
+  color: #fecaca;
+  font-size: 14px;
+}
+.gu-alert button {
+  padding: 4px 8px;
+  color: #fca5a5;
+  font-weight: 700;
+  cursor: pointer;
+}
+.gu-alert button:hover {
+  color: #fff;
+}
+@keyframes gu-arrive {
+  0% {
+    transform: scale(0.94);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gu-panel {
+    animation: none;
+  }
+}
+
+/* Nút cài đặt nằm trong thanh tiêu đề của GameShell thay vì góc stage. */
+.gu-shell-bar .audio-settings {
+  position: relative;
+  top: auto;
+  left: auto;
+}
+.gu-shell-bar .audio-settings-trigger {
+  width: 40px;
+  height: 40px;
+  padding: 8px;
+  border-radius: 12px;
+}
+.gu-shell-bar .audio-settings-panel {
+  left: auto;
+  right: 0;
+  z-index: 120;
+}

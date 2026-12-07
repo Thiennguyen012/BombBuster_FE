@@ -4,6 +4,8 @@ import {
   ActionType,
   DisconnectedPlayer,
   GameProjection,
+  GenericActionBody,
+  GenericGameView,
   MissionSummary,
   RoomDetails,
   RoomPlayer,
@@ -45,6 +47,11 @@ async function withRoomLock<T>(
 
 export type ScreenType = "lobby" | "room" | "game" | "result";
 
+/** Game không phải Bomb Busters dùng chung hạ tầng phòng, nhưng state riêng. */
+export const DEFAULT_GAME_TYPE = "bombbusters";
+const isGenericGame = (gameType?: string | null) =>
+  !!gameType && gameType !== DEFAULT_GAME_TYPE;
+
 export type ActionOutcomeType = "success" | "wrong" | "exploded" | null;
 
 interface GameStoreState {
@@ -60,6 +67,7 @@ interface GameStoreState {
   roomNotice: { code: string | null; message: string } | null;
 
   // Room
+  gameType: string;
   room: RoomDetails | null;
   missions: MissionSummary[];
   selectedMission: string;
@@ -69,6 +77,8 @@ interface GameStoreState {
   gameId: number | null;
   version: number;
   gameState: GameProjection | null;
+  /** Projection của game không phải Bomb Busters (xem lib/games/<slug>). */
+  genericState: GenericGameView | null;
   lastDialIndex: number;
 
   // Action UI interaction
@@ -99,7 +109,9 @@ interface GameStoreState {
   clearError: () => void;
   clearRoomNotice: () => void;
 
-  createRoom: (nickname: string) => Promise<void>;
+  createRoom: (nickname: string, gameType?: string) => Promise<void>;
+  setRoomOptions: (options: Record<string, unknown>) => Promise<void>;
+  performGameAction: (action: GenericActionBody) => Promise<void>;
   joinRoom: (code: string, nickname: string) => Promise<void>;
   fetchMissions: () => Promise<void>;
   selectRoomMission: (mission: string) => Promise<void>;
@@ -133,6 +145,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
   recoveryStatus: "checking",
   roomNotice: null,
 
+  gameType: DEFAULT_GAME_TYPE,
   room: null,
   missions: [],
   selectedMission: "sandbox",
@@ -141,6 +154,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
   gameId: null,
   version: 0,
   gameState: null,
+  genericState: null,
   lastDialIndex: 0,
 
   selectedAction: null,
@@ -200,11 +214,11 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
   clearError: () => set({ error: null }),
   clearRoomNotice: () => set({ roomNotice: null }),
 
-  createRoom: async (nickname) => {
+  createRoom: async (nickname, gameType = DEFAULT_GAME_TYPE) => {
     set({ isLoading: true, error: null });
     try {
       const res = await withRoomLock(async () => {
-        const created = await api.createRoom(nickname);
+        const created = await api.createRoom(nickname, gameType);
         saveSession({
           token: created.token,
           playerId: created.playerId,
@@ -224,6 +238,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
         nickname,
         roomId: res.roomId,
         roomCode: res.code,
+        gameType,
         screen: "room",
         isHost: true,
         roomNotice: null,
@@ -288,6 +303,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       set({
         room,
         isHost,
+        gameType: room.gameType ?? DEFAULT_GAME_TYPE,
         ...(room.selectedMission
           ? { selectedMission: room.selectedMission }
           : {}),
@@ -314,6 +330,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
         set({
           gameId: room.gameId,
           gameState: null,
+          genericState: null,
           actionOutcome: null,
           actionMessage: null,
           version: 0,
@@ -433,14 +450,19 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
   },
 
   startGame: async () => {
-    const { roomCode, token, selectedMission, isHost } = get();
+    const { roomCode, token, selectedMission, isHost, gameType } = get();
     if (!roomCode || !token || !isHost) return;
     set({ isLoading: true, error: null });
     try {
-      const res = await api.startGame(roomCode, selectedMission, token);
+      const res = await api.startGame(
+        roomCode,
+        isGenericGame(gameType) ? undefined : selectedMission,
+        token,
+      );
       set({
         gameId: res.gameId,
         gameState: null,
+        genericState: null,
         actionOutcome: null,
         actionMessage: null,
         version: res.version,
@@ -465,6 +487,16 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     try {
       const res = await api.getGameState(gameId, token);
       if (get().gameId !== gameId || res.version < get().version) return;
+      if (isGenericGame(res.gameType)) {
+        const view = res.state as unknown as GenericGameView;
+        set({
+          gameType: res.gameType,
+          version: res.version,
+          genericState: view,
+          screen: view.finished ? "result" : "game",
+        });
+        return;
+      }
       const prevState = get().gameState;
       const newDial = res.state.board.dial.index;
 
@@ -639,6 +671,85 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     }
   },
 
+  setRoomOptions: async (options) => {
+    const { roomCode, token, isHost } = get();
+    if (!roomCode || !token || !isHost) return;
+    set({ error: null });
+    try {
+      const room = await api.setRoomOptions(roomCode, options, token);
+      if (get().roomCode === roomCode) set({ room });
+    } catch (err: unknown) {
+      set({
+        error: err instanceof Error ? err.message : "Không thể lưu tùy chọn",
+      });
+    }
+  },
+
+  /**
+   * Gửi action cho game dùng chung. Xung đột phiên bản/phase là chuyện bình thường
+   * khi nhiều người thao tác cùng lúc (vd. Nope), nên chỉ đồng bộ lại state.
+   */
+  performGameAction: async (action) => {
+    const { gameId, version, token, room } = get();
+    if (!gameId || !token) return;
+    if ((room?.disconnectedPlayers?.length ?? 0) > 0) {
+      set({ error: "Ván đấu đang tạm dừng do có người chơi mất kết nối." });
+      return;
+    }
+    set({ error: null });
+    const idempotencyKey =
+      typeof crypto !== "undefined" && crypto.randomUUID
+        ? crypto.randomUUID()
+        : "act-" +
+          Date.now() +
+          "-" +
+          Math.random().toString(36).substring(2, 9);
+    try {
+      const res = await api.sendRawGameAction(
+        gameId,
+        { ...action, version, idempotencyKey },
+        token,
+      );
+      if (get().gameId !== gameId || res.version < get().version) return;
+      const view = res.state as GenericGameView;
+      set({
+        version: res.version,
+        genericState: view,
+        screen: view.finished ? "result" : "game",
+      });
+    } catch (err: unknown) {
+      if (get().gameId !== gameId) return;
+      if (err instanceof api.ApiError) {
+        if (err.code === "ROOM_EXPIRED") {
+          get().resetRoom(EXPIRED_ROOM_MESSAGE);
+          return;
+        }
+        if (
+          err.code === "GAME_CANCELLED_DISCONNECT" ||
+          err.code === "GAME_NOT_FOUND"
+        ) {
+          get().returnToRoom(
+            "Ván đấu đã bị hủy do có người chơi rời phòng hoặc mất kết nối.",
+          );
+          return;
+        }
+        if (err.code === "PLAYER_DISCONNECTED") {
+          set({ error: "Ván đấu đang tạm dừng do có người chơi mất kết nối." });
+          void get().fetchRoom();
+          return;
+        }
+        if (["VERSION_CONFLICT", "STALE_REACTION"].includes(err.code)) {
+          await get().fetchGameState();
+          return;
+        }
+        set({ error: err.code });
+        await get().fetchGameState();
+        return;
+      }
+      set({ error: "Hành động thất bại" });
+    }
+  },
+
   leaveRoom: async () => {
     const { roomCode, token } = get();
     if (!roomCode || !token) return;
@@ -685,6 +796,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       screen: "room",
       gameId: null,
       gameState: null,
+      genericState: null,
       version: 0,
       selectedTarget: null,
       selectedOwnWire: null,
@@ -718,6 +830,8 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       isHost: false,
       gameId: null,
       gameState: null,
+      genericState: null,
+      gameType: DEFAULT_GAME_TYPE,
       screen: "lobby",
       selectedTarget: null,
       selectedOwnWire: null,
@@ -789,6 +903,10 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
             /* Storage may be unavailable. */
           }
         }
+        const generic = !!game && isGenericGame(game.gameType);
+        const genericView = generic
+          ? (game!.state as unknown as GenericGameView)
+          : null;
         set({
           token: session.token,
           playerId: session.playerId,
@@ -796,16 +914,22 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
           roomId: room.roomId,
           roomCode: room.code,
           room,
+          gameType: room.gameType ?? DEFAULT_GAME_TYPE,
           isHost: room.hostId === session.playerId,
           gameId: room.gameId,
           version: game?.version ?? 0,
-          gameState: game?.state ?? null,
-          lastDialIndex: game?.state.board.dial.index ?? 0,
-          screen: game
-            ? game.state.status === "won" || game.state.status === "lost"
-              ? "result"
-              : "game"
-            : "room",
+          gameState: generic ? null : (game?.state ?? null),
+          genericState: genericView,
+          lastDialIndex: generic ? 0 : (game?.state.board.dial.index ?? 0),
+          screen: !game
+            ? "room"
+            : genericView
+              ? genericView.finished
+                ? "result"
+                : "game"
+              : game.state.status === "won" || game.state.status === "lost"
+                ? "result"
+                : "game",
           recoveryStatus: "ready",
           roomNotice: null,
           error: null,
@@ -908,6 +1032,8 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
               disbanded?: boolean;
               kicked?: boolean;
               selectedMission?: string;
+              gameType?: string;
+              options?: Record<string, unknown>;
               readyCountdownEndsAt?: string | null;
               players?: RoomPlayer[];
               disconnectedPlayers?: DisconnectedPlayer[];
@@ -951,6 +1077,8 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
                       ...currentRoom,
                       hostId: nextHostId,
                       ...(e.players ? { players: e.players } : {}),
+                      ...(e.gameType ? { gameType: e.gameType } : {}),
+                      ...(e.options ? { options: e.options } : {}),
                       ...(e.selectedMission
                         ? { selectedMission: e.selectedMission }
                         : {}),
@@ -973,6 +1101,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
                 set({
                   gameId: e.gameId,
                   gameState: null,
+                  genericState: null,
                   actionOutcome: null,
                   actionMessage: null,
                   version: 0,
@@ -1006,12 +1135,27 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
           .private(gameChannel)
           .listen(
             ".game.updated",
-            (e: { gameId: number; version: number; state: GameProjection }) => {
+            (e: {
+              gameId: number;
+              gameType?: string;
+              version: number;
+              state: GameProjection;
+            }) => {
               if (
                 get().gameId === gameId &&
                 e.gameId === gameId &&
                 e.version >= get().version
               ) {
+                if (isGenericGame(e.gameType)) {
+                  const view = e.state as unknown as GenericGameView;
+                  set({
+                    gameType: e.gameType,
+                    version: e.version,
+                    genericState: view,
+                    screen: view.finished ? "result" : "game",
+                  });
+                  return;
+                }
                 const nextScreen =
                   e.state.status === "won" || e.state.status === "lost"
                     ? "result"

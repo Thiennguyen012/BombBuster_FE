@@ -296,3 +296,33 @@
     opacity: 0.2;
   }
 }
+
+.lobby-emoji {
+  display: block;
+  font-size: 72px;
+  line-height: 84px;
+}
+.lobby-games {
+  display: flex;
+  gap: 8px;
+  margin: 12px 0 10px;
+}
+.lobby-game {
+  flex: 1;
+  padding: 10px 8px;
+  border: 2px solid #293b46;
+  border-radius: 14px;
+  background: #0f1d29;
+  color: #9fb0bb;
+  font-weight: 800;
+  cursor: pointer;
+}
+.lobby-game:hover {
+  border-color: #4b6577;
+  color: #fff;
+}
+.lobby-game-active {
+  border-color: #fbbf24;
+  background: #1b2a37;
+  color: #fff;
+}

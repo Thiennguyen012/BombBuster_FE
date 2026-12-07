@@ -1,19 +1,25 @@
-import React from "react";
+﻿import React from "react";
 import {
+  act,
+  cleanup,
   fireEvent,
   render,
   screen,
   waitFor,
-  cleanup,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
-  config: vi.fn(),
-  signal: vi.fn(),
+  session: vi.fn(),
+  presence: vi.fn(),
+  connect: vi.fn(),
   disconnect: vi.fn(),
-  subscribe: vi.fn(),
-  listener: undefined as ((signal: unknown) => void) | undefined,
+  microphone: vi.fn(),
+  startAudio: vi.fn(),
+  room: null as {
+    remoteParticipants: Map<string, unknown>;
+    listeners: Record<string, (...args: never[]) => void>;
+  } | null,
 }));
 vi.mock("../../lib/api", () => ({
   ApiError: class ApiError extends Error {
@@ -24,47 +30,62 @@ vi.mock("../../lib/api", () => ({
       super(message);
     }
   },
-  getVoiceConfig: mocks.config,
-  sendVoiceSignal: mocks.signal,
-  sendVoicePresence: vi.fn().mockResolvedValue(undefined),
+  getVoiceSession: mocks.session,
+  sendVoicePresence: mocks.presence,
 }));
-vi.mock("../../lib/echo", () => ({
-  createEcho: () => ({
-    private: () => ({
-      listen: (_event: string, callback: (signal: unknown) => void) => ({
-        subscribed: (fn: () => void) => {
-          mocks.listener = callback;
-          mocks.subscribe();
-          fn();
-        },
-      }),
-    }),
-    connector: { onConnectionChange: vi.fn() },
-    disconnect: mocks.disconnect,
-  }),
-}));
-
+vi.mock("livekit-client", () => {
+  class Room {
+    remoteParticipants = new Map();
+    listeners: Record<string, (...args: never[]) => void> = {};
+    localParticipant = {
+      setMicrophoneEnabled: mocks.microphone,
+      isMicrophoneEnabled: true,
+      isSpeaking: false,
+    };
+    connect = mocks.connect;
+    disconnect = mocks.disconnect;
+    startAudio = mocks.startAudio;
+    constructor() {
+      mocks.room = this;
+    }
+    on(event: string, callback: (...args: never[]) => void) {
+      this.listeners[event] = callback;
+      return this;
+    }
+    removeAllListeners() {
+      this.listeners = {};
+    }
+  }
+  return {
+    Room,
+    Track: { Kind: { Audio: "audio" } },
+    RoomEvent: {
+      ParticipantConnected: "connected",
+      ParticipantDisconnected: "disconnectedParticipant",
+      TrackSubscribed: "track",
+      TrackUnsubscribed: "untrack",
+      Reconnecting: "reconnecting",
+      Reconnected: "reconnected",
+      Disconnected: "disconnected",
+    },
+  };
+});
 import VoiceChat from "../../components/VoiceChat";
 import { useGameStore } from "../../store/gameStore";
 
-describe("voice chat", () => {
-  const stop = vi.fn();
+describe("shared voice room", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.listener = undefined;
-    mocks.config.mockResolvedValue({
-      iceServers: [{ urls: ["turn:example.test"] }],
+    mocks.room = null;
+    mocks.session.mockResolvedValue({
+      url: "wss://voice.example.test",
+      token: "signed",
     });
-    mocks.signal.mockResolvedValue(undefined);
-    Object.defineProperty(navigator, "mediaDevices", {
-      configurable: true,
-      value: {
-        getUserMedia: vi.fn().mockResolvedValue({
-          getTracks: () => [{ stop }],
-          getAudioTracks: () => [],
-        }),
-      },
-    });
+    mocks.connect.mockResolvedValue(undefined);
+    mocks.disconnect.mockResolvedValue(undefined);
+    mocks.microphone.mockResolvedValue(undefined);
+    mocks.presence.mockResolvedValue(undefined);
+    mocks.startAudio.mockResolvedValue(undefined);
     useGameStore.setState({
       roomCode: "ABC123",
       roomId: 7,
@@ -83,271 +104,87 @@ describe("voice chat", () => {
     cleanup();
     vi.unstubAllGlobals();
   });
-
-  it("requests the microphone only when joining and stops it when leaving", async () => {
+  it("joins the room issued by the server and counts actual participants", async () => {
     render(<VoiceChat />);
-    expect(navigator.mediaDevices.getUserMedia).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: /Vào voice/ }));
-    await waitFor(() =>
-      expect(screen.getByText("Voice · 1 người")).toBeInTheDocument(),
+    expect(mocks.session).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Vào voice" }));
+    expect(await screen.findByText("Voice · 1 người")).toBeInTheDocument();
+    expect(mocks.connect).toHaveBeenCalledWith(
+      "wss://voice.example.test",
+      "signed",
     );
-    expect(navigator.mediaDevices.getUserMedia).toHaveBeenCalledOnce();
+    expect(mocks.microphone).toHaveBeenCalledWith(true);
+    act(() => {
+      mocks.room!.remoteParticipants.set("2", {});
+      mocks.room!.remoteParticipants.set("3", {});
+      mocks.room!.listeners.connected();
+    });
+    expect(screen.getByText("Voice · 3 người")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Tắt mic" }));
+    await waitFor(() => expect(mocks.microphone).toHaveBeenCalledWith(false));
     fireEvent.click(screen.getByRole("button", { name: "Rời voice" }));
-    expect(stop).toHaveBeenCalledOnce();
-    expect(mocks.disconnect).toHaveBeenCalledOnce();
+    expect(mocks.disconnect).toHaveBeenCalled();
   });
-
-  it("does not request the microphone if TURN is not configured", async () => {
+  it("shows a configuration error without connecting or opening the microphone", async () => {
     const { ApiError } = await import("../../lib/api");
-    mocks.config.mockRejectedValue(
-      new ApiError("Unavailable", "VOICE_NOT_CONFIGURED", 503),
+    mocks.session.mockRejectedValue(
+      new ApiError("Unavailable", "VOICE_NOT_CONFIGURED"),
     );
     render(<VoiceChat />);
-    fireEvent.click(screen.getByRole("button", { name: /Vào voice/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Vào voice" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "chưa được cấu hình",
     );
-    expect(navigator.mediaDevices.getUserMedia).not.toHaveBeenCalled();
+    expect(mocks.connect).not.toHaveBeenCalled();
+    expect(mocks.microphone).not.toHaveBeenCalled();
   });
-
-  it("only creates relay connections and removes ICE candidates from SDP", async () => {
-    const created: Array<{
-      onicecandidate: ((event: unknown) => void) | null;
-    }> = [];
-    const peer = vi.fn().mockImplementation(function () {
-      const connection = {
-        signalingState: "stable",
-        localDescription: null,
-        onicecandidate: null as ((event: unknown) => void) | null,
-        addTrack: vi.fn(),
-        close: vi.fn(),
-        createOffer: vi.fn().mockResolvedValue({
-          type: "offer",
-          sdp: "v=0\r\na=candidate:private typ host\r\na=sendrecv\r\n",
+  it("cleans up if the user leaves while a connection is pending", async () => {
+    let resolve!: () => void;
+    mocks.connect.mockImplementation(
+      () =>
+        new Promise<void>((done) => {
+          resolve = done;
         }),
-        setLocalDescription: vi.fn().mockResolvedValue(undefined),
-      };
-      created.push(connection);
-      return connection;
-    });
-    vi.stubGlobal("RTCPeerConnection", peer);
-    const current = useGameStore.getState().room!;
-    useGameStore.setState({
-      room: {
-        ...current,
-        players: [
-          ...current.players,
-          { id: "2", nickname: "Bình", ready: false },
-        ],
-      },
-    });
+    );
     render(<VoiceChat />);
-    fireEvent.click(screen.getByRole("button", { name: /Vào voice/ }));
-    await waitFor(() => expect(mocks.listener).toBeDefined());
-    mocks.listener?.({ roomId: 7, sender: "2", type: "ready" });
-    await waitFor(() =>
-      expect(mocks.signal).toHaveBeenCalledWith(
-        "ABC123",
-        "token",
-        expect.objectContaining({
-          recipient: "2",
-          type: "offer",
-          sdp: expect.not.stringContaining("candidate"),
-        }),
-      ),
-    );
-    expect(peer).toHaveBeenCalledWith(
-      expect.objectContaining({ iceTransportPolicy: "relay" }),
-    );
-    created[0].onicecandidate?.({
-      candidate: { candidate: "candidate:1 typ host 192.168.0.1" },
-    });
-    expect(mocks.signal).not.toHaveBeenCalledWith(
-      "ABC123",
-      "token",
-      expect.objectContaining({ type: "candidate" }),
-    );
-    vi.unstubAllGlobals();
-  });
-
-  it("retries discovery for peers that did not connect and stops after leaving voice", async () => {
-    const intervals = vi.spyOn(globalThis, "setInterval");
-    const room = useGameStore.getState().room!;
-    useGameStore.setState({
-      room: {
-        ...room,
-        players: [...room.players, { id: "2", nickname: "Bình", ready: false }],
-      },
-    });
-    render(<VoiceChat />);
-    fireEvent.click(screen.getByRole("button", { name: /Vào voice/ }));
-    await waitFor(() =>
-      expect(screen.getByText("Voice · 1 người")).toBeInTheDocument(),
-    );
-    const retry = intervals.mock.calls.find(([, delay]) => delay === 8000)?.[0];
-    expect(retry).toBeTypeOf("function");
-    mocks.signal.mockClear();
-    (retry as () => void)();
-    expect(mocks.signal).toHaveBeenCalledWith("ABC123", "token", {
-      recipient: "2",
-      type: "hello",
-    });
+    fireEvent.click(screen.getByRole("button", { name: "Vào voice" }));
+    await waitFor(() => expect(mocks.connect).toHaveBeenCalled());
     fireEvent.click(screen.getByRole("button", { name: "Rời voice" }));
-    mocks.signal.mockClear();
-    (retry as () => void)();
-    expect(mocks.signal).not.toHaveBeenCalled();
-    intervals.mockRestore();
-  });
-
-  it("retransmits a pending offer and relay candidates when a peer retries", async () => {
-    const connection = {
-      signalingState: "have-local-offer",
-      localDescription: {
-        type: "offer",
-        sdp: "v=0\r\na=candidate:private typ host\r\n",
-      },
-      onicecandidate: null as ((event: unknown) => void) | null,
-      addTrack: vi.fn(),
-      close: vi.fn(),
-    };
-    vi.stubGlobal(
-      "RTCPeerConnection",
-      vi.fn().mockImplementation(function () {
-        return connection;
-      }),
-    );
-    const room = useGameStore.getState().room!;
-    useGameStore.setState({
-      room: {
-        ...room,
-        players: [...room.players, { id: "2", nickname: "Bình", ready: false }],
-      },
+    await act(async () => {
+      resolve();
+      await Promise.resolve();
     });
+    expect(mocks.microphone).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole("button", { name: "Vào voice" }),
+    ).toBeInTheDocument();
+  });
+  it("shows reconnection and restores the room count", async () => {
     render(<VoiceChat />);
-    fireEvent.click(screen.getByRole("button", { name: /Vào voice/ }));
-    await waitFor(() => expect(mocks.listener).toBeDefined());
-    mocks.listener?.({ roomId: 7, sender: "2", type: "ready" });
-    await waitFor(() =>
-      expect(mocks.signal).toHaveBeenCalledWith(
-        "ABC123",
-        "token",
-        expect.objectContaining({
-          recipient: "2",
-          type: "offer",
-          sdp: "v=0\r\n",
-        }),
-      ),
-    );
-    connection.onicecandidate?.({
-      candidate: {
-        candidate:
-          "candidate:1 1 udp 1 203.0.113.1 4000 typ relay raddr 192.168.1.2 rport 1234",
-        sdpMid: "0",
-        sdpMLineIndex: 0,
-      },
+    fireEvent.click(screen.getByRole("button", { name: "Vào voice" }));
+    await screen.findByText("Voice · 1 người");
+    act(() => mocks.room!.listeners.reconnecting());
+    expect(screen.getByText("Đang kết nối lại voice...")).toBeInTheDocument();
+    act(() => {
+      mocks.room!.remoteParticipants.set("2", {});
+      mocks.room!.listeners.reconnected();
     });
-    mocks.signal.mockClear();
-    mocks.listener?.({ roomId: 7, sender: "2", type: "ready" });
-    await waitFor(() =>
-      expect(mocks.signal).toHaveBeenCalledWith(
-        "ABC123",
-        "token",
-        expect.objectContaining({
-          type: "candidate",
-          candidate: expect.stringContaining("raddr 0.0.0.0 rport 0"),
-        }),
-      ),
-    );
+    expect(screen.getByText("Voice · 2 người")).toBeInTheDocument();
   });
 
-  it("retransmits the answer when a repeated offer arrives after relay candidates", async () => {
-    const setRemoteDescription = vi.fn();
-    vi.stubGlobal(
-      "RTCPeerConnection",
-      vi.fn().mockImplementation(function () {
-        return {
-          connectionState: "connecting",
-          signalingState: "stable",
-          remoteDescription: {
-            type: "offer",
-            sdp: "v=0\r\na=sendrecv\r\na=candidate:1 typ relay\r\n",
-          },
-          localDescription: { type: "answer", sdp: "v=0\r\na=sendrecv\r\n" },
-          addTrack: vi.fn(),
-          close: vi.fn(),
-          setRemoteDescription,
-        };
-      }),
-    );
-    const room = useGameStore.getState().room!;
-    useGameStore.setState({
-      room: {
-        ...room,
-        players: [...room.players, { id: "2", nickname: "Bình", ready: false }],
-      },
-    });
+  it("plays incoming audio and detaches it when the participant leaves", async () => {
+    const audio = document.createElement("audio");
+    audio.play = vi.fn().mockResolvedValue(undefined);
+    const track = { kind: "audio", attach: vi.fn(() => audio), detach: vi.fn(() => [audio]) };
     render(<VoiceChat />);
-    fireEvent.click(screen.getByRole("button", { name: /Vào voice/ }));
-    await waitFor(() => expect(mocks.listener).toBeDefined());
-    mocks.listener?.({
-      roomId: 7,
-      sender: "2",
-      type: "offer",
-      sdp: "v=0\r\na=sendrecv",
-    });
-    await waitFor(() =>
-      expect(mocks.signal).toHaveBeenCalledWith(
-        "ABC123",
-        "token",
-        expect.objectContaining({ recipient: "2", type: "answer" }),
-      ),
-    );
-    expect(setRemoteDescription).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Vào voice" }));
+    await screen.findByText("Voice · 1 người");
+    act(() => (mocks.room!.listeners.track as unknown as (track: unknown) => void)(track));
+    expect(audio.isConnected).toBe(true);
+    expect(audio.play).toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Tắt tai nghe" }));
+    expect(audio.muted).toBe(true);
+    act(() => (mocks.room!.listeners.untrack as unknown as (track: unknown) => void)(track));
+    expect(audio.isConnected).toBe(false);
   });
-
-  it.each(["offer", "answer"] as const)(
-    "restores the final line ending of a received %s",
-    async (type) => {
-      const setRemoteDescription = vi.fn().mockResolvedValue(undefined);
-      vi.stubGlobal(
-        "RTCPeerConnection",
-        vi.fn().mockImplementation(function () {
-          return {
-            addTrack: vi.fn(),
-            close: vi.fn(),
-            setRemoteDescription,
-            createAnswer: vi
-              .fn()
-              .mockResolvedValue({ type: "answer", sdp: "v=0\r\n" }),
-            setLocalDescription: vi.fn().mockResolvedValue(undefined),
-          };
-        }),
-      );
-      const room = useGameStore.getState().room!;
-      useGameStore.setState({
-        room: {
-          ...room,
-          players: [
-            ...room.players,
-            { id: "2", nickname: "Bình", ready: false },
-          ],
-        },
-      });
-      render(<VoiceChat />);
-      fireEvent.click(screen.getByRole("button", { name: /Vào voice/ }));
-      await waitFor(() => expect(mocks.listener).toBeDefined());
-      mocks.listener?.({
-        roomId: 7,
-        sender: "2",
-        type,
-        sdp: "v=0\r\na=sendrecv",
-      });
-      await waitFor(() =>
-        expect(setRemoteDescription).toHaveBeenCalledWith({
-          type,
-          sdp: "v=0\r\na=sendrecv\r\n",
-        }),
-      );
-    },
-  );
 });

@@ -7,6 +7,7 @@ import { useRoomActivity } from "../lib/useRoomActivity";
 import Lobby from "../components/Lobby";
 import WaitingRoom from "../components/WaitingRoom";
 import GameBoard from "../components/GameBoard";
+import { getGame } from "../lib/games/registry";
 import VoiceChat from "../components/VoiceChat";
 import RoomChat from "../components/RoomChat";
 import Soundboard from "../components/Soundboard";
@@ -23,7 +24,9 @@ export default function Home() {
     roomNotice,
     clearRoomNotice,
     resetRoom,
+    gameType,
   } = useGameStore();
+  const GameTable = getGame(gameType).Board;
   useRoomActivity(roomCode, token);
   useEffect(() => {
     void restoreSession();
@@ -92,7 +95,8 @@ export default function Home() {
           </div>
         </>
       )}
-      {(screen === "game" || screen === "result") && <GameBoard />}
+      {(screen === "game" || screen === "result") &&
+        (GameTable ? <GameTable /> : <GameBoard />)}
       {(screen === "room" || screen === "game" || screen === "result") && (
         <div
           className={`comms-shell ${screen === "room" ? "comms-room" : "comms-game"}`}

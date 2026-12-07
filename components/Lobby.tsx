@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { useGameStore } from "../store/gameStore";
 import BombLogo from "./BombLogo";
+import { DEFAULT_GAME, GAMES, getGame } from "../lib/games/registry";
 import "./lobby.css";
 
 const CODE_LENGTH = 6;
@@ -17,6 +18,8 @@ export default function Lobby() {
     error,
     clearError,
   } = useGameStore();
+  const [gameSlug, setGameSlug] = useState(DEFAULT_GAME.slug);
+  const game = getGame(gameSlug);
   const [roomCodeInput, setRoomCodeInput] = useState("");
   const [codeFocused, setCodeFocused] = useState(false);
   const [codeCaret, setCodeCaret] = useState(0);
@@ -39,7 +42,7 @@ export default function Lobby() {
     clearFeedback();
     if (!validName || isLoading) return;
     try {
-      await createRoom(nickname.trim());
+      await createRoom(nickname.trim(), game.slug);
     } catch {
       /* The store reports the error. */
     }
@@ -69,8 +72,14 @@ export default function Lobby() {
       />
       <div className="lobby-content">
         <header className="lobby-header">
-          <BombLogo className="lobby-bomb" />
-          <h1>BOMB BUSTERS</h1>
+          {game.slug === DEFAULT_GAME.slug ? (
+            <BombLogo className="lobby-bomb" />
+          ) : (
+            <span className="lobby-emoji" aria-hidden="true">
+              {game.emoji}
+            </span>
+          )}
+          <h1>{game.title.toUpperCase()}</h1>
         </header>
         <div className="lobby-card">
           <label className="lobby-name">
@@ -90,6 +99,25 @@ export default function Lobby() {
               maxLength={20}
             />
           </label>
+          <div
+            className="lobby-games"
+            role="radiogroup"
+            aria-label="Chọn trò chơi khi tạo phòng"
+          >
+            {GAMES.map((item) => (
+              <button
+                key={item.slug}
+                type="button"
+                role="radio"
+                aria-checked={item.slug === game.slug}
+                className={`lobby-game ${item.slug === game.slug ? "lobby-game-active" : ""}`}
+                onClick={() => setGameSlug(item.slug)}
+                title={item.tagline}
+              >
+                <span aria-hidden="true">{item.emoji}</span> {item.title}
+              </button>
+            ))}
+          </div>
           <form onSubmit={handleCreateRoom}>
             <button
               className="lobby-create"

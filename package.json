@@ -16,6 +16,7 @@
   "dependencies": {
     "@fontsource-variable/baloo-2": "^5.3.0",
     "laravel-echo": "^2.6.3",
+    "livekit-client": "^2.26.2",
     "next": "16.4.6",
     "pusher-js": "^8.6.0",
     "react": "19.3.0",
