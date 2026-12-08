@@ -253,6 +253,30 @@ describe("Exploding Kittens board", () => {
     expect(screen.getByTestId("ek-shuffle-fx")).toBeInTheDocument();
   });
 
+  it("shows a miss bubble when a named triple finds nothing", () => {
+    setup(makeView());
+    const { rerender } = render(<ExplodingKittensBoard />);
+    setup(
+      makeView({
+        log: [
+          {
+            seq: 60,
+            type: "COMBO_RESULT",
+            by: "p1",
+            target: "p2",
+            named: "DEFUSE",
+            success: false,
+          },
+        ],
+      }),
+    );
+    rerender(<ExplodingKittensBoard />);
+    expect(screen.getByTestId("ek-flight-miss")).toHaveTextContent(
+      "Không có Defuse!",
+    );
+    expect(screen.getByText(/mất trắng 3 lá/)).toBeInTheDocument();
+  });
+
   it("cannot act when it is not your turn", () => {
     setup(
       makeView({

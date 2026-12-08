@@ -2,9 +2,24 @@
 
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { CardBack, CardView } from "./CardView";
+import { cardName } from "../../../lib/games/exploding-kittens/cards";
 import type { EKView } from "../../../lib/games/exploding-kittens/types";
 
-type Flight = { id: number; by: string; cardId: string | null };
+/**
+ * Một hiệu ứng bay:
+ * - draw: lá từ chồng rút tới người rút (mình rút thì lật mặt cho xem rồi về tay).
+ * - move: lá chuyển giữa hai người (đánh đôi/ba lấy bài, đưa bài cho Favor).
+ * - miss: đánh ba gọi tên nhưng đối phương không có -> bong bóng "Không có".
+ */
+type Flight = {
+  id: number;
+  kind: "draw" | "move" | "miss";
+  from: string; // "pile" hoặc id người chơi
+  to: string;
+  /** Lá thật (chỉ khi mình là người nhận); null = lá úp. */
+  cardId: string | null;
+  label?: string;
+};
 
 type Props = {
   view: EKView;
@@ -13,11 +28,15 @@ type Props = {
   onShow: (cardId: string) => void;
 };
 
-/**
- * Theo dõi log: mỗi DRAW mới (không phát lại lúc mở trang) thành một chuyến bay.
- * Với lượt rút của mình, lá mới xuất hiện trong tay chính là lá được lật cho mình xem.
- */
-function useDrawFlights(
+const anchorOf = (id: string, you: string) =>
+  id === "pile"
+    ? document.querySelector('[data-ek="draw-pile"] [data-ek="pile-top"]')
+    : id === you
+      ? document.querySelector('[data-ek="hand"]')
+      : document.querySelector(`[data-testid="ek-seat-${id}"]`);
+
+/** Theo dõi log: mỗi mục mới (không phát lại lúc mở trang) thành một hiệu ứng. */
+function useFlights(
   view: EKView,
   onHide: Props["onHide"],
 ): [Flight[], React.Dispatch<React.SetStateAction<Flight[]>>] {
@@ -33,51 +52,109 @@ function useDrawFlights(
       seen.current = maxSeq;
       return;
     }
-    const fresh = view.log.filter(
-      (entry) => entry.seq > (seen.current ?? 0) && entry.type === "DRAW",
-    );
+    const fresh = view.log.filter((entry) => entry.seq > (seen.current ?? 0));
     seen.current = Math.max(seen.current, maxSeq);
-    if (fresh.length === 0) return;
     const added = view.hand.filter((id) => !before.includes(id));
-    const next = fresh.map((entry): Flight => {
-      const mine = String(entry.by) === view.you;
-      const cardId = mine ? (added.shift() ?? null) : null;
+    const next: Flight[] = [];
+    // Lá mới vào tay mình: gán cho hiệu ứng đầu tiên đưa lá tới mình.
+    const take = (to: string) => {
+      if (to !== view.you) return null;
+      const cardId = added.shift() ?? null;
       if (cardId) onHide(cardId);
-      return { id: entry.seq, by: String(entry.by), cardId };
-    });
+      return cardId;
+    };
+    for (const entry of fresh) {
+      const by = String(entry.by ?? "");
+      if (entry.type === "DRAW") {
+        next.push({
+          id: entry.seq,
+          kind: "draw",
+          from: "pile",
+          to: by,
+          cardId: take(by),
+        });
+      } else if (entry.type === "COMBO_RESULT") {
+        const target = String(entry.target ?? "");
+        if (entry.success) {
+          next.push({
+            id: entry.seq,
+            kind: "move",
+            from: target,
+            to: by,
+            cardId: take(by),
+          });
+        } else {
+          next.push({
+            id: entry.seq,
+            kind: "miss",
+            from: by,
+            to: target,
+            cardId: null,
+            label: entry.named
+              ? `Không có ${cardName(String(entry.named))}!`
+              : "Không có bài!",
+          });
+        }
+      } else if (entry.type === "FAVOR_GIVEN") {
+        const to = String(entry.to ?? "");
+        next.push({
+          id: entry.seq,
+          kind: "move",
+          from: by,
+          to,
+          cardId: take(to),
+        });
+      }
+    }
+    if (next.length === 0) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setFlights((current) => [...current, ...next]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [maxSeq]);
   return [flights, setFlights];
 }
 
-/**
- * Rút bài: lá úp rời đỉnh chồng rút, với lượt của mình thì lật dọc (quanh trục đứng) để lộ mặt,
- * dừng một nhịp rồi bay về đúng vị trí của nó trong tay. Lượt của người khác: lá úp bay về ghế họ.
- */
+/** Hiệu ứng rút bài / chuyển bài giữa người chơi (đọc từ log ván). */
 export default function DrawAnimation({ view, onHide, onShow }: Props) {
-  const [flights, setFlights] = useDrawFlights(view, onHide);
+  const [flights, setFlights] = useFlights(view, onHide);
   return (
     <>
-      {flights.map((flight) => (
-        <FlyingCard
-          key={flight.id}
-          flight={flight}
-          onDone={() => {
-            setFlights((current) => current.filter((f) => f.id !== flight.id));
-            if (flight.cardId) onShow(flight.cardId);
-          }}
-        />
-      ))}
+      {flights.map((flight) => {
+        const done = () => {
+          setFlights((current) => current.filter((f) => f.id !== flight.id));
+          if (flight.cardId) onShow(flight.cardId);
+        };
+        return flight.kind === "miss" ? (
+          <MissBubble
+            key={flight.id}
+            flight={flight}
+            you={view.you}
+            onDone={done}
+          />
+        ) : (
+          <FlyingCard
+            key={flight.id}
+            flight={flight}
+            you={view.you}
+            onDone={done}
+          />
+        );
+      })}
     </>
   );
 }
 
+const reducedMotion = () =>
+  typeof window.matchMedia === "function" &&
+  window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
 function FlyingCard({
   flight,
+  you,
   onDone,
 }: {
   flight: Flight;
+  you: string;
   onDone: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -85,24 +162,18 @@ function FlyingCard({
   useEffect(() => {
     const el = ref.current;
     const flip = inner.current;
-    const from = document
-      .querySelector('[data-ek="draw-pile"] [data-ek="pile-top"]')
-      ?.getBoundingClientRect();
-    const mine = flight.cardId !== null;
-    const target = mine
+    const from = anchorOf(flight.from, you)?.getBoundingClientRect();
+    const target = flight.cardId
       ? document.querySelector(`[data-card-id="${flight.cardId}"]`)
-      : document.querySelector(`[data-testid="ek-seat-${flight.by}"]`);
+      : anchorOf(flight.to, you);
     const to = target?.getBoundingClientRect();
-    const reduced =
-      typeof window.matchMedia === "function" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (
       !el ||
       !flip ||
       !from ||
       !to ||
       typeof el.animate !== "function" ||
-      reduced
+      reducedMotion()
     ) {
       onDone();
       return;
@@ -115,9 +186,10 @@ function FlyingCard({
     el.style.top = `${cy - h / 2}px`;
     const dx = to.left + to.width / 2 - cx;
     const dy = to.top + to.height / 2 - cy;
+    const mine = flight.cardId !== null;
     const animations: Animation[] = [];
-    if (mine) {
-      // 0-18% nhấc lên · 18-48% lật · 48-68% giữ cho người chơi nhìn · 68-100% bay về tay.
+    if (flight.kind === "draw" && mine) {
+      // Rút: 0-18% nhấc lên · 18-48% lật · 48-68% giữ cho xem · 68-100% bay về tay.
       animations.push(
         el.animate(
           [
@@ -143,22 +215,30 @@ function FlyingCard({
         ),
       );
     } else {
+      // Chuyển bài: lá bay vòng cung từ người đưa sang người nhận (mình nhận thì thấy mặt lá).
+      const endScale = flight.to === you ? 1 : 0.55;
+      if (mine) {
+        flip.style.transform = "rotateY(180deg)";
+      }
       animations.push(
         el.animate(
           [
-            { transform: "translate(0,0) scale(1) rotate(0deg)", opacity: 1 },
             {
-              transform: `translate(${dx * 0.5}px, ${dy * 0.5 - 70}px) scale(1.15) rotate(10deg)`,
-              opacity: 1,
-              offset: 0.45,
+              transform: "translate(0,0) scale(0.55) rotate(0deg)",
+              opacity: 0.4,
             },
             {
-              transform: `translate(${dx}px, ${dy}px) scale(0.45) rotate(0deg)`,
-              opacity: 0.6,
+              transform: `translate(${dx * 0.5}px, ${dy * 0.5 - 90}px) scale(1.2) rotate(${dx > 0 ? 12 : -12}deg)`,
+              opacity: 1,
+              offset: 0.5,
+            },
+            {
+              transform: `translate(${dx}px, ${dy}px) scale(${endScale}) rotate(0deg)`,
+              opacity: mine ? 1 : 0.7,
             },
           ],
           {
-            duration: 700,
+            duration: flight.kind === "draw" ? 700 : 1000,
             easing: "cubic-bezier(.25,.8,.3,1)",
             fill: "forwards",
           },
@@ -177,6 +257,7 @@ function FlyingCard({
       className="pointer-events-none fixed z-[60] h-[calc(var(--c,96px)*1.4)] w-[var(--c,96px)]"
       style={{ left: -300, top: -300, perspective: 900 }}
       aria-hidden="true"
+      data-testid={`ek-flight-${flight.kind}`}
     >
       <div
         ref={inner}
@@ -201,6 +282,61 @@ function FlyingCard({
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+/** Bong bóng "Không có …" nảy lên trên ghế người bị gọi tên rồi mờ đi. */
+function MissBubble({
+  flight,
+  you,
+  onDone,
+}: {
+  flight: Flight;
+  you: string;
+  onDone: () => void;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    const at = anchorOf(flight.to, you)?.getBoundingClientRect();
+    if (!el || !at || typeof el.animate !== "function") {
+      const timer = setTimeout(onDone, 1800);
+      return () => clearTimeout(timer);
+    }
+    el.style.left = `${at.left + at.width / 2}px`;
+    el.style.top = `${at.top}px`;
+    const animation = el.animate(
+      [
+        { transform: "translate(-50%, 0) scale(0.6)", opacity: 0 },
+        {
+          transform: "translate(-50%, -24px) scale(1.1)",
+          opacity: 1,
+          offset: 0.2,
+        },
+        {
+          transform: "translate(-50%, -30px) scale(1)",
+          opacity: 1,
+          offset: 0.8,
+        },
+        { transform: "translate(-50%, -44px) scale(1)", opacity: 0 },
+      ],
+      { duration: reducedMotion() ? 1 : 1800, fill: "forwards" },
+    );
+    animation.onfinish = onDone;
+    animation.oncancel = onDone;
+    return () => animation.cancel();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return (
+    <div
+      ref={ref}
+      role="status"
+      className="pointer-events-none fixed z-[60] whitespace-nowrap rounded-full border-2 border-red-400 bg-red-950/95 px-3 py-1.5 text-sm font-black text-red-200 shadow-lg"
+      style={{ left: -300, top: -300 }}
+      data-testid="ek-flight-miss"
+    >
+      ✗ {flight.label}
     </div>
   );
 }

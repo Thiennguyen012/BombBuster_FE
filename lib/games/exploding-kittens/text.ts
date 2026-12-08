@@ -64,8 +64,14 @@ export function describeLog(
     case "FAVOR_GIVEN":
       return `${by} đưa cho ${nameOf(entry.to as string | undefined)} một lá`;
     case "COMBO_RESULT":
+      if (entry.named) {
+        const named = cardName(String(entry.named));
+        return entry.success
+          ? `${by} gọi tên "${named}" và lấy được từ ${target}`
+          : `${by} gọi tên "${named}" nhưng ${target} không có — mất trắng 3 lá`;
+      }
       return entry.success
-        ? `${by} lấy được 1 lá từ ${target}`
+        ? `${by} lấy ngẫu nhiên 1 lá từ ${target}`
         : `${by} không lấy được gì từ ${target}`;
     case "GAME_OVER":
       return `${nameOf(entry.winner as string | undefined)} thắng ván này 🏆`;
