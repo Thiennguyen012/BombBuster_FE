@@ -100,6 +100,48 @@ describe("Exploding Kittens board", () => {
     sessionStorage.clear();
   });
 
+  it("shows the explosion screen when you blow up, once per game", async () => {
+    const explodedView = () =>
+      makeView({
+        hand: [],
+        turn: { playerId: "p2", turnsRemaining: 1, underAttack: false },
+        players: makeView().players.map((p) =>
+          p.id === "p1"
+            ? {
+                ...p,
+                status: "EXPLODED" as const,
+                handCount: 0,
+                killedBy: "EXPLODING_KITTEN_02",
+                placement: 3,
+              }
+            : p.id === "p3"
+              ? {
+                  ...p,
+                  status: "ALIVE" as const,
+                  killedBy: null,
+                  placement: null,
+                }
+              : p,
+        ),
+      });
+    setup(explodedView());
+    const { unmount } = render(<ExplodingKittensBoard />);
+    const boom = await screen.findByTestId("ek-boom");
+    expect(boom).toHaveTextContent("BÙM!");
+    expect(boom).toHaveTextContent("Hạng 3 / 3");
+    expect(boom).toHaveTextContent("Lượt chuyển sang An");
+    expect(boom.innerHTML).toContain(cardImage("EXPLODING_KITTEN_02"));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Xem tiếp (khán giả)" }),
+    );
+    expect(screen.queryByTestId("ek-boom")).toBeNull();
+    unmount();
+    // Tải lại trang sau khi đã đóng: không hiện lại.
+    render(<ExplodingKittensBoard />);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(screen.queryByTestId("ek-boom")).toBeNull();
+  });
+
   it("shows own hand and only counts for opponents", () => {
     setup(makeView());
     render(<ExplodingKittensBoard />);

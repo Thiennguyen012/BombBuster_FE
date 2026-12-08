@@ -32,6 +32,7 @@ import {
   GameModal,
 } from "../../ui/GameDialogs";
 import GameShell, { SidePanel } from "../../ui/GameShell";
+import ExplosionOverlay from "./ExplosionOverlay";
 import EkRules from "./EkRules";
 import DrawAnimation from "./DrawAnimation";
 import "./ek.css";
@@ -832,6 +833,34 @@ function Table({
     };
   }, [ownsTurn, paused, turnKey]);
 
+  // Màn hình "BÙM!" khi chính mình nổ. Đã bấm "Xem tiếp" thì nhớ trong sessionStorage
+  // để tải lại trang không hiện lại; nổ ngay trước mắt thì đợi hiệu ứng rút bài lật xong.
+  const exploded = me?.status === "EXPLODED" && !!me.killedBy;
+  const boomKey = `ek-boom-seen:${gameId ?? roomCode}:${view.you}`;
+  const [boom, setBoom] = useState(false);
+  const explodedAtMount = useRef(exploded);
+  useEffect(() => {
+    if (!exploded) return;
+    try {
+      if (sessionStorage.getItem(boomKey)) return;
+    } catch {
+      // sessionStorage bị chặn: vẫn hiện.
+    }
+    const show = setTimeout(
+      () => setBoom(true),
+      explodedAtMount.current ? 0 : 1100,
+    );
+    return () => clearTimeout(show);
+  }, [exploded, boomKey]);
+  const closeBoom = () => {
+    try {
+      sessionStorage.setItem(boomKey, "1");
+    } catch {
+      // bỏ qua
+    }
+    setBoom(false);
+  };
+
   // Mỗi phiên bản state chỉ gửi 1 phản ứng (chống bấm 2 lần).
   const reactedAt = useRef(-1);
   const react = (payload: { type: string } & Record<string, unknown>) => {
@@ -1536,6 +1565,21 @@ function Table({
             <strong>LƯỢT CỦA BẠN</strong>
           </div>
         </div>
+      )}
+
+      {boom && me?.killedBy && (
+        <ExplosionOverlay
+          kittenId={me.killedBy}
+          placement={me.placement}
+          totalPlayers={view.players.length}
+          nextName={view.finished ? null : nameOf(view.turn.playerId)}
+          onContinue={closeBoom}
+          onLeave={() => {
+            closeBoom();
+            if (view.finished) void leaveRoom();
+            else setConfirmLeave(true);
+          }}
+        />
       )}
 
       <CardZoomLayer />
