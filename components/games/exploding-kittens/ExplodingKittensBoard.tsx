@@ -1031,6 +1031,22 @@ function Table({
     () => view.discardPile.filter((id) => !lingerIds.includes(id)),
     [view.discardPile, lingerIds],
   );
+  // Xem chồng bỏ: tuỳ chọn gộp các lá cùng loại thành một ô kèm số lượng (x1, x2...).
+  const [groupDiscard, setGroupDiscard] = useState(false);
+  const discardGroups = useMemo(() => {
+    const groups = new Map<
+      string,
+      { type: string; cardId: string; count: number }
+    >();
+    // Duyệt từ lá mới nhất: nhóm xếp theo lần xuất hiện gần nhất.
+    for (const id of [...discardShown].reverse()) {
+      const type = cardType(id);
+      const group = groups.get(type);
+      if (group) group.count++;
+      else groups.set(type, { type, cardId: id, count: 1 });
+    }
+    return [...groups.values()];
+  }, [discardShown]);
 
   // Mỗi phiên bản state chỉ gửi 1 phản ứng (chống bấm 2 lần).
   const reactedAt = useRef(-1);
@@ -1372,7 +1388,11 @@ function Table({
               {seats.left.map((p) => renderSeat(p, "left"))}
             </div>
 
-            <div className="relative z-10 flex flex-col items-center gap-6">
+            <div
+              // Hạ cả cụm 3 ô xuống một chút (theo cỡ lá): phần chữ/nút chừa sẵn bên dưới
+              // làm các lá trông lệch lên trên. Chỉ dịch hình, không đổi bố cục xung quanh.
+              className="relative z-10 flex translate-y-[calc(var(--cp,96px)*0.4)] flex-col items-center gap-6"
+            >
               {/* Chiều cao cố định (lá + phần chữ/nút cao nhất bên dưới): chữ dưới các ô
                 xuất hiện/biến mất khi đánh bài không làm cả hàng (đang căn giữa) nhảy lên xuống. */}
               <div
@@ -1746,15 +1766,43 @@ function Table({
       </div>
 
       {showDiscard && (
-        <GameModal title={`Chồng bỏ (${view.discardPile.length})`} wide>
-          <p className="mt-1 text-xs text-slate-400">Lá mới nhất ở đầu tiên.</p>
+        <GameModal title={`Chồng bỏ (${discardShown.length})`} wide>
+          <div className="mt-1 flex items-center justify-between gap-3">
+            <p className="text-xs text-slate-400">
+              {groupDiscard
+                ? "Mỗi loại lá một ô, số trên đầu là số lá đó trong chồng bỏ."
+                : "Lá mới nhất ở đầu tiên."}
+            </p>
+            <label className="flex shrink-0 cursor-pointer items-center gap-2 text-xs font-bold text-slate-200">
+              <input
+                type="checkbox"
+                className="h-4 w-4 accent-amber-400"
+                checked={groupDiscard}
+                onChange={(event) => setGroupDiscard(event.target.checked)}
+              />
+              Gộp lá giống nhau
+            </label>
+          </div>
           <div
-            className="mt-3 flex max-h-[60vh] flex-wrap justify-center gap-2 overflow-y-auto p-1"
+            className="ek-scroll mt-3 flex max-h-[60vh] flex-wrap justify-center gap-2 overflow-y-auto p-1 pt-3"
             data-testid="ek-discard-list"
           >
-            {[...view.discardPile].reverse().map((id) => (
-              <CardView key={id} cardId={id} size="md" />
-            ))}
+            {groupDiscard
+              ? discardGroups.map((group) => (
+                  <div
+                    key={group.type}
+                    className="relative"
+                    data-testid="ek-discard-group"
+                  >
+                    <span className="absolute -top-2.5 left-1/2 z-10 -translate-x-1/2 rounded-full border border-amber-300 bg-slate-950 px-2 text-xs font-black text-amber-300 shadow">
+                      x{group.count}
+                    </span>
+                    <CardView cardId={group.cardId} size="md" />
+                  </div>
+                ))
+              : [...discardShown]
+                  .reverse()
+                  .map((id) => <CardView key={id} cardId={id} size="md" />)}
           </div>
           <div className="gu-actions">
             <button

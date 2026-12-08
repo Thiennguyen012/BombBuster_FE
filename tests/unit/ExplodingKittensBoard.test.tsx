@@ -2,6 +2,7 @@ import React from "react";
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import {
   act,
+  within,
   render,
   screen,
   fireEvent,
@@ -720,6 +721,32 @@ describe("Exploding Kittens board", () => {
       type: "GIVE_FAVOR_CARD",
       cardId: "ATTACK_01",
     });
+  });
+
+  it("can group identical discarded cards with a copy count", () => {
+    setup(
+      makeView({
+        discardPile: ["SKIP_01", "NOPE_01", "SKIP_02", "CAT_1_01", "SKIP_03"],
+      }),
+    );
+    render(<ExplodingKittensBoard />);
+    fireEvent.click(screen.getByTestId("ek-discard"));
+    const list = screen.getByTestId("ek-discard-list");
+    expect(within(list).getAllByText("Skip")).toHaveLength(3);
+    fireEvent.click(
+      screen.getByRole("checkbox", { name: "Gộp lá giống nhau" }),
+    );
+    const groups = screen.getAllByTestId("ek-discard-group");
+    // Xếp theo lần xuất hiện gần nhất: Skip, Beard Cat, Nope.
+    expect(groups.map((g) => g.textContent)).toEqual([
+      expect.stringContaining("x3"),
+      expect.stringContaining("x1"),
+      expect.stringContaining("x1"),
+    ]);
+    expect(groups[0]).toHaveTextContent("Skip");
+    expect(groups[1]).toHaveTextContent("Beard Cat");
+    expect(groups[2]).toHaveTextContent("Nope");
+    expect(list).toHaveClass("ek-scroll");
   });
 
   it("opens the discard pile to browse every discarded card", () => {
