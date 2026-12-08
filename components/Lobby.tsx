@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { useGameStore } from "../store/gameStore";
 import BombLogo from "./BombLogo";
+import CatLogo from "./CatLogo";
 import { DEFAULT_GAME, GAMES, getGame } from "../lib/games/registry";
 import "./lobby.css";
 
@@ -61,7 +62,7 @@ export default function Lobby() {
   };
 
   return (
-    <div className="lobby-page">
+    <div className={`lobby-page lobby-theme-${game.slug}`}>
       <div
         className="lobby-decoration lobby-decoration-top"
         aria-hidden="true"
@@ -74,6 +75,8 @@ export default function Lobby() {
         <header className="lobby-header">
           {game.slug === DEFAULT_GAME.slug ? (
             <BombLogo className="lobby-bomb" />
+          ) : game.slug === "exploding-kittens" ? (
+            <CatLogo className="lobby-cat" />
           ) : (
             <span className="lobby-emoji" aria-hidden="true">
               {game.emoji}

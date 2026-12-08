@@ -278,7 +278,7 @@ function FlyingCard({
               transform: "rotateY(180deg)",
             }}
           >
-            <CardView cardId={flight.cardId} size="fluid" />
+            <CardView cardId={flight.cardId} size="fluid" zoomable={false} />
           </div>
         )}
       </div>

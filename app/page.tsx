@@ -86,7 +86,10 @@ export default function Home() {
       {screen === "lobby" && <Lobby />}
       {screen === "room" && (
         <>
-          <div className="room-background" aria-hidden="true">
+          <div
+            className={`room-background lobby-theme-${gameType ?? "bombbusters"}`}
+            aria-hidden="true"
+          >
             <div className="lobby-decoration lobby-decoration-top" />
             <div className="lobby-decoration lobby-decoration-bottom" />
           </div>

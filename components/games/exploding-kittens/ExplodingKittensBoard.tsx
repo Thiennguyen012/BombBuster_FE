@@ -24,7 +24,7 @@ import type {
   EKPlayer,
   EKView,
 } from "../../../lib/games/exploding-kittens/types";
-import { CardBack, CardView } from "./CardView";
+import { CardBack, CardView, CardZoomLayer } from "./CardView";
 import {
   AlertBanner,
   ConfirmLeaveDialog,
@@ -1505,6 +1505,8 @@ function Table({
           </div>
         </div>
       )}
+
+      <CardZoomLayer />
 
       <DrawAnimation
         view={view}

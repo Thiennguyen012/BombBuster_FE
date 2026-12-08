@@ -277,6 +277,21 @@ describe("Exploding Kittens board", () => {
     expect(screen.getByText(/mất trắng 3 lá/)).toBeInTheDocument();
   });
 
+  it("zooms a card with the eye button and closes on backdrop click", () => {
+    setup(makeView());
+    render(<ExplodingKittensBoard />);
+    fireEvent.click(screen.getByRole("button", { name: "Phóng to Attack" }));
+    const layer = screen.getByTestId("ek-zoom-layer");
+    expect(layer).toHaveTextContent("Attack");
+    // Không chọn lá khi bấm con mắt.
+    expect(screen.getByRole("button", { name: "Attack" })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+    fireEvent.click(layer);
+    expect(screen.queryByTestId("ek-zoom-layer")).toBeNull();
+  });
+
   it("cannot act when it is not your turn", () => {
     setup(
       makeView({

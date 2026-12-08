@@ -326,3 +326,73 @@
   background: #1b2a37;
   color: #fff;
 }
+
+/* ---------- Theme Exploding Kitten (sảnh + phòng chờ) ---------- */
+.lobby-page.lobby-theme-exploding-kittens,
+.room-background.lobby-theme-exploding-kittens {
+  background:
+    url("/games/expding-kitten/bg-pattern.svg") center / 900px 900px repeat,
+    radial-gradient(ellipse at 50% 30%, #f9739a 0%, #ec4f7d 45%, #d92f63 100%);
+}
+.lobby-theme-exploding-kittens .lobby-decoration,
+.room-background.lobby-theme-exploding-kittens .lobby-decoration {
+  display: none;
+}
+.lobby-cat {
+  display: block;
+  margin: 0 auto 6px;
+  font-family:
+    "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif;
+  font-size: 84px;
+  line-height: 96px;
+  filter: drop-shadow(0 5px 0 #4c051966);
+}
+.lobby-theme-exploding-kittens .lobby-header h1 {
+  max-width: 9ch;
+  margin: 0 auto;
+  color: #fff;
+  text-shadow:
+    0 4px 0 #9f1239,
+    0 8px 0 #4c0519;
+}
+.lobby-theme-exploding-kittens .lobby-card {
+  border-color: #f48fb1;
+  background: #241019;
+  box-shadow:
+    0 24px 38px #4c051966,
+    0 0 0 6px #f48fb122;
+}
+.lobby-theme-exploding-kittens .lobby-name {
+  border-color: #6b2240;
+  background: #3a1528;
+}
+.lobby-theme-exploding-kittens .lobby-game {
+  border-color: #6b2240;
+  background: #34121f;
+  color: #f9c6d3;
+}
+.lobby-theme-exploding-kittens .lobby-game:hover {
+  border-color: #f48fb1;
+  color: #fff;
+}
+.lobby-theme-exploding-kittens .lobby-game-active {
+  border-color: #fff;
+  background: #4a1830;
+  color: #fff;
+}
+.lobby-theme-exploding-kittens .lobby-code-cells span {
+  border-color: #6b2240;
+  background: #3a1528;
+}
+.lobby-theme-exploding-kittens .lobby-divider {
+  color: #f9a8c0;
+}
+.lobby-theme-exploding-kittens .lobby-divider span {
+  background: #4a1830;
+}
+.lobby-theme-exploding-kittens .lobby-name input::placeholder {
+  color: #d9a3b8;
+}
+.lobby-theme-exploding-kittens .lobby-name svg {
+  stroke: #f9c6d3;
+}
