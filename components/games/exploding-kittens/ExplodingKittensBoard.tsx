@@ -21,9 +21,18 @@ import {
   ekError,
 } from "../../../lib/games/exploding-kittens/text";
 import type {
+  EKPendingAction,
   EKPlayer,
   EKView,
 } from "../../../lib/games/exploding-kittens/types";
+
+/** Lá của một hành động vừa xong, còn nằm lại ở ô hành động trước khi bay xuống chồng bỏ. */
+type Linger = {
+  action: EKPendingAction;
+  chain: { by: string; cardId: string }[];
+};
+/** Thời gian lá nằm lại ở ô hành động sau khi mọi người đã đồng ý. */
+const LINGER_MS = 3000;
 import { CardBack, CardView, CardZoomLayer } from "./CardView";
 import {
   AlertBanner,
@@ -273,21 +282,61 @@ function ActionSlot({
   myNope,
   onNope,
   onPass,
+  linger,
+  flying,
+  onLanded,
 }: {
   view: EKView;
   nameOf: (id: string | null | undefined) => string;
   myNope: string | undefined;
   onNope: () => void;
   onPass: () => void;
+  linger: Linger | null;
+  flying: boolean;
+  onLanded: () => void;
 }) {
   const pending = view.pending;
-  const action =
+  const live =
     view.phase === "REACTION_WINDOW" ? (pending?.action ?? null) : null;
-  const chain = pending?.nopeChain ?? [];
-  const responder = pending?.responder ?? null;
+  // Hành động đang chờ đồng ý, hoặc hành động vừa xong còn nằm lại vài giây.
+  const action = live ?? linger?.action ?? null;
+  const chain = live ? (pending?.nopeChain ?? []) : (linger?.chain ?? []);
+  const done = !live && !!linger;
+  const responder = live ? (pending?.responder ?? null) : null;
   const cancelled = chain.length % 2 === 1;
   const mine = action?.by === view.you;
-  const myTurnToAct = !!action && responder === view.you;
+  const myTurnToAct = !!live && responder === view.you;
+  // Hết thời gian nằm lại: cả cụm lá bay xuống chồng bỏ rồi mới rời ô.
+  const flyRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!flying) return;
+    const el = flyRef.current;
+    const target =
+      document.querySelector('[data-ek="discard-top"]') ??
+      document.querySelector('[data-testid="ek-discard"]');
+    const reduced =
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!el || !target || typeof el.animate !== "function" || reduced) {
+      onLanded();
+      return;
+    }
+    const from = el.getBoundingClientRect();
+    const to = target.getBoundingClientRect();
+    const dx = to.left + to.width / 2 - (from.left + from.width / 2);
+    const dy = to.top + to.height / 2 - (from.top + from.height / 2);
+    const animation = el.animate(
+      [
+        { transform: "none" },
+        { transform: "translateY(-6%) scale(1.04)", offset: 0.2 },
+        { transform: `translate(${dx}px, ${dy}px) rotate(10deg) scale(0.96)` },
+      ],
+      { duration: 650, easing: "cubic-bezier(.45,0,.2,1)", fill: "forwards" },
+    );
+    animation.onfinish = () => onLanded();
+    return () => animation.cancel();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [flying]);
   const cards = action?.cardIds ?? [];
   const mid = (cards.length - 1) / 2;
   return (
@@ -310,28 +359,30 @@ function ActionSlot({
             Hành động
           </span>
         )}
-        {action &&
-          cards.map((id, index) => (
-            <SlotCard
-              key={id}
-              cardId={id}
-              by={action.by}
-              you={view.you}
-              z={index}
-              transform={`translateX(calc(var(--c, 96px) * ${(index - mid) * 0.3})) rotate(${(index - mid) * 4}deg)`}
-            />
-          ))}
-        {action &&
-          chain.map((nope, index) => (
-            <SlotCard
-              key={nope.cardId}
-              cardId={nope.cardId}
-              by={nope.by}
-              you={view.you}
-              z={20 + index}
-              transform={`translate(calc(var(--c, 96px) * ${0.1 + index * 0.08}), calc(var(--c, 96px) * ${0.12 + index * 0.1})) rotate(${index % 2 === 0 ? 90 : 84}deg) scale(0.78)`}
-            />
-          ))}
+        <div ref={flyRef} className="absolute inset-0" style={{ zIndex: 5 }}>
+          {action &&
+            cards.map((id, index) => (
+              <SlotCard
+                key={id}
+                cardId={id}
+                by={action.by}
+                you={view.you}
+                z={index}
+                transform={`translateX(calc(var(--c, 96px) * ${(index - mid) * 0.3})) rotate(${(index - mid) * 4}deg)`}
+              />
+            ))}
+          {action &&
+            chain.map((nope, index) => (
+              <SlotCard
+                key={nope.cardId}
+                cardId={nope.cardId}
+                by={nope.by}
+                you={view.you}
+                z={20 + index}
+                transform={`translate(calc(var(--c, 96px) * ${0.1 + index * 0.08}), calc(var(--c, 96px) * ${0.12 + index * 0.1})) rotate(${index % 2 === 0 ? 90 : 84}deg) scale(0.78)`}
+              />
+            ))}
+        </div>
       </div>
       {action ? (
         <div
@@ -346,7 +397,14 @@ function ActionSlot({
             ).toUpperCase()}
             {action.target ? ` → ${nameOf(action.target)}` : ""}
           </p>
-          {myTurnToAct ? (
+          {done ? (
+            <p
+              className={`text-[11px] font-bold ${cancelled ? "text-red-300" : "text-emerald-300"}`}
+              data-testid="ek-reaction-done"
+            >
+              {cancelled ? "✕ Đã bị Nope" : "✔ Đã áp dụng"}
+            </p>
+          ) : myTurnToAct ? (
             <div className="flex gap-2">
               {myNope && (
                 <button
@@ -424,7 +482,14 @@ function BackFan({ count, side }: { count: number; side: Side }) {
   return (
     <div
       className="relative shrink-0"
-      style={{ width: dim(boxW), height: dim(boxH) }}
+      style={
+        {
+          // Bài úp của đối thủ dùng cỡ riêng (--co), to hơn cỡ chung của bàn.
+          "--c": "var(--co)",
+          width: dim(boxW),
+          height: dim(boxH),
+        } as React.CSSProperties
+      }
       aria-hidden="true"
       data-testid="ek-back-fan"
     >
@@ -870,6 +935,52 @@ function Table({
     setBoom(false);
   };
 
+  // Hành động vừa xong (mọi người đã đồng ý / bị Nope): lá nằm lại ở ô hành động LINGER_MS
+  // rồi bay xuống chồng bỏ. Chỉ là hiển thị: ván vẫn chạy tiếp bình thường.
+  const liveAction =
+    view.phase === "REACTION_WINDOW" ? (pending?.action ?? null) : null;
+  const liveKey = liveAction
+    ? `${liveAction.by}:${liveAction.cardIds.join(",")}:${chain.length}`
+    : "";
+  const lastLive = useRef<Linger | null>(null);
+  const [linger, setLinger] = useState<Linger | null>(null);
+  const [lingerFlying, setLingerFlying] = useState(false);
+  useEffect(() => {
+    const previous = lastLive.current;
+    lastLive.current = liveAction
+      ? { action: liveAction, chain: pending?.nopeChain ?? [] }
+      : null;
+    const update = setTimeout(() => {
+      // Có hành động mới thì lá cũ vào chồng bỏ ngay để nhường ô.
+      if (liveAction) {
+        setLinger(null);
+        setLingerFlying(false);
+      } else if (previous) {
+        setLinger(previous);
+        setLingerFlying(false);
+      }
+    }, 0);
+    return () => clearTimeout(update);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [liveKey]);
+  useEffect(() => {
+    if (!linger) return;
+    const fly = setTimeout(() => setLingerFlying(true), LINGER_MS);
+    return () => clearTimeout(fly);
+  }, [linger]);
+  const lingerIds = useMemo(
+    () =>
+      linger
+        ? [...linger.action.cardIds, ...linger.chain.map((n) => n.cardId)]
+        : [],
+    [linger],
+  );
+  // Chồng bỏ chưa hiện các lá còn nằm ở ô hành động.
+  const discardShown = useMemo(
+    () => view.discardPile.filter((id) => !lingerIds.includes(id)),
+    [view.discardPile, lingerIds],
+  );
+
   // Mỗi phiên bản state chỉ gửi 1 phản ứng (chống bấm 2 lần).
   const reactedAt = useRef(-1);
   const react = (payload: { type: string } & Record<string, unknown>) => {
@@ -992,7 +1103,7 @@ function Table({
     view.drawCount > 0
       ? Math.round((view.kittensLeft / view.drawCount) * 100)
       : 0;
-  const discardTop = view.discardPile[view.discardPile.length - 1];
+  const discardTop = discardShown[discardShown.length - 1];
 
   const alivePlayers = view.players.filter((p) => p.status === "ALIVE");
   const nextId = (() => {
@@ -1147,9 +1258,14 @@ function Table({
         style={
           {
             "--c": "clamp(40px, min(6vw, calc((100dvh - 560px) / 5.3)), 110px)",
-            // Tay bài của mình và 3 chồng giữa bàn to hơn bài đối thủ.
-            "--ch":
+            // Bài úp trên tay đối thủ.
+            "--co": "calc(var(--c) * 1.25)",
+            // 3 chồng giữa bàn.
+            "--cp":
               "clamp(46px, min(6.9vw, calc((100dvh - 560px) / 4.61)), 126px)",
+            // Tay bài của mình to nhất: ưu tiên phần chiều cao còn trống phía dưới bàn.
+            "--ch":
+              "clamp(56px, min(9vw, calc((100dvh - 470px) / 3.9)), 160px)",
           } as React.CSSProperties
         }
         className="relative flex min-h-0 flex-1 flex-col justify-between gap-3 overflow-y-auto rounded-3xl [scrollbar-width:none] [&::-webkit-scrollbar]:hidden border border-emerald-950 bg-[radial-gradient(ellipse_at_center,#0f3d2e_0%,#082219_80%)] p-4 shadow-inner"
@@ -1199,7 +1315,7 @@ function Table({
           <div className="flex flex-col items-center gap-6">
             <div
               className="grid grid-cols-3 items-start justify-items-center gap-2 lg:gap-4"
-              style={{ "--c": "var(--ch)" } as React.CSSProperties}
+              style={{ "--c": "var(--cp)" } as React.CSSProperties}
             >
               <div
                 className="flex w-[calc(var(--c,96px)*2)] flex-col items-center gap-1.5 text-center"
@@ -1259,24 +1375,32 @@ function Table({
                     chainLength: chain.length,
                   })
                 }
+                linger={linger}
+                flying={lingerFlying}
+                onLanded={() => {
+                  setLinger(null);
+                  setLingerFlying(false);
+                }}
               />
               <button
                 type="button"
-                disabled={view.discardPile.length === 0}
+                disabled={discardShown.length === 0}
                 onClick={() => setShowDiscard(true)}
                 aria-label="Xem chồng bỏ"
                 data-testid="ek-discard"
                 className="flex w-[calc(var(--c,96px)*2)] cursor-pointer flex-col items-center gap-1.5 rounded-xl text-center transition hover:bg-white/5 disabled:cursor-default"
               >
                 {discardTop ? (
-                  <CardView cardId={discardTop} size="fluidLg" />
+                  <div data-ek="discard-top">
+                    <CardView cardId={discardTop} size="fluidLg" />
+                  </div>
                 ) : (
                   <div className="flex h-[calc(var(--c,96px)*1.68)] w-[calc(var(--c,96px)*1.2)] items-center justify-center rounded-lg border-2 border-dashed border-emerald-800 text-xs text-emerald-200/70">
                     Trống
                   </div>
                 )}
                 <span className="text-sm font-bold text-slate-200">
-                  Chồng bỏ ({view.discardPile.length})
+                  Chồng bỏ ({discardShown.length})
                 </span>
                 {lastPlay && (
                   <span className="text-[11px] text-slate-400">
@@ -1284,7 +1408,7 @@ function Table({
                     {cardName(String(lastPlay.card))}
                   </span>
                 )}
-                {view.discardPile.length > 0 && (
+                {discardShown.length > 0 && (
                   <span className="text-[11px] font-bold text-sky-300">
                     🔍 Bấm để xem tất cả
                   </span>
@@ -1509,6 +1633,23 @@ function Table({
               </div>
 
               <div className="flex w-full flex-col gap-2 sm:absolute sm:bottom-3 sm:right-2 sm:w-[180px]">
+                {/* Toast nhận/mất bài: nằm ngay trên nút Rút bài, cột neo đáy nên mọc lên trên. */}
+                {toasts.length > 0 && (
+                  <div
+                    className="pointer-events-none flex flex-col gap-1"
+                    data-testid="ek-toasts"
+                  >
+                    {toasts.map((toast) => (
+                      <div
+                        key={toast.id}
+                        role="status"
+                        className="rounded-lg bg-black/85 px-3 py-2 text-xs font-bold text-amber-200 shadow-lg"
+                      >
+                        {toast.text}
+                      </div>
+                    ))}
+                  </div>
+                )}
                 {giveTo && (
                   <span
                     className="text-sm font-black text-amber-300"
@@ -1598,19 +1739,6 @@ function Table({
         onHide={(id) => setHiding((c) => [...c, id])}
         onShow={(id) => setHiding((c) => c.filter((x) => x !== id))}
       />
-
-      {/* Toast nhận/mất bài */}
-      <div className="pointer-events-none fixed bottom-24 left-1/2 z-30 flex -translate-x-1/2 flex-col gap-1">
-        {toasts.map((toast) => (
-          <div
-            key={toast.id}
-            role="status"
-            className="rounded-lg bg-black/85 px-4 py-2 text-sm font-bold text-amber-200 shadow-lg"
-          >
-            {toast.text}
-          </div>
-        ))}
-      </div>
 
       {/* Hộp thoại theo phase */}
       {view.phase === "AWAITING_DEFUSE" &&

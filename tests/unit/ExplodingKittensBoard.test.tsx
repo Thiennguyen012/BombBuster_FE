@@ -171,6 +171,58 @@ describe("Exploding Kittens board", () => {
     }
   });
 
+  it("keeps resolved cards in the action slot for 3s, then moves them to the discard", () => {
+    vi.useFakeTimers();
+    try {
+      setup(
+        makeView({
+          phase: "REACTION_WINDOW",
+          discardPile: ["SKIP_01"],
+          pending: {
+            action: {
+              kind: "CARD",
+              card: "SHUFFLE",
+              by: "p1",
+              cardIds: ["SHUFFLE_01"],
+              target: null,
+              named: null,
+            },
+            nopeChain: [],
+            passes: [],
+            order: ["p2"],
+            responder: "p2",
+          },
+        }),
+      );
+      render(<ExplodingKittensBoard />);
+      // Mọi người đồng ý: server đã đưa lá xuống chồng bỏ.
+      act(() => {
+        useGameStore.setState({
+          version: 6,
+          genericState: makeView({ discardPile: ["SKIP_01", "SHUFFLE_01"] }),
+        });
+      });
+      act(() => {
+        vi.advanceTimersByTime(10);
+      });
+      expect(screen.getByTestId("ek-reaction-done")).toHaveTextContent(
+        "Đã áp dụng",
+      );
+      expect(screen.getByTestId("ek-discard")).toHaveTextContent(
+        "Chồng bỏ (1)",
+      );
+      act(() => {
+        vi.advanceTimersByTime(3000);
+      });
+      expect(screen.queryByTestId("ek-reaction-done")).toBeNull();
+      expect(screen.getByTestId("ek-discard")).toHaveTextContent(
+        "Chồng bỏ (2)",
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("shows own hand and only counts for opponents", () => {
     setup(makeView());
     render(<ExplodingKittensBoard />);
