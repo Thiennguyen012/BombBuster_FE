@@ -290,6 +290,36 @@ describe("Exploding Kittens board", () => {
     }
   });
 
+  it("shows the final results only after the explosion screen is closed", async () => {
+    setup(
+      makeView({
+        hand: [],
+        phase: "GAME_OVER",
+        finished: true,
+        winnerId: "p2",
+        players: makeView().players.map((p) =>
+          p.id === "p1"
+            ? {
+                ...p,
+                status: "EXPLODED" as const,
+                handCount: 0,
+                killedBy: "EXPLODING_KITTEN_02",
+                placement: 2,
+              }
+            : p.id === "p2"
+              ? { ...p, placement: 1 }
+              : p,
+        ),
+      }),
+    );
+    render(<ExplodingKittensBoard />);
+    await screen.findByTestId("ek-boom");
+    expect(screen.queryByText(/thắng!/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Xem kết quả" }));
+    expect(screen.queryByTestId("ek-boom")).toBeNull();
+    expect(screen.getByText(/An thắng!/)).toBeInTheDocument();
+  });
+
   it("shows own hand and only counts for opponents", () => {
     setup(makeView());
     render(<ExplodingKittensBoard />);

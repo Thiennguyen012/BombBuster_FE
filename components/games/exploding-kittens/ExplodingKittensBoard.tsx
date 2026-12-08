@@ -946,7 +946,20 @@ function Table({
       // bỏ qua
     }
     setBoom(false);
+    setBoomClosed(true);
   };
+  // Bảng kết quả cuối ván chỉ hiện sau khi người vừa nổ đã đóng màn hình "BÙM!".
+  const [boomClosed, setBoomClosed] = useState(false);
+  const boomSeen = useMemo(() => {
+    try {
+      return !!sessionStorage.getItem(boomKey);
+    } catch {
+      return false;
+    }
+    // boomClosed: đọc lại sau khi vừa đóng.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [boomKey, boomClosed]);
+  const showResults = view.finished && (!exploded || boomClosed || boomSeen);
 
   // Hành động vừa xong (mọi người đã đồng ý / bị Nope): lá nằm lại ở ô hành động LINGER_MS
   // rồi bay xuống chồng bỏ. Chỉ là hiển thị: ván vẫn chạy tiếp bình thường.
@@ -1758,6 +1771,7 @@ function Table({
           totalPlayers={view.players.length}
           nextName={view.finished ? null : nameOf(view.turn.playerId)}
           onContinue={closeBoom}
+          finished={view.finished}
           onLeave={() => {
             closeBoom();
             if (view.finished) void leaveRoom();
@@ -1846,7 +1860,7 @@ function Table({
         />
       )}
 
-      {view.finished && (
+      {showResults && (
         <Modal
           title={
             view.winnerId === view.you

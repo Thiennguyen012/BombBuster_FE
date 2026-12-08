@@ -11,6 +11,8 @@ type ExplosionOverlayProps = {
   /** Tên người được chuyển lượt (null nếu ván đã kết thúc). */
   nextName: string | null;
   onContinue: () => void;
+  /** Ván đã kết thúc: nút chính chuyển sang xem bảng kết quả. */
+  finished?: boolean;
   onLeave: () => void;
 };
 
@@ -28,6 +30,7 @@ export default function ExplosionOverlay({
   totalPlayers,
   nextName,
   onContinue,
+  finished = false,
   onLeave,
 }: ExplosionOverlayProps) {
   return (
@@ -72,7 +75,7 @@ export default function ExplosionOverlay({
           autoFocus
           onClick={onContinue}
         >
-          Xem tiếp (khán giả)
+          {finished ? "Xem kết quả" : "Xem tiếp (khán giả)"}
         </button>
         <button type="button" onClick={onLeave}>
           Rời phòng
