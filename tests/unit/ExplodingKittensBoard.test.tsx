@@ -194,7 +194,9 @@ describe("Exploding Kittens board", () => {
           },
         }),
       );
-      render(<ExplodingKittensBoard />);
+      const { container } = render(<ExplodingKittensBoard />);
+      const before = container.querySelector('[data-slot-card="SHUFFLE_01"]');
+      expect(before).not.toBeNull();
       // Mọi người đồng ý: server đã đưa lá xuống chồng bỏ.
       act(() => {
         useGameStore.setState({
@@ -208,6 +210,10 @@ describe("Exploding Kittens board", () => {
       expect(screen.getByTestId("ek-reaction-done")).toHaveTextContent(
         "Đã áp dụng",
       );
+      // Lá vẫn là đúng phần tử cũ: không bị gỡ ra rồi gắn lại (không bay vào lần nữa).
+      expect(container.querySelector('[data-slot-card="SHUFFLE_01"]')).toBe(
+        before,
+      );
       expect(screen.getByTestId("ek-discard")).toHaveTextContent(
         "Chồng bỏ (1)",
       );
@@ -217,6 +223,67 @@ describe("Exploding Kittens board", () => {
       expect(screen.queryByTestId("ek-reaction-done")).toBeNull();
       expect(screen.getByTestId("ek-discard")).toHaveTextContent(
         "Chồng bỏ (2)",
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps the Favor card in the action slot until the card is given", () => {
+    vi.useFakeTimers();
+    try {
+      const favor = {
+        kind: "CARD" as const,
+        card: "FAVOR",
+        by: "p1",
+        cardIds: ["FAVOR_01"],
+        target: "p2",
+        named: null,
+      };
+      setup(
+        makeView({
+          phase: "REACTION_WINDOW",
+          pending: {
+            action: favor,
+            nopeChain: [],
+            passes: [],
+            order: ["p2"],
+            responder: "p2",
+          },
+        }),
+      );
+      render(<ExplodingKittensBoard />);
+      act(() => {
+        useGameStore.setState({
+          version: 6,
+          genericState: makeView({
+            phase: "AWAITING_FAVOR_CHOICE",
+            discardPile: ["FAVOR_01"],
+            pending: { favor: { from: "p2", to: "p1" } },
+          }),
+        });
+      });
+      act(() => {
+        vi.advanceTimersByTime(5000);
+      });
+      expect(screen.getByTestId("ek-reaction-done")).toHaveTextContent(
+        "Chờ An đưa bài",
+      );
+      expect(screen.getByTestId("ek-discard")).toHaveTextContent(
+        "Chồng bỏ (0)",
+      );
+      act(() => {
+        useGameStore.setState({
+          version: 7,
+          genericState: makeView({ discardPile: ["FAVOR_01"] }),
+        });
+      });
+      act(() => {
+        vi.advanceTimersByTime(1300);
+      });
+      expect(screen.queryByTestId("ek-reaction-done")).toBeNull();
+      expect(screen.getByTestId("ek-discard")).toHaveTextContent(
+        "Chồng bỏ (1)",
       );
     } finally {
       vi.useRealTimers();

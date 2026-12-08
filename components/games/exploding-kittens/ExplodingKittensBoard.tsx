@@ -33,6 +33,8 @@ type Linger = {
 };
 /** Thời gian lá nằm lại ở ô hành động sau khi mọi người đã đồng ý. */
 const LINGER_MS = 3000;
+/** Lá Favor: thời gian nằm lại sau khi người bị chọn đã đưa bài. */
+const FAVOR_GIVEN_MS = 1200;
 import { CardBack, CardView, CardZoomLayer } from "./CardView";
 import {
   AlertBanner,
@@ -265,6 +267,7 @@ function SlotCard({
       ref={ref}
       className="absolute inset-0"
       style={{ transform, zIndex: z }}
+      data-slot-card={cardId}
     >
       <CardView cardId={cardId} size="fluidLg" />
     </div>
@@ -285,6 +288,7 @@ function ActionSlot({
   linger,
   flying,
   onLanded,
+  waitingFavor,
 }: {
   view: EKView;
   nameOf: (id: string | null | undefined) => string;
@@ -294,6 +298,8 @@ function ActionSlot({
   linger: Linger | null;
   flying: boolean;
   onLanded: () => void;
+  /** Người đang phải chọn lá đưa cho Favor (lá Favor còn nằm lại tới khi xong). */
+  waitingFavor: string | null;
 }) {
   const pending = view.pending;
   const live =
@@ -397,7 +403,14 @@ function ActionSlot({
             ).toUpperCase()}
             {action.target ? ` → ${nameOf(action.target)}` : ""}
           </p>
-          {done ? (
+          {done && waitingFavor ? (
+            <p
+              className="text-[11px] text-slate-300"
+              data-testid="ek-reaction-done"
+            >
+              Chờ {nameOf(waitingFavor)} đưa bài…
+            </p>
+          ) : done ? (
             <p
               className={`text-[11px] font-bold ${cancelled ? "text-red-300" : "text-emerald-300"}`}
               data-testid="ek-reaction-done"
@@ -942,32 +955,52 @@ function Table({
   const liveKey = liveAction
     ? `${liveAction.by}:${liveAction.cardIds.join(",")}:${chain.length}`
     : "";
-  const lastLive = useRef<Linger | null>(null);
   const [linger, setLinger] = useState<Linger | null>(null);
   const [lingerFlying, setLingerFlying] = useState(false);
-  useEffect(() => {
-    const previous = lastLive.current;
-    lastLive.current = liveAction
-      ? { action: liveAction, chain: pending?.nopeChain ?? [] }
+  // Cập nhật ngay trong lần render (không qua effect): nếu để trễ một nhịp, ô hành động
+  // trống một khung hình, các lá bị gỡ ra rồi gắn lại và hiệu ứng bay vào chạy lại.
+  const [tracked, setTracked] = useState<{
+    key: string;
+    live: Linger | null;
+  }>({
+    key: liveKey,
+    live: liveAction ? { action: liveAction, chain } : null,
+  });
+  if (tracked.key !== liveKey) {
+    const previous = tracked.live;
+    setTracked({
+      key: liveKey,
+      live: liveAction ? { action: liveAction, chain } : null,
+    });
+    setLingerFlying(false);
+    // Có hành động mới thì lá cũ vào chồng bỏ ngay để nhường ô.
+    setLinger(liveAction ? null : previous);
+  }
+  // Favor: lá nằm lại cho tới khi người bị chọn đưa bài xong, rồi mới xuống chồng bỏ.
+  const waitingFavor =
+    !!linger &&
+    linger.action.kind === "CARD" &&
+    linger.action.card === "FAVOR" &&
+    view.phase === "AWAITING_FAVOR_CHOICE"
+      ? (pending?.favor?.from ?? null)
       : null;
-    const update = setTimeout(() => {
-      // Có hành động mới thì lá cũ vào chồng bỏ ngay để nhường ô.
-      if (liveAction) {
-        setLinger(null);
-        setLingerFlying(false);
-      } else if (previous) {
-        setLinger(previous);
-        setLingerFlying(false);
-      }
-    }, 0);
-    return () => clearTimeout(update);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [liveKey]);
+  const favorWaited = useRef(false);
+  useEffect(() => {
+    favorWaited.current = false;
+  }, [linger]);
   useEffect(() => {
     if (!linger) return;
-    const fly = setTimeout(() => setLingerFlying(true), LINGER_MS);
+    if (waitingFavor) {
+      favorWaited.current = true;
+      return;
+    }
+    // Sau khi đưa bài: chờ hiệu ứng chuyển bài chạy xong rồi bay xuống chồng bỏ.
+    const fly = setTimeout(
+      () => setLingerFlying(true),
+      favorWaited.current ? FAVOR_GIVEN_MS : LINGER_MS,
+    );
     return () => clearTimeout(fly);
-  }, [linger]);
+  }, [linger, waitingFavor]);
   const lingerIds = useMemo(
     () =>
       linger
@@ -1377,6 +1410,7 @@ function Table({
                 }
                 linger={linger}
                 flying={lingerFlying}
+                waitingFavor={waitingFavor}
                 onLanded={() => {
                   setLinger(null);
                   setLingerFlying(false);
