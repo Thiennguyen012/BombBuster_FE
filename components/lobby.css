@@ -348,8 +348,9 @@
   filter: drop-shadow(0 5px 0 #4c051966);
 }
 .lobby-theme-exploding-kittens .lobby-header h1 {
-  max-width: 9ch;
   margin: 0 auto;
+  font-size: clamp(24px, 6.4vw, 64px);
+  white-space: nowrap;
   color: #fff;
   text-shadow:
     0 4px 0 #9f1239,

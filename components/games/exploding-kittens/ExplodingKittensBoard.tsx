@@ -351,17 +351,41 @@ function ActionSlot({
                 <button
                   type="button"
                   onClick={onNope}
-                  className="rounded-xl bg-red-600 px-4 py-2 text-base font-black shadow-lg hover:brightness-110"
+                  aria-label="NOPE!"
+                  title="Nope"
+                  className="grid h-11 w-11 place-items-center rounded-xl bg-red-600 text-white shadow-lg hover:brightness-110"
                 >
-                  NOPE!
+                  <svg
+                    viewBox="0 0 24 24"
+                    className="h-6 w-6"
+                    aria-hidden="true"
+                  >
+                    <path
+                      d="M6 6l12 12M18 6L6 18"
+                      stroke="currentColor"
+                      strokeWidth="3.2"
+                      strokeLinecap="round"
+                    />
+                  </svg>
                 </button>
               )}
               <button
                 type="button"
                 onClick={onPass}
-                className="rounded-xl bg-emerald-500 px-4 py-2 text-base font-black text-slate-950 shadow-lg hover:brightness-110"
+                aria-label="Đồng ý"
+                title="Đồng ý"
+                className="grid h-11 w-11 place-items-center rounded-xl bg-emerald-500 text-white shadow-lg hover:brightness-110"
               >
-                Đồng ý
+                <svg viewBox="0 0 24 24" className="h-6 w-6" aria-hidden="true">
+                  <path
+                    d="M5 12.5l4.5 4.5L19 7"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="3.2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
               </button>
             </div>
           ) : (
@@ -1084,7 +1108,11 @@ function Table({
       <section
         style={
           {
-            "--c": "clamp(40px, min(6vw, calc((100dvh - 560px) / 4.8)), 110px)",
+            "--c":
+              "clamp(40px, min(6vw, calc((100dvh - 560px) / 5.05)), 110px)",
+            // Tay bài của mình to hơn các lá khác trên bàn.
+            "--ch":
+              "clamp(46px, min(6.9vw, calc((100dvh - 560px) / 4.39)), 126px)",
           } as React.CSSProperties
         }
         className="relative flex min-h-0 flex-1 flex-col justify-between gap-3 overflow-y-auto rounded-3xl [scrollbar-width:none] [&::-webkit-scrollbar]:hidden border border-emerald-950 bg-[radial-gradient(ellipse_at_center,#0f3d2e_0%,#082219_80%)] p-4 shadow-inner"
@@ -1271,9 +1299,10 @@ function Table({
               </div>
               <div className="min-w-0 w-full">
                 <div
-                  className="flex min-h-[calc(var(--c,96px)*1.7+64px)] items-end justify-center px-4 pb-[calc(var(--c,96px)*0.3)] pt-16"
+                  className="flex min-h-[calc(var(--ch,96px)*1.7+64px)] items-end justify-center px-4 pb-[calc(var(--ch,96px)*0.3)] pt-16"
                   data-testid="ek-hand"
                   data-ek="hand"
+                  style={{ "--c": "var(--ch)" } as React.CSSProperties}
                 >
                   {hand.map((id, index) => {
                     const mid = (hand.length - 1) / 2;
@@ -1310,7 +1339,7 @@ function Table({
                           marginLeft:
                             index === 0
                               ? 0
-                              : `calc(var(--c, 96px) * ${-overlap})`,
+                              : `calc(var(--ch, 96px) * ${-overlap})`,
                           zIndex: isHover ? 50 : isSel ? 30 : index,
                         }}
                       >
@@ -1318,7 +1347,7 @@ function Table({
                           <div
                             className="absolute left-1/2 z-[60] flex -translate-x-1/2 flex-col items-center gap-1.5 whitespace-nowrap rounded-xl border border-amber-400/60 bg-slate-950/95 px-2.5 py-2 shadow-xl"
                             style={{
-                              bottom: "calc(100% + var(--c, 96px) * 0.4)",
+                              bottom: "calc(100% + var(--ch, 96px) * 0.4)",
                             }}
                             data-testid="ek-card-actions"
                           >
@@ -1409,7 +1438,7 @@ function Table({
                         <div
                           className={`transition-transform duration-150 ${fresh.includes(id) ? "ek-card-new" : ""}`}
                           style={{
-                            transform: `translateX(calc(var(--c, 96px) * ${shift})) translateY(calc(var(--c, 96px) * ${
+                            transform: `translateX(calc(var(--ch, 96px) * ${shift})) translateY(calc(var(--ch, 96px) * ${
                               lift +
                               (isHover
                                 ? 0

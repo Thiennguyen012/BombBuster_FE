@@ -187,6 +187,8 @@ function FlyingCard({
     const dx = to.left + to.width / 2 - cx;
     const dy = to.top + to.height / 2 - cy;
     const mine = flight.cardId !== null;
+    // Lá về tay mình đáp đúng cỡ lá trên tay (tay bài to hơn lá bay).
+    const land = mine && to.width > 0 ? to.width / w : 1;
     const animations: Animation[] = [];
     if (flight.kind === "draw" && mine) {
       // Rút: 0-18% nhấc lên · 18-48% lật · 48-68% giữ cho xem · 68-100% bay về tay.
@@ -196,7 +198,10 @@ function FlyingCard({
             { transform: "translate(0,0) scale(1)", offset: 0 },
             { transform: "translate(0,-40px) scale(1.7)", offset: 0.18 },
             { transform: "translate(0,-40px) scale(1.7)", offset: 0.68 },
-            { transform: `translate(${dx}px, ${dy}px) scale(1)`, offset: 1 },
+            {
+              transform: `translate(${dx}px, ${dy}px) scale(${land})`,
+              offset: 1,
+            },
           ],
           {
             duration: 1700,
@@ -216,7 +221,7 @@ function FlyingCard({
       );
     } else {
       // Chuyển bài: lá bay vòng cung từ người đưa sang người nhận (mình nhận thì thấy mặt lá).
-      const endScale = flight.to === you ? 1 : 0.55;
+      const endScale = flight.to === you ? land : 0.55;
       if (mine) {
         flip.style.transform = "rotateY(180deg)";
       }
