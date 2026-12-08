@@ -1342,7 +1342,8 @@ function Table({
                             index === 0
                               ? 0
                               : `calc(var(--ch, 96px) * ${-overlap})`,
-                          zIndex: isHover ? 50 : isSel ? 30 : index,
+                          // Lá đã chọn giữ thứ tự chồng tự nhiên (chỉ nhô lên) để không che lá nằm giữa.
+                          zIndex: isHover ? 50 : index,
                         }}
                       >
                         {(myTurn || reactionTurn) && index === popoverIndex && (
