@@ -1108,11 +1108,10 @@ function Table({
       <section
         style={
           {
-            "--c":
-              "clamp(40px, min(6vw, calc((100dvh - 560px) / 5.05)), 110px)",
-            // Tay bài của mình to hơn các lá khác trên bàn.
+            "--c": "clamp(40px, min(6vw, calc((100dvh - 560px) / 5.3)), 110px)",
+            // Tay bài của mình và 3 chồng giữa bàn to hơn bài đối thủ.
             "--ch":
-              "clamp(46px, min(6.9vw, calc((100dvh - 560px) / 4.39)), 126px)",
+              "clamp(46px, min(6.9vw, calc((100dvh - 560px) / 4.61)), 126px)",
           } as React.CSSProperties
         }
         className="relative flex min-h-0 flex-1 flex-col justify-between gap-3 overflow-y-auto rounded-3xl [scrollbar-width:none] [&::-webkit-scrollbar]:hidden border border-emerald-950 bg-[radial-gradient(ellipse_at_center,#0f3d2e_0%,#082219_80%)] p-4 shadow-inner"
@@ -1160,7 +1159,10 @@ function Table({
           </div>
 
           <div className="flex flex-col items-center gap-6">
-            <div className="grid grid-cols-3 items-start justify-items-center gap-2 lg:gap-4">
+            <div
+              className="grid grid-cols-3 items-start justify-items-center gap-2 lg:gap-4"
+              style={{ "--c": "var(--ch)" } as React.CSSProperties}
+            >
               <div
                 className="flex w-[calc(var(--c,96px)*2)] flex-col items-center gap-1.5 text-center"
                 data-ek="draw-pile"
