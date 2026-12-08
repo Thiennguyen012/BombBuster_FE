@@ -8,6 +8,7 @@ import {
 } from "../../../lib/games/exploding-kittens/types";
 
 const TURN_CHOICES = [30000, 45000, 60000, 90000];
+const REACTION_CHOICES = [5000, 10000, 15000, 20000, 30000];
 
 /** Panel phòng chờ của Exploding Kitten: host chỉnh luật phòng, người khác chỉ xem. */
 export default function EkRoomPanel() {
@@ -80,10 +81,26 @@ export default function EkRoomPanel() {
         />
       </label>
 
-      <p className="text-sm text-slate-300">
-        Khi có người đánh bài, lần lượt từng người có 10 giây để Đồng ý hoặc
-        Nope.
-      </p>
+      <label className="flex items-center justify-between gap-3 text-sm text-slate-200">
+        <span title="Khi có người đánh bài, lần lượt từng người có bấy nhiêu thời gian để Đồng ý hoặc Nope.">
+          Thời gian Đồng ý / Nope
+        </span>
+        <select
+          className={select}
+          disabled={!isHost}
+          value={options.reactionTurnMs}
+          onChange={(event) =>
+            change({ reactionTurnMs: Number(event.target.value) })
+          }
+          aria-label="Thời gian Đồng ý / Nope mỗi người"
+        >
+          {REACTION_CHOICES.map((ms) => (
+            <option key={ms} value={ms}>
+              {ms / 1000} giây / người
+            </option>
+          ))}
+        </select>
+      </label>
       <label className="flex items-center justify-between gap-3 text-sm text-slate-200">
         <span>Thời gian mỗi lượt</span>
         <select

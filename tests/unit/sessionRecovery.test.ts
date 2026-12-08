@@ -17,6 +17,7 @@ vi.mock("../../lib/api", async (importOriginal) => {
     checkRoomSession: vi.fn(),
     leaveRoom: vi.fn(),
     disbandRoom: vi.fn(),
+    joinRoom: vi.fn(),
   };
 });
 
@@ -316,5 +317,23 @@ describe("guest session recovery", () => {
     await useGameStore.getState().createRoom("An");
     expect(readSessions()).toHaveLength(1);
     expect(useGameStore.getState().recoveryStatus).toBe("offline");
+  });
+});
+
+describe("joining a room", () => {
+  it("tells the player the room is already playing", async () => {
+    localStorage.clear();
+    sessionStorage.clear();
+    useGameStore.setState({ screen: "lobby", error: null, isLoading: false });
+    vi.mocked(api.joinRoom).mockRejectedValueOnce(
+      new api.ApiError("GAME_ALREADY_STARTED", "GAME_ALREADY_STARTED", 409),
+    );
+    await expect(
+      useGameStore.getState().joinRoom("ABC123", "An"),
+    ).rejects.toThrow();
+    expect(useGameStore.getState().error).toBe(
+      "Phòng đang chơi, vui lòng thử lại sau!",
+    );
+    expect(useGameStore.getState().screen).not.toBe("room");
   });
 });

@@ -57,6 +57,8 @@ export type EKOptions = {
   favorTimeoutMs: number;
   defuseTimeoutMs: number;
   placementTimeoutMs: number;
+  /** Thời gian suy nghĩ của mỗi người trong vòng Đồng ý/Nope. */
+  reactionTurnMs: number;
 };
 
 export type EKView = {
@@ -87,4 +89,5 @@ export const EK_DEFAULT_OPTIONS: EKOptions = {
   favorTimeoutMs: 15000,
   defuseTimeoutMs: 15000,
   placementTimeoutMs: 15000,
+  reactionTurnMs: 10000,
 };

@@ -320,6 +320,63 @@ describe("Exploding Kittens board", () => {
     expect(screen.getByText(/An thắng!/)).toBeInTheDocument();
   });
 
+  it("tells everyone when another player draws a kitten and explodes", () => {
+    vi.useFakeTimers();
+    try {
+      setup(
+        makeView({
+          turn: { playerId: "p2", turnsRemaining: 1, underAttack: false },
+          log: [{ seq: 1, type: "TURN", by: "p2" }],
+        }),
+      );
+      render(<ExplodingKittensBoard />);
+      expect(screen.queryByTestId("ek-kitten-alert")).toBeNull();
+      act(() => {
+        useGameStore.setState({
+          version: 6,
+          genericState: makeView({
+            log: [
+              { seq: 1, type: "TURN", by: "p2" },
+              { seq: 2, type: "DRAW", by: "p2" },
+              { seq: 3, type: "KITTEN_DRAWN", by: "p2" },
+              {
+                seq: 4,
+                type: "EXPLODED",
+                by: "p2",
+                kitten: "EXPLODING_KITTEN_03",
+              },
+            ],
+          }),
+        });
+      });
+      act(() => {
+        vi.advanceTimersByTime(800);
+      });
+      expect(screen.getByTestId("ek-kitten-alert")).toHaveTextContent(
+        "An đã bị con mèo!",
+      );
+      expect(screen.getByTestId("ek-seat-p2")).toHaveClass("ek-seat-boom");
+      // Có thêm mục log mới trong lúc đang báo: thông báo vẫn tự tắt đúng hạn.
+      act(() => {
+        useGameStore.setState({
+          version: 7,
+          genericState: makeView({
+            log: [
+              { seq: 1, type: "TURN", by: "p2" },
+              { seq: 5, type: "TURN", by: "p1" },
+            ],
+          }),
+        });
+      });
+      act(() => {
+        vi.advanceTimersByTime(2700);
+      });
+      expect(screen.queryByTestId("ek-kitten-alert")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("shows own hand and only counts for opponents", () => {
     setup(makeView());
     render(<ExplodingKittensBoard />);
@@ -758,6 +815,15 @@ describe("Exploding Kittens room panel and registry", () => {
     });
     expect(setRoomOptions).toHaveBeenCalledWith(
       expect.objectContaining({ turnTimeoutMs: 60000, combosEnabled: true }),
+    );
+    fireEvent.change(
+      screen.getByRole("combobox", {
+        name: "Thời gian Đồng ý / Nope mỗi người",
+      }),
+      { target: { value: "20000" } },
+    );
+    expect(setRoomOptions).toHaveBeenCalledWith(
+      expect.objectContaining({ reactionTurnMs: 20000 }),
     );
     unmount();
     useGameStore.setState({ isHost: false });

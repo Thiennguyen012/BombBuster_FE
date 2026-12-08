@@ -46,11 +46,10 @@ import GameShell, { SidePanel } from "../../ui/GameShell";
 import ExplosionOverlay from "./ExplosionOverlay";
 import EkRules from "./EkRules";
 import DrawAnimation from "./DrawAnimation";
+import KittenAlert from "./KittenAlert";
 import "./ek.css";
 
 const MAX_COMBO = 3;
-/** Mỗi người được hỏi có 10 giây (cố định, khớp BE). */
-const REACTION_TURN_MS = 10000;
 
 /** Đồng hồ đếm ngược theo giờ server (bù lệch đồng hồ client) + kích hoạt tick khi quá hạn. */
 function usePhaseClock(view: EKView, fetchGameState: () => Promise<void>) {
@@ -1143,7 +1142,7 @@ function Table({
     thinkingId && remaining !== null ? Math.ceil(remaining / 1000) : null;
   const phaseTotal =
     view.phase === "REACTION_WINDOW"
-      ? REACTION_TURN_MS
+      ? (view.options.reactionTurnMs ?? 10000)
       : view.phase === "AWAITING_FAVOR_CHOICE"
         ? view.options.favorTimeoutMs
         : view.phase === "AWAITING_DEFUSE"
@@ -1373,7 +1372,7 @@ function Table({
               {seats.left.map((p) => renderSeat(p, "left"))}
             </div>
 
-            <div className="flex flex-col items-center gap-6">
+            <div className="relative z-10 flex flex-col items-center gap-6">
               {/* Chiều cao cố định (lá + phần chữ/nút cao nhất bên dưới): chữ dưới các ô
                 xuất hiện/biến mất khi đánh bài không làm cả hàng (đang căn giữa) nhảy lên xuống. */}
               <div
@@ -1472,11 +1471,6 @@ function Table({
                       {cardName(String(lastPlay.card))}
                     </span>
                   )}
-                  {discardShown.length > 0 && (
-                    <span className="text-[11px] font-bold text-sky-300">
-                      🔍 Bấm để xem tất cả
-                    </span>
-                  )}
                 </button>
               </div>
             </div>
@@ -1527,7 +1521,9 @@ function Table({
                 </div>
                 <div className="min-w-0 w-full">
                   <div
-                    className="flex min-h-[calc(var(--ch,96px)*1.7+64px)] items-end justify-center px-4 pb-[calc(var(--ch,96px)*0.3)] pt-16"
+                    // Phần đệm trong suốt phía trên (chỗ cho nút đánh/bỏ chọn) không bắt chuột,
+                    // để không che nút ✓/✕ của ô hành động ngay phía trên; chỉ các lá mới bắt chuột.
+                    className="pointer-events-none flex min-h-[calc(var(--ch,96px)*1.7+64px)] items-end justify-center px-4 pb-[calc(var(--ch,96px)*0.3)] pt-16"
                     data-testid="ek-hand"
                     data-ek="hand"
                     style={{ "--c": "var(--ch)" } as React.CSSProperties}
@@ -1559,7 +1555,7 @@ function Table({
                         <div
                           key={id}
                           data-card-id={id}
-                          className="relative shrink-0"
+                          className="pointer-events-auto relative shrink-0"
                           onMouseEnter={() => setHoverIndex(index)}
                           onMouseLeave={() => setHoverIndex(null)}
                           onFocus={() => setHoverIndex(index)}
@@ -1801,6 +1797,8 @@ function Table({
           }}
         />
       )}
+
+      <KittenAlert view={view} nameOf={nameOf} />
 
       <CardZoomLayer />
 

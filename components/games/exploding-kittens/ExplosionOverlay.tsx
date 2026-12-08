@@ -57,7 +57,7 @@ export default function ExplosionOverlay({
       <h2 id="ek-boom-title" className="ek-boom-title">
         BÙM!
       </h2>
-      <p className="ek-boom-sub">Bạn đã bị con mèo nổ tung!</p>
+      <p className="ek-boom-sub">Bạn đã bị con mèo!</p>
       <div className="ek-boom-chips">
         {placement !== null && (
           <span>

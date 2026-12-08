@@ -21,6 +21,13 @@ import {
   selectSession,
 } from "../lib/savedSessions";
 
+/** Lỗi khi vào phòng bằng mã: hiện câu dễ hiểu thay cho mã lỗi của server. */
+const JOIN_ERRORS: Record<string, string> = {
+  GAME_ALREADY_STARTED: "Phòng đang chơi, vui lòng thử lại sau!",
+  ROOM_FULL: "Phòng đã đủ người, vui lòng thử lại sau!",
+  INVALID_NICKNAME: "Tên không hợp lệ.",
+};
+
 const realtimeChannels = new WeakMap<object, Set<string>>();
 const FALLBACK_POLL_MS = 1500;
 const CONNECTED_POLL_MS = 5000;
@@ -287,7 +294,12 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       get().startPolling("room");
       await get().fetchRoom();
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Không thể vào phòng";
+      const msg =
+        err instanceof api.ApiError && JOIN_ERRORS[err.code]
+          ? JOIN_ERRORS[err.code]
+          : err instanceof Error
+            ? err.message
+            : "Không thể vào phòng";
       set({ error: msg, isLoading: false });
       throw err;
     }

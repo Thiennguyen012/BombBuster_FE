@@ -67,7 +67,7 @@ export function CardView({
         : "border-slate-900/80"
   } ${onClick && !disabled ? "cursor-pointer hover:border-amber-300 hover:shadow-[0_0_20px_5px_rgba(251,191,36,.6)]" : ""} ${disabled ? "opacity-50 grayscale" : ""}`;
   const body = (
-    <span className="absolute inset-x-0 bottom-0 bg-black/70 px-1 py-0.5 text-center font-extrabold leading-tight text-white">
+    <span className="absolute inset-x-0 bottom-0 bg-black/70 px-1 py-0.5 text-center font-bold leading-tight text-white">
       {label}
     </span>
   );
