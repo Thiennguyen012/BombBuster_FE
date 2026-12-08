@@ -1,6 +1,12 @@
 import React from "react";
 import { describe, it, expect, beforeEach, vi } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import {
+  act,
+  render,
+  screen,
+  fireEvent,
+  waitFor,
+} from "@testing-library/react";
 import ExplodingKittensBoard from "../../components/games/exploding-kittens/ExplodingKittensBoard";
 import EkRoomPanel from "../../components/games/exploding-kittens/EkRoomPanel";
 import { useGameStore } from "../../store/gameStore";
@@ -140,6 +146,29 @@ describe("Exploding Kittens board", () => {
     render(<ExplodingKittensBoard />);
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(screen.queryByTestId("ek-boom")).toBeNull();
+  });
+
+  it("hides the card-taken toast after 5s even if the state keeps changing", () => {
+    vi.useFakeTimers();
+    try {
+      setup(
+        makeView({
+          notices: [{ type: "LOST", cardId: "CAT_2_01", to: "p2" }],
+        }),
+      );
+      render(<ExplodingKittensBoard />);
+      expect(screen.getByText(/đã lấy/)).toBeInTheDocument();
+      act(() => {
+        vi.advanceTimersByTime(1000);
+        useGameStore.setState({ version: 6, genericState: makeView() });
+      });
+      act(() => {
+        vi.advanceTimersByTime(4100);
+      });
+      expect(screen.queryByText(/đã lấy/)).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("shows own hand and only counts for opponents", () => {

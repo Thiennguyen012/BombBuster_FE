@@ -774,6 +774,14 @@ function Table({
   // Toast cho thông báo riêng (nhận / mất bài) mỗi khi state đổi.
   const noticeKey = `${version}:${view.notices.length}`;
   const lastNotice = useRef("");
+  const toastTimers = useRef(new Set<ReturnType<typeof setTimeout>>());
+  useEffect(() => {
+    const timers = toastTimers.current;
+    return () => {
+      for (const timer of timers) clearTimeout(timer);
+      timers.clear();
+    };
+  }, []);
   useEffect(() => {
     if (view.notices.length === 0 || lastNotice.current === noticeKey) return;
     lastNotice.current = noticeKey;
@@ -785,14 +793,15 @@ function Table({
           : `${nameOf(notice.to)} đã lấy "${cardName(notice.cardId)}" của bạn`,
     }));
     setToasts((current) => [...current, ...items].slice(-4));
-    const timer = setTimeout(
-      () =>
-        setToasts((current) =>
-          current.filter((t) => !items.some((i) => i.id === t.id)),
-        ),
-      5000,
-    );
-    return () => clearTimeout(timer);
+    // Hẹn giờ xoá không gắn với lần chạy effect: state đổi phiên bản trong 5 giây
+    // (rất thường xuyên) không được huỷ việc xoá, nếu không toast sẽ kẹt lại mãi.
+    const timer = setTimeout(() => {
+      toastTimers.current.delete(timer);
+      setToasts((current) =>
+        current.filter((t) => !items.some((i) => i.id === t.id)),
+      );
+    }, 5000);
+    toastTimers.current.add(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [noticeKey]);
 
