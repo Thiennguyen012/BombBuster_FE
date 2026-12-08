@@ -484,7 +484,13 @@ type Side = "top" | "left" | "right";
 function BackFan({ count, side }: { count: number; side: Side }) {
   const n = Math.min(count, 24);
   if (n <= 0) return null;
-  const step = n > 1 ? Math.min(side === "top" ? 0.46 : 0.3, 3.2 / (n - 1)) : 0;
+  const step =
+    n > 1
+      ? Math.min(
+          side === "top" ? 0.46 : 0.3,
+          (side === "top" ? 3.2 : 1.8) / (n - 1),
+        )
+      : 0;
   const w = 0.66 + (n - 1) * step; // đơn vị --c
   const h = 0.92;
   const tilt = side === "top" ? 0 : side === "left" ? 90 : -90;
@@ -1291,441 +1297,457 @@ function Table({
       }
     >
       {error && (
-        <AlertBanner
-          className="mb-3 ml-14"
-          message={ekError(error)}
-          onClose={clearError}
-          autoDismissMs={5000}
-        />
+        // Nổi trên bàn (không chiếm chỗ) để bàn chơi không bị đẩy xuống khi có lỗi.
+        <div className="fixed left-16 right-4 top-3 z-[90] mx-auto max-w-xl">
+          <AlertBanner
+            message={ekError(error)}
+            onClose={clearError}
+            autoDismissMs={5000}
+          />
+        </div>
       )}
 
-      {/* Bàn chơi */}
-      <section
-        style={
-          {
-            "--c": "clamp(40px, min(6vw, calc((100dvh - 560px) / 5.3)), 110px)",
-            // Bài úp trên tay đối thủ.
-            "--co": "calc(var(--c) * 1.25)",
-            // 3 chồng giữa bàn.
-            "--cp":
-              "clamp(46px, min(6.9vw, calc((100dvh - 560px) / 4.61)), 126px)",
-            // Tay bài của mình to nhất: ưu tiên phần chiều cao còn trống phía dưới bàn.
-            "--ch":
-              "clamp(56px, min(9vw, calc((100dvh - 470px) / 3.9)), 160px)",
-          } as React.CSSProperties
-        }
-        className="relative flex min-h-0 flex-1 flex-col justify-between gap-3 overflow-y-auto rounded-3xl [scrollbar-width:none] [&::-webkit-scrollbar]:hidden border border-emerald-950 bg-[radial-gradient(ellipse_at_center,#0f3d2e_0%,#082219_80%)] p-4 shadow-inner"
-        aria-label="Bàn chơi"
-      >
-        {/* Lượt của ai + đếm ngược, góc trên phải như Bomb Buster */}
-        <div
-          className={`absolute right-3 top-3 z-20 flex max-w-[min(300px,60%)] items-center gap-2 rounded-2xl border bg-[#0c1823]/95 py-1.5 pl-2 pr-3 ${
-            myTurn
-              ? "border-amber-400 shadow-[0_0_14px_rgba(251,191,36,.35)]"
-              : "border-slate-600"
-          }`}
-          title={turnHint}
-          aria-live="polite"
+      {/* Bàn chơi. Cỡ lá tính theo kích thước thật của khu bàn chơi (container query):
+          --u là đơn vị gốc; tổng chiều cao ≈ hàng đối thủ trên (0.83u+76) + 3 chồng giữa
+          (1.85u+96) + tay bài (2.21u+64) + lề/khoảng cách (~56px) = 4.9u + 292px. */}
+      <div className="flex min-h-0 flex-1 flex-col [container-type:size]">
+        <section
+          style={
+            {
+              "--u":
+                "clamp(44px, min(7cqw, calc((100cqh - 292px) / 4.9)), 150px)",
+              // Cỡ gốc của bàn (bài úp đối thủ dùng --co).
+              "--c": "calc(var(--u) * 0.72)",
+              // Bài úp trên tay đối thủ.
+              "--co": "calc(var(--u) * 0.9)",
+              // 3 chồng giữa bàn.
+              "--cp": "calc(var(--u) * 1.1)",
+              // Tay bài của mình to nhất.
+              "--ch": "calc(var(--u) * 1.3)",
+            } as React.CSSProperties
+          }
+          className="relative flex min-h-0 flex-1 flex-col justify-between gap-3 overflow-y-auto rounded-3xl [scrollbar-width:none] [&::-webkit-scrollbar]:hidden border border-emerald-950 bg-[radial-gradient(ellipse_at_center,#0f3d2e_0%,#082219_80%)] p-4 shadow-inner"
+          aria-label="Bàn chơi"
         >
-          {!view.finished && view.phase === "TURN_ACTION" && (
-            <TimerRing remaining={remaining} total={phaseTotal} small />
-          )}
-          <p
-            className={`min-w-0 truncate text-sm font-black ${ownsTurn ? "text-amber-300" : "text-white"}`}
-            data-testid="ek-banner"
-          >
-            {banner}
-          </p>
-        </div>
-        {seats.top.length > 0 ? (
+          {/* Lượt của ai + đếm ngược, góc trên phải như Bomb Buster */}
           <div
-            className="flex flex-wrap justify-center gap-3"
-            aria-label="Đối thủ phía trên"
+            className={`absolute right-3 top-3 z-20 flex max-w-[min(300px,60%)] items-center gap-2 rounded-2xl border bg-[#0c1823]/95 py-1.5 pl-2 pr-3 ${
+              myTurn
+                ? "border-amber-400 shadow-[0_0_14px_rgba(251,191,36,.35)]"
+                : "border-slate-600"
+            }`}
+            title={turnHint}
+            aria-live="polite"
           >
-            {seats.top.map((p) => renderSeat(p, "top"))}
-          </div>
-        ) : (
-          // Không ai ngồi phía trên: đệm bằng chiều cao tay bài để khu giữa nằm đúng tâm bàn
-          // (co lại trước tiên khi màn hình thấp).
-          <div
-            aria-hidden="true"
-            className="min-h-0 shrink basis-[calc(var(--c,96px)*1.7+64px)]"
-          />
-        )}
-
-        <div className="grid flex-1 content-center items-center gap-4 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
-          <div className="flex flex-wrap justify-center gap-3 md:flex-col md:items-start md:self-center">
-            {seats.left.map((p) => renderSeat(p, "left"))}
-          </div>
-
-          <div className="flex flex-col items-center gap-6">
-            <div
-              className="grid grid-cols-3 items-start justify-items-center gap-2 lg:gap-4"
-              style={{ "--c": "var(--cp)" } as React.CSSProperties}
+            {!view.finished && view.phase === "TURN_ACTION" && (
+              <TimerRing remaining={remaining} total={phaseTotal} small />
+            )}
+            <p
+              className={`min-w-0 truncate text-sm font-black ${ownsTurn ? "text-amber-300" : "text-white"}`}
+              data-testid="ek-banner"
             >
+              {banner}
+            </p>
+          </div>
+          {seats.top.length > 0 ? (
+            // Cao cố định (viên tên + bài úp): đối thủ hết bài / nổ không làm khu giữa xê dịch.
+            <div
+              className="flex h-[calc(var(--co,120px)*0.92+76px)] shrink-0 flex-wrap items-start justify-center gap-3"
+              aria-label="Đối thủ phía trên"
+            >
+              {seats.top.map((p) => renderSeat(p, "top"))}
+            </div>
+          ) : (
+            // Không ai ngồi phía trên: đệm bằng chiều cao tay bài để khu giữa nằm đúng tâm bàn
+            // (co lại trước tiên khi màn hình thấp).
+            <div
+              aria-hidden="true"
+              className="min-h-0 shrink basis-[calc(var(--ch,96px)*1.7+64px)]"
+            />
+          )}
+
+          {/* Hàng duy nhất cao đúng bằng khu giữa: cột đối thủ hai bên dài ra/ngắn lại theo số lá
+            cũng không đổi kích thước khu này, nên 3 ô ở giữa luôn đứng yên. */}
+          <div className="grid min-h-0 flex-1 content-center items-center gap-4 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:grid-rows-[minmax(0,1fr)]">
+            <div className="flex flex-wrap justify-center gap-3 md:flex-col md:items-start md:self-center">
+              {seats.left.map((p) => renderSeat(p, "left"))}
+            </div>
+
+            <div className="flex flex-col items-center gap-6">
+              {/* Chiều cao cố định (lá + phần chữ/nút cao nhất bên dưới): chữ dưới các ô
+                xuất hiện/biến mất khi đánh bài không làm cả hàng (đang căn giữa) nhảy lên xuống. */}
               <div
-                className="flex w-[calc(var(--c,96px)*2)] flex-col items-center gap-1.5 text-center"
-                data-ek="draw-pile"
+                className="grid h-[calc(var(--c,96px)*1.68+96px)] grid-cols-3 items-start justify-items-center gap-2 lg:gap-4"
+                style={{ "--c": "var(--cp)" } as React.CSSProperties}
               >
-                <div data-ek="pile-top" className="relative">
-                  {/* Hiệu ứng xáo: các lá úp tách sang hai bên rồi đan lại vào chồng. */}
-                  {shuffleKey > 0 && (
-                    <div
-                      key={shuffleKey}
-                      className="pointer-events-none absolute inset-0 z-10"
-                      aria-hidden="true"
-                      data-testid="ek-shuffle-fx"
+                <div
+                  className="flex w-[calc(var(--c,96px)*2)] flex-col items-center gap-1.5 text-center"
+                  data-ek="draw-pile"
+                >
+                  <div data-ek="pile-top" className="relative">
+                    {/* Hiệu ứng xáo: các lá úp tách sang hai bên rồi đan lại vào chồng. */}
+                    {shuffleKey > 0 && (
+                      <div
+                        key={shuffleKey}
+                        className="pointer-events-none absolute inset-0 z-10"
+                        aria-hidden="true"
+                        data-testid="ek-shuffle-fx"
+                      >
+                        {[0, 1, 2, 3, 4, 5].map((i) => (
+                          <div
+                            key={i}
+                            className={`absolute inset-0 ${i % 2 === 0 ? "ek-riffle-l" : "ek-riffle-r"}`}
+                            style={{ animationDelay: `${i * 70}ms` }}
+                          >
+                            <CardBack size="fluidLg" />
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                    <CardBack
+                      size="fluidLg"
+                      className="shadow-[3px_3px_0_#7f1d1d,6px_6px_0_#450a0a]"
                     >
-                      {[0, 1, 2, 3, 4, 5].map((i) => (
+                      <span className="absolute bottom-1 rounded bg-black/70 px-1.5 text-sm font-black">
+                        {view.drawCount}
+                      </span>
+                    </CardBack>
+                  </div>
+                  <span className="text-sm font-bold text-slate-200">
+                    Chồng rút · {view.drawCount} lá
+                  </span>
+                  <span className="text-xs font-bold text-orange-400">
+                    Còn {view.kittensLeft} Exploding Kitten · {odds}% nổ
+                  </span>
+                </div>
+                <ActionSlot
+                  view={view}
+                  nameOf={nameOf}
+                  myNope={myNope}
+                  onNope={() =>
+                    myNope &&
+                    react({
+                      type: "PLAY_NOPE",
+                      cardId: myNope,
+                      chainLength: chain.length,
+                    })
+                  }
+                  onPass={() =>
+                    react({
+                      type: "PASS_REACTION",
+                      chainLength: chain.length,
+                    })
+                  }
+                  linger={linger}
+                  flying={lingerFlying}
+                  waitingFavor={waitingFavor}
+                  onLanded={() => {
+                    setLinger(null);
+                    setLingerFlying(false);
+                  }}
+                />
+                <button
+                  type="button"
+                  disabled={discardShown.length === 0}
+                  onClick={() => setShowDiscard(true)}
+                  aria-label="Xem chồng bỏ"
+                  data-testid="ek-discard"
+                  className="flex w-[calc(var(--c,96px)*2)] cursor-pointer flex-col items-center gap-1.5 rounded-xl text-center transition hover:bg-white/5 disabled:cursor-default"
+                >
+                  {discardTop ? (
+                    <div data-ek="discard-top">
+                      <CardView cardId={discardTop} size="fluidLg" />
+                    </div>
+                  ) : (
+                    <div className="flex h-[calc(var(--c,96px)*1.68)] w-[calc(var(--c,96px)*1.2)] items-center justify-center rounded-lg border-2 border-dashed border-emerald-800 text-xs text-emerald-200/70">
+                      Trống
+                    </div>
+                  )}
+                  <span className="text-sm font-bold text-slate-200">
+                    Chồng bỏ ({discardShown.length})
+                  </span>
+                  {lastPlay && (
+                    <span className="text-[11px] text-slate-400">
+                      {nameOf(lastPlay.by as string | undefined)} vừa đánh{" "}
+                      {cardName(String(lastPlay.card))}
+                    </span>
+                  )}
+                  {discardShown.length > 0 && (
+                    <span className="text-[11px] font-bold text-sky-300">
+                      🔍 Bấm để xem tất cả
+                    </span>
+                  )}
+                </button>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap justify-center gap-3 md:flex-col md:items-end md:self-center">
+              {seats.right.map((p) => renderSeat(p, "right"))}
+            </div>
+          </div>
+
+          {/* Bản thân + tay bài */}
+          <div aria-label="Bài trên tay" role="region">
+            {alive ? (
+              <div className="relative flex flex-col items-center gap-3">
+                <div
+                  className="flex items-center gap-2 self-start rounded-full border border-emerald-900/80 bg-black/55 py-1 pl-1 pr-3 sm:absolute sm:bottom-3 sm:left-2 sm:z-20"
+                  data-testid="ek-self"
+                >
+                  <Avatar
+                    name={nameOf(view.you)}
+                    seat={me?.seat ?? 0}
+                    size={32}
+                  />
+                  <span className="max-w-[120px] truncate text-sm font-black">
+                    {nameOf(view.you)}
+                  </span>
+                  {thinkingId === view.you && thinkingSecs !== null && (
+                    <span
+                      className="animate-pulse rounded-full bg-fuchsia-500/20 px-2 py-0.5 text-xs font-black text-fuchsia-300"
+                      data-testid="ek-thinking"
+                    >
+                      Đang suy nghĩ… {thinkingSecs}s
+                    </span>
+                  )}
+                  <span
+                    className="flex items-center gap-1 text-sm font-black text-slate-200"
+                    title={`${hand.length} lá trên tay`}
+                    aria-label={`${hand.length} lá trên tay`}
+                  >
+                    🃏 {hand.length}
+                  </span>
+                  <span
+                    className={`flex items-center gap-1 text-sm font-black ${defuseCount > 0 ? "text-emerald-400" : "text-slate-500"}`}
+                    title={`${defuseCount} Defuse`}
+                    aria-label={`${defuseCount} Defuse`}
+                  >
+                    🔧 {defuseCount}
+                  </span>
+                </div>
+                <div className="min-w-0 w-full">
+                  <div
+                    className="flex min-h-[calc(var(--ch,96px)*1.7+64px)] items-end justify-center px-4 pb-[calc(var(--ch,96px)*0.3)] pt-16"
+                    data-testid="ek-hand"
+                    data-ek="hand"
+                    style={{ "--c": "var(--ch)" } as React.CSSProperties}
+                  >
+                    {hand.map((id, index) => {
+                      const mid = (hand.length - 1) / 2;
+                      const offset = index - mid;
+                      // Hệ số theo --c (độ rộng lá bài) để quạt bài co giãn theo màn hình.
+                      const overlap =
+                        hand.length > 8 ? 0.55 : hand.length > 5 ? 0.43 : 0.29;
+                      const isHover = hoverIndex === index;
+                      const isSel = sel.includes(id);
+                      // Lá đang trỏ vào bật lên, các lá hai bên dạt ra đúng bằng phần bị che.
+                      // Các lá kề bên dạt ra nhiều nhất rồi giảm dần theo khoảng cách (quạt không bị vỡ).
+                      const falloff =
+                        hoverIndex === null
+                          ? 0
+                          : ([0, 0.8, 0.45, 0.2][
+                              Math.abs(index - hoverIndex)
+                            ] ?? 0);
+                      const shift =
+                        hoverIndex === null || isHover
+                          ? 0
+                          : (index < hoverIndex ? -overlap : overlap) * falloff;
+                      const lift = isHover ? -0.32 : isSel ? -0.23 : 0;
+                      return (
+                        // Khung ngoài đứng yên để bắt chuột (không nhấp nháy khi lá bật lên);
+                        // hiệu ứng dịch chuyển nằm ở lớp trong.
                         <div
-                          key={i}
-                          className={`absolute inset-0 ${i % 2 === 0 ? "ek-riffle-l" : "ek-riffle-r"}`}
-                          style={{ animationDelay: `${i * 70}ms` }}
+                          key={id}
+                          data-card-id={id}
+                          className="relative shrink-0"
+                          onMouseEnter={() => setHoverIndex(index)}
+                          onMouseLeave={() => setHoverIndex(null)}
+                          onFocus={() => setHoverIndex(index)}
+                          onBlur={() => setHoverIndex(null)}
+                          style={{
+                            marginLeft:
+                              index === 0
+                                ? 0
+                                : `calc(var(--ch, 96px) * ${-overlap})`,
+                            // Lá đã chọn giữ thứ tự chồng tự nhiên (chỉ nhô lên) để không che lá nằm giữa.
+                            zIndex: isHover ? 50 : index,
+                          }}
                         >
-                          <CardBack size="fluidLg" />
+                          {(myTurn || reactionTurn) &&
+                            index === popoverIndex && (
+                              <div
+                                className="absolute left-1/2 z-[60] flex -translate-x-1/2 flex-col items-center gap-1.5 whitespace-nowrap rounded-xl border border-amber-400/60 bg-slate-950/95 px-2.5 py-2 shadow-xl"
+                                style={{
+                                  bottom: "calc(100% + var(--ch, 96px) * 0.4)",
+                                }}
+                                data-testid="ek-card-actions"
+                              >
+                                {reactionTurn ? (
+                                  <div className="flex items-center gap-2">
+                                    {single === "NOPE" ? (
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          resetSelection();
+                                          react({
+                                            type: "PLAY_NOPE",
+                                            cardId: sel[0],
+                                            chainLength: chain.length,
+                                          });
+                                        }}
+                                        aria-label="Đánh Nope"
+                                        title="Đánh Nope"
+                                        className="grid h-9 w-9 place-items-center rounded-lg bg-red-600 text-lg font-black text-white hover:brightness-110"
+                                      >
+                                        ▶
+                                      </button>
+                                    ) : (
+                                      <span className="text-xs text-slate-300">
+                                        Lúc này chỉ đánh được Nope
+                                      </span>
+                                    )}
+                                    {cancelButton}
+                                  </div>
+                                ) : picking ? (
+                                  <div className="flex items-center gap-2">
+                                    <span className="text-xs font-bold text-emerald-300">
+                                      Chọn một đối thủ trên bàn
+                                    </span>
+                                    {cancelButton}
+                                  </div>
+                                ) : canPlay ? (
+                                  <>
+                                    {needsName && (
+                                      <select
+                                        value={named}
+                                        onChange={(event) =>
+                                          setNamed(event.target.value)
+                                        }
+                                        className="rounded-lg border border-slate-600 bg-slate-800 px-2 py-1 text-xs"
+                                        aria-label="Gọi tên lá muốn lấy"
+                                      >
+                                        <option value="">
+                                          Gọi tên 1 lá...
+                                        </option>
+                                        {NAMEABLE_TYPES.map((type) => (
+                                          <option key={type} value={type}>
+                                            {cardName(type)}
+                                          </option>
+                                        ))}
+                                      </select>
+                                    )}
+                                    <div className="flex items-center gap-2">
+                                      <button
+                                        type="button"
+                                        disabled={needsName && !named}
+                                        onClick={() => play()}
+                                        aria-label={
+                                          isCombo
+                                            ? sel.length === 3
+                                              ? "Đánh bộ ba"
+                                              : "Đánh đôi"
+                                            : `Đánh ${cardName(single ?? "")}`
+                                        }
+                                        title="Đánh"
+                                        className="grid h-9 w-9 place-items-center rounded-lg bg-amber-400 text-lg font-black text-slate-950 hover:brightness-110 disabled:opacity-40"
+                                      >
+                                        ▶
+                                      </button>
+                                      {cancelButton}
+                                    </div>
+                                  </>
+                                ) : (
+                                  <div className="flex items-center gap-2">
+                                    <span className="text-xs text-slate-300">
+                                      {sel.length > 1
+                                        ? "Chọn các lá giống nhau để đánh combo"
+                                        : "Lá này không đánh được lúc này"}
+                                    </span>
+                                    {cancelButton}
+                                  </div>
+                                )}
+                              </div>
+                            )}
+                          <div
+                            className={`transition-transform duration-150 ${fresh.includes(id) ? "ek-card-new" : ""}`}
+                            style={{
+                              transform: `translateX(calc(var(--ch, 96px) * ${shift})) translateY(calc(var(--ch, 96px) * ${
+                                lift +
+                                (isHover
+                                  ? 0
+                                  : Math.min(Math.abs(offset), 6) * 0.03)
+                              })) rotate(${isHover ? 0 : offset * 2.5}deg) scale(${isHover ? 1.12 : 1})`,
+                            }}
+                          >
+                            <CardView
+                              cardId={id}
+                              size="fluid"
+                              className={hiding.includes(id) ? "opacity-0" : ""}
+                              selected={isSel}
+                              glow={
+                                view.phase === "REACTION_WINDOW" &&
+                                cardType(id) === "NOPE"
+                              }
+                              onClick={() => toggle(id)}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+                    {hand.length === 0 && (
+                      <p className="text-sm text-slate-400">Bạn hết bài.</p>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex w-full flex-col gap-2 sm:absolute sm:bottom-3 sm:right-2 sm:w-[180px]">
+                  {/* Toast nhận/mất bài: nằm ngay trên nút Rút bài, cột neo đáy nên mọc lên trên. */}
+                  {toasts.length > 0 && (
+                    <div
+                      className="pointer-events-none flex flex-col gap-1"
+                      data-testid="ek-toasts"
+                    >
+                      {toasts.map((toast) => (
+                        <div
+                          key={toast.id}
+                          role="status"
+                          className="rounded-lg bg-black/85 px-3 py-2 text-xs font-bold text-amber-200 shadow-lg"
+                        >
+                          {toast.text}
                         </div>
                       ))}
                     </div>
                   )}
-                  <CardBack
-                    size="fluidLg"
-                    className="shadow-[3px_3px_0_#7f1d1d,6px_6px_0_#450a0a]"
-                  >
-                    <span className="absolute bottom-1 rounded bg-black/70 px-1.5 text-sm font-black">
-                      {view.drawCount}
+                  {giveTo && (
+                    <span
+                      className="text-sm font-black text-amber-300"
+                      data-testid="ek-give-hint"
+                    >
+                      Chọn 1 lá bài trên tay để đưa cho {nameOf(giveTo)}
                     </span>
-                  </CardBack>
-                </div>
-                <span className="text-sm font-bold text-slate-200">
-                  Chồng rút · {view.drawCount} lá
-                </span>
-                <span className="text-xs font-bold text-orange-400">
-                  Còn {view.kittensLeft} Exploding Kitten · {odds}% nổ
-                </span>
-              </div>
-              <ActionSlot
-                view={view}
-                nameOf={nameOf}
-                myNope={myNope}
-                onNope={() =>
-                  myNope &&
-                  react({
-                    type: "PLAY_NOPE",
-                    cardId: myNope,
-                    chainLength: chain.length,
-                  })
-                }
-                onPass={() =>
-                  react({
-                    type: "PASS_REACTION",
-                    chainLength: chain.length,
-                  })
-                }
-                linger={linger}
-                flying={lingerFlying}
-                waitingFavor={waitingFavor}
-                onLanded={() => {
-                  setLinger(null);
-                  setLingerFlying(false);
-                }}
-              />
-              <button
-                type="button"
-                disabled={discardShown.length === 0}
-                onClick={() => setShowDiscard(true)}
-                aria-label="Xem chồng bỏ"
-                data-testid="ek-discard"
-                className="flex w-[calc(var(--c,96px)*2)] cursor-pointer flex-col items-center gap-1.5 rounded-xl text-center transition hover:bg-white/5 disabled:cursor-default"
-              >
-                {discardTop ? (
-                  <div data-ek="discard-top">
-                    <CardView cardId={discardTop} size="fluidLg" />
-                  </div>
-                ) : (
-                  <div className="flex h-[calc(var(--c,96px)*1.68)] w-[calc(var(--c,96px)*1.2)] items-center justify-center rounded-lg border-2 border-dashed border-emerald-800 text-xs text-emerald-200/70">
-                    Trống
-                  </div>
-                )}
-                <span className="text-sm font-bold text-slate-200">
-                  Chồng bỏ ({discardShown.length})
-                </span>
-                {lastPlay && (
-                  <span className="text-[11px] text-slate-400">
-                    {nameOf(lastPlay.by as string | undefined)} vừa đánh{" "}
-                    {cardName(String(lastPlay.card))}
-                  </span>
-                )}
-                {discardShown.length > 0 && (
-                  <span className="text-[11px] font-bold text-sky-300">
-                    🔍 Bấm để xem tất cả
-                  </span>
-                )}
-              </button>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap justify-center gap-3 md:flex-col md:items-end md:self-center">
-            {seats.right.map((p) => renderSeat(p, "right"))}
-          </div>
-        </div>
-
-        {/* Bản thân + tay bài */}
-        <div aria-label="Bài trên tay" role="region">
-          {alive ? (
-            <div className="relative flex flex-col items-center gap-3">
-              <div
-                className="flex items-center gap-2 self-start rounded-full border border-emerald-900/80 bg-black/55 py-1 pl-1 pr-3 sm:absolute sm:bottom-3 sm:left-2 sm:z-20"
-                data-testid="ek-self"
-              >
-                <Avatar
-                  name={nameOf(view.you)}
-                  seat={me?.seat ?? 0}
-                  size={32}
-                />
-                <span className="max-w-[120px] truncate text-sm font-black">
-                  {nameOf(view.you)}
-                </span>
-                {thinkingId === view.you && thinkingSecs !== null && (
-                  <span
-                    className="animate-pulse rounded-full bg-fuchsia-500/20 px-2 py-0.5 text-xs font-black text-fuchsia-300"
-                    data-testid="ek-thinking"
-                  >
-                    Đang suy nghĩ… {thinkingSecs}s
-                  </span>
-                )}
-                <span
-                  className="flex items-center gap-1 text-sm font-black text-slate-200"
-                  title={`${hand.length} lá trên tay`}
-                  aria-label={`${hand.length} lá trên tay`}
-                >
-                  🃏 {hand.length}
-                </span>
-                <span
-                  className={`flex items-center gap-1 text-sm font-black ${defuseCount > 0 ? "text-emerald-400" : "text-slate-500"}`}
-                  title={`${defuseCount} Defuse`}
-                  aria-label={`${defuseCount} Defuse`}
-                >
-                  🔧 {defuseCount}
-                </span>
-              </div>
-              <div className="min-w-0 w-full">
-                <div
-                  className="flex min-h-[calc(var(--ch,96px)*1.7+64px)] items-end justify-center px-4 pb-[calc(var(--ch,96px)*0.3)] pt-16"
-                  data-testid="ek-hand"
-                  data-ek="hand"
-                  style={{ "--c": "var(--ch)" } as React.CSSProperties}
-                >
-                  {hand.map((id, index) => {
-                    const mid = (hand.length - 1) / 2;
-                    const offset = index - mid;
-                    // Hệ số theo --c (độ rộng lá bài) để quạt bài co giãn theo màn hình.
-                    const overlap =
-                      hand.length > 8 ? 0.55 : hand.length > 5 ? 0.43 : 0.29;
-                    const isHover = hoverIndex === index;
-                    const isSel = sel.includes(id);
-                    // Lá đang trỏ vào bật lên, các lá hai bên dạt ra đúng bằng phần bị che.
-                    // Các lá kề bên dạt ra nhiều nhất rồi giảm dần theo khoảng cách (quạt không bị vỡ).
-                    const falloff =
-                      hoverIndex === null
-                        ? 0
-                        : ([0, 0.8, 0.45, 0.2][Math.abs(index - hoverIndex)] ??
-                          0);
-                    const shift =
-                      hoverIndex === null || isHover
-                        ? 0
-                        : (index < hoverIndex ? -overlap : overlap) * falloff;
-                    const lift = isHover ? -0.32 : isSel ? -0.23 : 0;
-                    return (
-                      // Khung ngoài đứng yên để bắt chuột (không nhấp nháy khi lá bật lên);
-                      // hiệu ứng dịch chuyển nằm ở lớp trong.
-                      <div
-                        key={id}
-                        data-card-id={id}
-                        className="relative shrink-0"
-                        onMouseEnter={() => setHoverIndex(index)}
-                        onMouseLeave={() => setHoverIndex(null)}
-                        onFocus={() => setHoverIndex(index)}
-                        onBlur={() => setHoverIndex(null)}
-                        style={{
-                          marginLeft:
-                            index === 0
-                              ? 0
-                              : `calc(var(--ch, 96px) * ${-overlap})`,
-                          // Lá đã chọn giữ thứ tự chồng tự nhiên (chỉ nhô lên) để không che lá nằm giữa.
-                          zIndex: isHover ? 50 : index,
-                        }}
-                      >
-                        {(myTurn || reactionTurn) && index === popoverIndex && (
-                          <div
-                            className="absolute left-1/2 z-[60] flex -translate-x-1/2 flex-col items-center gap-1.5 whitespace-nowrap rounded-xl border border-amber-400/60 bg-slate-950/95 px-2.5 py-2 shadow-xl"
-                            style={{
-                              bottom: "calc(100% + var(--ch, 96px) * 0.4)",
-                            }}
-                            data-testid="ek-card-actions"
-                          >
-                            {reactionTurn ? (
-                              <div className="flex items-center gap-2">
-                                {single === "NOPE" ? (
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      resetSelection();
-                                      react({
-                                        type: "PLAY_NOPE",
-                                        cardId: sel[0],
-                                        chainLength: chain.length,
-                                      });
-                                    }}
-                                    aria-label="Đánh Nope"
-                                    title="Đánh Nope"
-                                    className="grid h-9 w-9 place-items-center rounded-lg bg-red-600 text-lg font-black text-white hover:brightness-110"
-                                  >
-                                    ▶
-                                  </button>
-                                ) : (
-                                  <span className="text-xs text-slate-300">
-                                    Lúc này chỉ đánh được Nope
-                                  </span>
-                                )}
-                                {cancelButton}
-                              </div>
-                            ) : picking ? (
-                              <div className="flex items-center gap-2">
-                                <span className="text-xs font-bold text-emerald-300">
-                                  Chọn một đối thủ trên bàn
-                                </span>
-                                {cancelButton}
-                              </div>
-                            ) : canPlay ? (
-                              <>
-                                {needsName && (
-                                  <select
-                                    value={named}
-                                    onChange={(event) =>
-                                      setNamed(event.target.value)
-                                    }
-                                    className="rounded-lg border border-slate-600 bg-slate-800 px-2 py-1 text-xs"
-                                    aria-label="Gọi tên lá muốn lấy"
-                                  >
-                                    <option value="">Gọi tên 1 lá...</option>
-                                    {NAMEABLE_TYPES.map((type) => (
-                                      <option key={type} value={type}>
-                                        {cardName(type)}
-                                      </option>
-                                    ))}
-                                  </select>
-                                )}
-                                <div className="flex items-center gap-2">
-                                  <button
-                                    type="button"
-                                    disabled={needsName && !named}
-                                    onClick={() => play()}
-                                    aria-label={
-                                      isCombo
-                                        ? sel.length === 3
-                                          ? "Đánh bộ ba"
-                                          : "Đánh đôi"
-                                        : `Đánh ${cardName(single ?? "")}`
-                                    }
-                                    title="Đánh"
-                                    className="grid h-9 w-9 place-items-center rounded-lg bg-amber-400 text-lg font-black text-slate-950 hover:brightness-110 disabled:opacity-40"
-                                  >
-                                    ▶
-                                  </button>
-                                  {cancelButton}
-                                </div>
-                              </>
-                            ) : (
-                              <div className="flex items-center gap-2">
-                                <span className="text-xs text-slate-300">
-                                  {sel.length > 1
-                                    ? "Chọn các lá giống nhau để đánh combo"
-                                    : "Lá này không đánh được lúc này"}
-                                </span>
-                                {cancelButton}
-                              </div>
-                            )}
-                          </div>
-                        )}
-                        <div
-                          className={`transition-transform duration-150 ${fresh.includes(id) ? "ek-card-new" : ""}`}
-                          style={{
-                            transform: `translateX(calc(var(--ch, 96px) * ${shift})) translateY(calc(var(--ch, 96px) * ${
-                              lift +
-                              (isHover
-                                ? 0
-                                : Math.min(Math.abs(offset), 6) * 0.03)
-                            })) rotate(${isHover ? 0 : offset * 2.5}deg) scale(${isHover ? 1.12 : 1})`,
-                          }}
-                        >
-                          <CardView
-                            cardId={id}
-                            size="fluid"
-                            className={hiding.includes(id) ? "opacity-0" : ""}
-                            selected={isSel}
-                            glow={
-                              view.phase === "REACTION_WINDOW" &&
-                              cardType(id) === "NOPE"
-                            }
-                            onClick={() => toggle(id)}
-                          />
-                        </div>
-                      </div>
-                    );
-                  })}
-                  {hand.length === 0 && (
-                    <p className="text-sm text-slate-400">Bạn hết bài.</p>
+                  )}
+                  {myTurn && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        resetSelection();
+                        void perform({ type: "DRAW" });
+                      }}
+                      className="rounded-xl bg-orange-400 px-4 py-3 text-lg font-black text-slate-950 shadow-lg hover:brightness-110"
+                    >
+                      RÚT BÀI
+                    </button>
                   )}
                 </div>
               </div>
-
-              <div className="flex w-full flex-col gap-2 sm:absolute sm:bottom-3 sm:right-2 sm:w-[180px]">
-                {/* Toast nhận/mất bài: nằm ngay trên nút Rút bài, cột neo đáy nên mọc lên trên. */}
-                {toasts.length > 0 && (
-                  <div
-                    className="pointer-events-none flex flex-col gap-1"
-                    data-testid="ek-toasts"
-                  >
-                    {toasts.map((toast) => (
-                      <div
-                        key={toast.id}
-                        role="status"
-                        className="rounded-lg bg-black/85 px-3 py-2 text-xs font-bold text-amber-200 shadow-lg"
-                      >
-                        {toast.text}
-                      </div>
-                    ))}
-                  </div>
-                )}
-                {giveTo && (
-                  <span
-                    className="text-sm font-black text-amber-300"
-                    data-testid="ek-give-hint"
-                  >
-                    Chọn 1 lá bài trên tay để đưa cho {nameOf(giveTo)}
-                  </span>
-                )}
-                {myTurn && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      resetSelection();
-                      void perform({ type: "DRAW" });
-                    }}
-                    className="rounded-xl bg-orange-400 px-4 py-3 text-lg font-black text-slate-950 shadow-lg hover:brightness-110"
-                  >
-                    RÚT BÀI
-                  </button>
-                )}
-              </div>
-            </div>
-          ) : (
-            <p className="py-6 text-center font-bold text-slate-300">
-              💀 Bạn đã nổ — hãy ngồi xem các đối thủ tranh tài.
-            </p>
-          )}
-        </div>
-      </section>
+            ) : (
+              <p className="flex min-h-[calc(var(--ch,96px)*1.7+64px)] items-center justify-center text-center font-bold text-slate-300">
+                💀 Bạn đã nổ — hãy ngồi xem các đối thủ tranh tài.
+              </p>
+            )}
+          </div>
+        </section>
+      </div>
 
       {showDiscard && (
         <GameModal title={`Chồng bỏ (${view.discardPile.length})`} wide>
