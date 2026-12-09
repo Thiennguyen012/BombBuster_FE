@@ -46,7 +46,11 @@ import GameShell, { SidePanel } from "../../ui/GameShell";
 import ExplosionOverlay from "./ExplosionOverlay";
 import EkRules from "./EkRules";
 import DrawAnimation from "./DrawAnimation";
-import KittenAlert from "./KittenAlert";
+import KittenAlert, {
+  drawnKitten,
+  EXPLODE_DELAY_SELF_MS,
+  EXPLODE_FX_MS,
+} from "./KittenAlert";
 import { DefusePrompt, KittenPlacement } from "./DefuseScreens";
 import "./ek.css";
 
@@ -846,7 +850,7 @@ function Table({
     }
     const show = setTimeout(
       () => setBoom(true),
-      explodedAtMount.current ? 0 : 1100,
+      explodedAtMount.current ? 0 : EXPLODE_DELAY_SELF_MS + EXPLODE_FX_MS,
     );
     return () => clearTimeout(show);
   }, [exploded, boomKey]);
@@ -1426,6 +1430,7 @@ function Table({
           {/* Rút trúng Kitten (còn Defuse) / nhét Kitten lại: phủ khu giữa bàn, tay bài vẫn thấy. */}
           {defusing && (
             <DefusePrompt
+              kittenId={drawnKitten(view, view.you)}
               defuseCount={myDefuses.length}
               remaining={remaining}
               onDefuse={() => playDefuse()}
@@ -1434,6 +1439,7 @@ function Table({
           )}
           {placing && pending?.placement && (
             <KittenPlacement
+              kittenId={drawnKitten(view, view.you)}
               pileSize={pending.placement.pileSize}
               remaining={remaining}
               onPlace={(position) =>
@@ -1805,7 +1811,7 @@ function Table({
         />
       )}
 
-      <KittenAlert view={view} nameOf={nameOf} />
+      <KittenAlert view={view} nameOf={nameOf} remaining={remaining} />
 
       <CardZoomLayer />
 

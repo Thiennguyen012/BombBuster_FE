@@ -11,11 +11,13 @@ const secondsOf = (remaining: number | null) =>
  * bên dưới), hỏi dùng Defuse hay chấp nhận nổ.
  */
 export function DefusePrompt({
+  kittenId,
   defuseCount,
   remaining,
   onDefuse,
   onExplode,
 }: {
+  kittenId: string;
   defuseCount: number;
   remaining: number | null;
   onDefuse: () => void;
@@ -31,7 +33,7 @@ export function DefusePrompt({
       data-testid="ek-defuse-prompt"
     >
       <div className="ek-defuse-kitten">
-        <CardView cardId="EXPLODING_KITTEN_01" size="xl" zoomable={false} />
+        <CardView cardId={kittenId} size="xl" zoomable={false} />
       </div>
       <h2 id="ek-defuse-title" className="ek-defuse-title">
         BẠN RÚT TRÚNG MÈO NỔ!
@@ -79,10 +81,12 @@ function hintOf(spot: number, slots: number) {
  * tính từ 0 (0 = trên cùng); hiển thị cho người chơi tính từ 1.
  */
 export function KittenPlacement({
+  kittenId,
   pileSize,
   remaining,
   onPlace,
 }: {
+  kittenId: string;
   pileSize: number;
   remaining: number | null;
   onPlace: (position: number) => void;
@@ -111,11 +115,7 @@ export function KittenPlacement({
         <div className="flex flex-col items-center gap-2 text-center">
           <div className="relative h-[170px] w-[190px]">
             <div className="absolute left-2 top-3 -rotate-12">
-              <CardView
-                cardId="EXPLODING_KITTEN_01"
-                size="lg"
-                zoomable={false}
-              />
+              <CardView cardId={kittenId} size="lg" zoomable={false} />
             </div>
             <div className="absolute right-2 top-0 rotate-6 shadow-[0_0_24px_rgba(52,211,153,.45)]">
               <CardView cardId="DEFUSE_01" size="lg" zoomable={false} />

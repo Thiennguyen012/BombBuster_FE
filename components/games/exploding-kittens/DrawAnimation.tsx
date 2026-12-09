@@ -2,6 +2,7 @@
 
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { CardBack, CardView } from "./CardView";
+import { drawnKitten } from "./KittenAlert";
 import { cardName } from "../../../lib/games/exploding-kittens/cards";
 import type { EKView } from "../../../lib/games/exploding-kittens/types";
 
@@ -104,7 +105,7 @@ function useFlights(
           from: by,
           to: "pile",
           // Chỉ người nhét biết lá đó là Kitten (lá không nằm trong tay nên không cần ẩn).
-          cardId: by === view.you ? "EXPLODING_KITTEN_01" : null,
+          cardId: by === view.you ? drawnKitten(view, by) : null,
         });
       } else if (entry.type === "FAVOR_GIVEN") {
         const to = String(entry.to ?? "");

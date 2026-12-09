@@ -357,13 +357,21 @@ describe("Exploding Kittens board", () => {
           }),
         });
       });
+      // Trước hết là hiệu ứng nổ tại ghế người đó (cả bàn thấy), chưa có thông báo.
       act(() => {
         vi.advanceTimersByTime(800);
       });
-      expect(screen.getByTestId("ek-kitten-alert")).toHaveTextContent(
-        "An đã bị con mèo!",
-      );
       expect(screen.getByTestId("ek-seat-p2")).toHaveClass("ek-seat-boom");
+      expect(screen.getByTestId("ek-blast")).toHaveTextContent("BÙM!");
+      expect(screen.queryByTestId("ek-kitten-alert")).toBeNull();
+      // Nổ xong mới báo, kèm đúng lá Kitten người đó rút.
+      act(() => {
+        vi.advanceTimersByTime(1100);
+      });
+      expect(screen.queryByTestId("ek-blast")).toBeNull();
+      const alert = screen.getByTestId("ek-kitten-alert");
+      expect(alert).toHaveTextContent("AN ĐÃ BỊ CON MÈO!");
+      expect(alert.innerHTML).toContain(cardImage("EXPLODING_KITTEN_03"));
       // Có thêm mục log mới trong lúc đang báo: thông báo vẫn tự tắt đúng hạn.
       act(() => {
         useGameStore.setState({
@@ -383,6 +391,33 @@ describe("Exploding Kittens board", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("shows which kitten another player drew while they decide on Defuse", () => {
+    setup(
+      makeView({
+        phase: "AWAITING_DEFUSE",
+        turn: { playerId: "p2", turnsRemaining: 1, underAttack: false },
+        pending: { defuse: { player: "p2" } },
+        log: [
+          { seq: 1, type: "DRAW", by: "p2" },
+          {
+            seq: 2,
+            type: "KITTEN_DRAWN",
+            by: "p2",
+            kitten: "EXPLODING_KITTEN_02",
+          },
+        ],
+      }),
+    );
+    render(<ExplodingKittensBoard />);
+    const alert = screen.getByTestId("ek-kitten-alert");
+    expect(alert).toHaveTextContent("AN RÚT TRÚNG MÈO NỔ!");
+    expect(alert).toHaveTextContent(
+      "Đang chờ An quyết định có dùng Defuse hay không.",
+    );
+    expect(alert.innerHTML).toContain(cardImage("EXPLODING_KITTEN_02"));
+    expect(screen.queryByTestId("ek-defuse-prompt")).toBeNull();
   });
 
   it("animates a kitten being put back into the draw pile", () => {

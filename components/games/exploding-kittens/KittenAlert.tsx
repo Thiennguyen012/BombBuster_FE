@@ -4,34 +4,53 @@ import React, { useEffect, useRef, useState } from "react";
 import { CardView } from "./CardView";
 import type { EKView } from "../../../lib/games/exploding-kittens/types";
 
-type Alert = {
-  key: number;
-  by: string;
-  kind: "drawn" | "exploded";
-  kitten: string;
-};
+const FALLBACK_KITTEN = "EXPLODING_KITTEN_01";
 
-/** Chờ lá rút bay tới ghế rồi mới báo. */
-const ALERT_DELAY_MS = 700;
-const ALERT_MS = 2600;
-const SHAKE_MS = 1200;
+/** Lá bay từ chồng rút tới người khác (~0.7s) / tới mình, có lật cho xem (~1.7s). */
+export const EXPLODE_DELAY_OTHER_MS = 700;
+export const EXPLODE_DELAY_SELF_MS = 1700;
+/** Thời gian hiệu ứng nổ; xong mới hiện thông báo "đã bị con mèo". */
+export const EXPLODE_FX_MS = 1100;
+const EXPLODED_BANNER_MS = 2600;
+
+/** Lá Kitten mà người chơi vừa rút (theo log KITTEN_DRAWN gần nhất của họ). */
+export function drawnKitten(view: EKView, playerId: string | null | undefined) {
+  for (let i = view.log.length - 1; i >= 0; i--) {
+    const entry = view.log[i];
+    if (entry.type === "KITTEN_DRAWN" && entry.by === playerId) {
+      return typeof entry.kitten === "string" ? entry.kitten : FALLBACK_KITTEN;
+    }
+  }
+  return FALLBACK_KITTEN;
+}
+
+const anchorOf = (playerId: string, you: string) =>
+  playerId === you
+    ? document.querySelector('[data-ek="hand"]')
+    : document.querySelector(`[data-testid="ek-seat-${playerId}"]`);
+
+type Blast = { key: number; x: number; y: number };
+type Exploded = { key: number; by: string; kitten: string };
 
 /**
- * Báo cho cả bàn khi một người KHÁC rút trúng Exploding Kitten: ghế người đó rung đỏ và
- * một dải thông báo lớn hiện ra ("A bốc trúng mèo nổ!" / "A đã bị con mèo!").
- * Theo log (KITTEN_DRAWN, EXPLODED); không phát lại khi mở trang.
+ * Thông báo cho cả bàn khi có người rút trúng Exploding Kitten:
+ * - Người khác đang cân nhắc Defuse / đang nhét Kitten lại: dải thông báo đứng yên kèm đồng hồ.
+ * - Ai đó nổ (kể cả mình): hiệu ứng nổ ngay tại ghế / tay bài, xong mới báo "… đã bị con mèo!".
+ * Theo log; không phát lại khi mở trang.
  */
 export default function KittenAlert({
   view,
   nameOf,
+  remaining,
 }: {
   view: EKView;
   nameOf: (id: string | null | undefined) => string;
+  remaining: number | null;
 }) {
-  const [alert, setAlert] = useState<Alert | null>(null);
+  const [blasts, setBlasts] = useState<Blast[]>([]);
+  const [exploded, setExploded] = useState<Exploded | null>(null);
   const lastSeq = useRef<number | null>(null);
-  // Hẹn giờ không gắn với lần chạy effect: log có mục mới (vd. "đã gỡ mìn") ngay sau đó
-  // không được huỷ việc hiện/ẩn thông báo. Chỉ huỷ khi rời bàn.
+  // Hẹn giờ không gắn với lần chạy effect (log có mục mới ngay sau đó không được huỷ chúng).
   const timers = useRef(new Set<ReturnType<typeof setTimeout>>());
   useEffect(() => {
     const pending = timers.current;
@@ -56,65 +75,152 @@ export default function KittenAlert({
     }
     const fresh = view.log.filter((entry) => entry.seq > lastSeq.current!);
     lastSeq.current = Math.max(lastSeq.current, maxSeq);
-    // Một lần rút có thể sinh cả KITTEN_DRAWN lẫn EXPLODED: lấy kết quả cuối cùng.
-    let next: Alert | null = null;
     for (const entry of fresh) {
-      const by = typeof entry.by === "string" ? entry.by : null;
-      if (!by || by === view.you) continue;
-      if (entry.type === "KITTEN_DRAWN") {
-        next = {
-          key: entry.seq,
-          by,
-          kind: "drawn",
-          kitten: "EXPLODING_KITTEN_01",
-        };
-      } else if (entry.type === "EXPLODED") {
-        next = {
-          key: entry.seq,
-          by,
-          kind: "exploded",
-          kitten:
-            typeof entry.kitten === "string"
-              ? entry.kitten
-              : "EXPLODING_KITTEN_01",
-        };
+      if (entry.type !== "EXPLODED" || typeof entry.by !== "string") continue;
+      const by = entry.by;
+      const kitten =
+        typeof entry.kitten === "string" ? entry.kitten : FALLBACK_KITTEN;
+      const self = by === view.you;
+      const delay = self ? EXPLODE_DELAY_SELF_MS : EXPLODE_DELAY_OTHER_MS;
+      later(() => {
+        const rect = anchorOf(by, view.you)?.getBoundingClientRect();
+        if (rect) {
+          const blast = {
+            key: entry.seq,
+            x: rect.left + rect.width / 2,
+            y: rect.top + rect.height / 2,
+          };
+          setBlasts((current) => [...current, blast]);
+          later(
+            () =>
+              setBlasts((current) =>
+                current.filter((b) => b.key !== blast.key),
+              ),
+            EXPLODE_FX_MS,
+          );
+        }
+        const seat = anchorOf(by, view.you);
+        seat?.classList.add("ek-seat-boom");
+        later(() => seat?.classList.remove("ek-seat-boom"), EXPLODE_FX_MS);
+      }, delay);
+      // Mình nổ: màn hình "BÙM!" của bàn chơi lo phần thông báo.
+      if (!self) {
+        const banner = { key: entry.seq, by, kitten };
+        later(() => setExploded(banner), delay + EXPLODE_FX_MS);
+        later(
+          () =>
+            setExploded((current) =>
+              current?.key === banner.key ? null : current,
+            ),
+          delay + EXPLODE_FX_MS + EXPLODED_BANNER_MS,
+        );
       }
     }
-    if (!next) return;
-    const found = next;
-    later(() => {
-      setAlert(found);
-      const seat = document.querySelector(
-        `[data-testid="ek-seat-${found.by}"]`,
-      );
-      seat?.classList.add("ek-seat-boom");
-      later(() => seat?.classList.remove("ek-seat-boom"), SHAKE_MS);
-    }, ALERT_DELAY_MS);
-    later(
-      () =>
-        setAlert((current) => (current?.key === found.key ? null : current)),
-      ALERT_DELAY_MS + ALERT_MS,
-    );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [maxSeq]);
 
-  if (!alert) return null;
-  const exploded = alert.kind === "exploded";
+  // Người khác đang cân nhắc Defuse / nhét Kitten lại: dải thông báo đứng yên tới khi xong.
+  const pending = view.pending;
+  const waitingDefuse =
+    view.phase === "AWAITING_DEFUSE" &&
+    pending?.defuse?.player &&
+    pending.defuse.player !== view.you
+      ? pending.defuse.player
+      : null;
+  const waitingPlace =
+    view.phase === "AWAITING_KITTEN_PLACEMENT" &&
+    pending?.placement?.player &&
+    pending.placement.player !== view.you
+      ? pending.placement.player
+      : null;
+  const secs =
+    remaining === null ? null : Math.max(0, Math.ceil(remaining / 1000));
+
+  return (
+    <>
+      {blasts.map((blast) => (
+        <div
+          key={blast.key}
+          className="ek-blast"
+          style={{ left: blast.x, top: blast.y }}
+          aria-hidden="true"
+          data-testid="ek-blast"
+        >
+          <span className="ek-blast-flash" />
+          <span className="ek-blast-ring" />
+          {Array.from({ length: 12 }).map((_, i) => (
+            <span
+              key={i}
+              className="ek-blast-spark"
+              style={{ "--a": `${i * 30}deg` } as React.CSSProperties}
+            />
+          ))}
+          <strong className="ek-blast-text">BÙM!</strong>
+        </div>
+      ))}
+
+      {exploded ? (
+        <KittenBanner
+          key={`x${exploded.key}`}
+          tone="exploded"
+          cardId={exploded.kitten}
+          title={`${nameOf(exploded.by)} đã bị con mèo!`}
+          text="Không còn Defuse — người chơi bị loại khỏi ván."
+        />
+      ) : waitingDefuse ? (
+        <KittenBanner
+          key={`d${waitingDefuse}`}
+          tone="danger"
+          cardId={drawnKitten(view, waitingDefuse)}
+          title={`${nameOf(waitingDefuse)} rút trúng Mèo Nổ!`}
+          text={`Đang chờ ${nameOf(waitingDefuse)} quyết định có dùng Defuse hay không.`}
+          secs={secs}
+          delayed
+        />
+      ) : waitingPlace ? (
+        <KittenBanner
+          key={`p${waitingPlace}`}
+          tone="safe"
+          cardId="DEFUSE_01"
+          title={`${nameOf(waitingPlace)} đã gỡ bom!`}
+          text="Đang bí mật đặt Mèo Nổ lại vào chồng rút."
+          secs={secs}
+        />
+      ) : null}
+    </>
+  );
+}
+
+function KittenBanner({
+  tone,
+  cardId,
+  title,
+  text,
+  secs = null,
+  delayed = false,
+}: {
+  tone: "danger" | "exploded" | "safe";
+  cardId: string;
+  title: string;
+  text: string;
+  secs?: number | null;
+  /** Chờ lá rút bay tới ghế rồi mới hiện. */
+  delayed?: boolean;
+}) {
   return (
     <div
-      key={alert.key}
-      className={`ek-kitten-alert ${exploded ? "is-exploded" : ""}`}
+      className={`ek-kitten-alert is-${tone} ${delayed ? "is-delayed" : ""}`}
       role="status"
       data-testid="ek-kitten-alert"
     >
       <div className="ek-kitten-alert-card">
-        <CardView cardId={alert.kitten} size="md" zoomable={false} />
+        <CardView cardId={cardId} size="sm" zoomable={false} />
       </div>
-      <strong>
-        {exploded
-          ? `💥 ${nameOf(alert.by)} đã bị con mèo!`
-          : `💣 ${nameOf(alert.by)} bốc trúng mèo nổ!`}
-      </strong>
+      <div className="min-w-0 flex-1">
+        <strong>{title.toUpperCase()}</strong>
+        <p>{text}</p>
+      </div>
+      {secs !== null && <span className="ek-kitten-alert-timer">{secs}s</span>}
     </div>
   );
 }
