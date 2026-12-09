@@ -128,7 +128,7 @@ describe("shared voice room", () => {
   it("shows a configuration error without connecting or opening the microphone", async () => {
     const { ApiError } = await import("../../lib/api");
     mocks.session.mockRejectedValue(
-      new ApiError("Unavailable", "VOICE_NOT_CONFIGURED"),
+      new ApiError("Unavailable", "VOICE_NOT_CONFIGURED", 503),
     );
     render(<VoiceChat />);
     fireEvent.click(screen.getByRole("button", { name: "Vào voice" }));
@@ -175,16 +175,28 @@ describe("shared voice room", () => {
   it("plays incoming audio and detaches it when the participant leaves", async () => {
     const audio = document.createElement("audio");
     audio.play = vi.fn().mockResolvedValue(undefined);
-    const track = { kind: "audio", attach: vi.fn(() => audio), detach: vi.fn(() => [audio]) };
+    const track = {
+      kind: "audio",
+      attach: vi.fn(() => audio),
+      detach: vi.fn(() => [audio]),
+    };
     render(<VoiceChat />);
     fireEvent.click(screen.getByRole("button", { name: "Vào voice" }));
     await screen.findByText("Voice · 1 người");
-    act(() => (mocks.room!.listeners.track as unknown as (track: unknown) => void)(track));
+    act(() =>
+      (mocks.room!.listeners.track as unknown as (track: unknown) => void)(
+        track,
+      ),
+    );
     expect(audio.isConnected).toBe(true);
     expect(audio.play).toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Tắt tai nghe" }));
     expect(audio.muted).toBe(true);
-    act(() => (mocks.room!.listeners.untrack as unknown as (track: unknown) => void)(track));
+    act(() =>
+      (mocks.room!.listeners.untrack as unknown as (track: unknown) => void)(
+        track,
+      ),
+    );
     expect(audio.isConnected).toBe(false);
   });
 });

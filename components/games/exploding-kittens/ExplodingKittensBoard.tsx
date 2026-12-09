@@ -47,6 +47,7 @@ import ExplosionOverlay from "./ExplosionOverlay";
 import EkRules from "./EkRules";
 import DrawAnimation from "./DrawAnimation";
 import KittenAlert from "./KittenAlert";
+import { DefusePrompt, KittenPlacement } from "./DefuseScreens";
 import "./ek.css";
 
 const MAX_COMBO = 3;
@@ -83,31 +84,6 @@ function usePhaseClock(view: EKView, fetchGameState: () => Promise<void>) {
   return { remaining };
 }
 
-function TimerBar({
-  remaining,
-  total,
-}: {
-  remaining: number | null;
-  total: number;
-}) {
-  if (remaining === null) return null;
-  const pct = Math.max(0, Math.min(100, (remaining / total) * 100));
-  return (
-    <div
-      className="h-1.5 w-full overflow-hidden rounded-full bg-slate-700"
-      role="progressbar"
-      aria-valuenow={Math.ceil(remaining / 1000)}
-      aria-valuemin={0}
-      aria-label="Thời gian còn lại"
-    >
-      <div
-        className={`h-full transition-[width] duration-200 ${pct < 30 ? "bg-red-500" : "bg-amber-400"}`}
-        style={{ width: `${pct}%` }}
-      />
-    </div>
-  );
-}
-
 function Modal({
   title,
   children,
@@ -121,76 +97,6 @@ function Modal({
     <GameModal title={title} tone={tone}>
       {children}
     </GameModal>
-  );
-}
-
-function PlacementPrompt({
-  pileSize,
-  remaining,
-  total,
-  onPlace,
-}: {
-  pileSize: number;
-  remaining: number | null;
-  total: number;
-  onPlace: (position: number) => void;
-}) {
-  const [position, setPosition] = useState(0);
-  const label =
-    position === 0
-      ? "Trên cùng (người sau rút ngay!)"
-      : position === pileSize
-        ? "Dưới cùng"
-        : `Sâu ${position} lá`;
-  return (
-    <Modal title="Nhét Exploding Kitten trở lại chồng bài" tone="emerald">
-      <p className="mb-3 text-sm text-slate-300">
-        Chồng bài còn {pileSize} lá. Chỉ bạn biết vị trí này.
-      </p>
-      <input
-        type="range"
-        min={0}
-        max={pileSize}
-        value={position}
-        onChange={(event) => setPosition(Number(event.target.value))}
-        className="w-full accent-amber-400"
-        aria-label="Vị trí đặt Exploding Kitten"
-      />
-      <p className="mt-2 font-bold text-amber-300">{label}</p>
-      <div className="mt-4 flex justify-center gap-2">
-        <button
-          type="button"
-          className="rounded-lg bg-slate-700 px-3 py-2 text-sm font-bold hover:bg-slate-600"
-          onClick={() => setPosition(0)}
-        >
-          Trên cùng
-        </button>
-        <button
-          type="button"
-          className="rounded-lg bg-slate-700 px-3 py-2 text-sm font-bold hover:bg-slate-600"
-          onClick={() => setPosition(pileSize)}
-        >
-          Dưới cùng
-        </button>
-        <button
-          type="button"
-          className="rounded-lg bg-slate-700 px-3 py-2 text-sm font-bold hover:bg-slate-600"
-          onClick={() => onPlace(Math.floor(Math.random() * (pileSize + 1)))}
-        >
-          Ngẫu nhiên
-        </button>
-      </div>
-      <button
-        type="button"
-        className="mt-4 w-full rounded-xl bg-emerald-500 px-4 py-3 font-black text-slate-950 hover:brightness-110"
-        onClick={() => onPlace(position)}
-      >
-        ĐẶT Ở ĐÂY
-      </button>
-      <div className="mt-3">
-        <TimerBar remaining={remaining} total={total} />
-      </div>
-    </Modal>
   );
 }
 
@@ -1074,6 +980,18 @@ function Table({
       ? pending.favor.to
       : null;
 
+  // Mình vừa rút trúng Kitten (còn Defuse) / đang chọn chỗ nhét Kitten lại.
+  const defusing =
+    view.phase === "AWAITING_DEFUSE" && pending?.defuse?.player === view.you;
+  const placing =
+    view.phase === "AWAITING_KITTEN_PLACEMENT" &&
+    pending?.placement?.player === view.you;
+  const myDefuses = view.hand.filter((id) => cardType(id) === "DEFUSE");
+  const playDefuse = (cardId?: string) => {
+    const id = cardId ?? myDefuses[0];
+    if (id) void perform({ type: "USE_DEFUSE", cardId: id });
+  };
+
   const selIdx = hand
     .map((id, i) => (sel.includes(id) ? i : -1))
     .filter((i) => i >= 0);
@@ -1083,6 +1001,11 @@ function Table({
 
   const toggle = (id: string) => {
     clearError();
+    if (defusing) {
+      if (cardType(id) === "DEFUSE") playDefuse(id);
+      return;
+    }
+    if (placing) return;
     if (giveTo) {
       void perform({ type: "GIVE_FAVOR_CARD", cardId: id });
       return;
@@ -1500,6 +1423,25 @@ function Table({
             </div>
           </div>
 
+          {/* Rút trúng Kitten (còn Defuse) / nhét Kitten lại: phủ khu giữa bàn, tay bài vẫn thấy. */}
+          {defusing && (
+            <DefusePrompt
+              defuseCount={myDefuses.length}
+              remaining={remaining}
+              onDefuse={() => playDefuse()}
+              onExplode={() => void perform({ type: "USE_DEFUSE" })}
+            />
+          )}
+          {placing && pending?.placement && (
+            <KittenPlacement
+              pileSize={pending.placement.pileSize}
+              remaining={remaining}
+              onPlace={(position) =>
+                void perform({ type: "PLACE_KITTEN", position })
+              }
+            />
+          )}
+
           {/* Bản thân + tay bài */}
           <div aria-label="Bài trên tay" role="region">
             {alive ? (
@@ -1698,11 +1640,19 @@ function Table({
                             <CardView
                               cardId={id}
                               size="fluid"
-                              className={hiding.includes(id) ? "opacity-0" : ""}
+                              className={
+                                hiding.includes(id)
+                                  ? "opacity-0"
+                                  : placing ||
+                                      (defusing && cardType(id) !== "DEFUSE")
+                                    ? "opacity-40 saturate-50"
+                                    : ""
+                              }
                               selected={isSel}
                               glow={
-                                view.phase === "REACTION_WINDOW" &&
-                                cardType(id) === "NOPE"
+                                (view.phase === "REACTION_WINDOW" &&
+                                  cardType(id) === "NOPE") ||
+                                (defusing && cardType(id) === "DEFUSE")
                               }
                               onClick={() => toggle(id)}
                             />
@@ -1733,6 +1683,15 @@ function Table({
                         </div>
                       ))}
                     </div>
+                  )}
+                  {(defusing || placing) && (
+                    <span
+                      className="text-xs text-slate-300"
+                      data-testid="ek-hand-locked"
+                    >
+                      Lượt của bạn kết thúc ngay khi đặt xong Mèo Nổ. Bài trên
+                      tay tạm khoá.
+                    </span>
                   )}
                   {giveTo && (
                     <span
@@ -1857,51 +1816,6 @@ function Table({
       />
 
       {/* Hộp thoại theo phase */}
-      {view.phase === "AWAITING_DEFUSE" &&
-        pending?.defuse?.player === view.you && (
-          <Modal title="💥 Bạn rút trúng Exploding Kitten!" tone="red">
-            <div className="mb-3 flex justify-center">
-              <CardView cardId="EXPLODING_KITTEN_01" size="lg" />
-            </div>
-            <div className="flex gap-2">
-              <button
-                type="button"
-                className="flex-1 rounded-xl bg-emerald-500 px-4 py-3 font-black text-slate-950 hover:brightness-110"
-                onClick={() => {
-                  const defuse = view.hand.find(
-                    (id) => cardType(id) === "DEFUSE",
-                  );
-                  if (defuse)
-                    void perform({ type: "USE_DEFUSE", cardId: defuse });
-                }}
-              >
-                DÙNG DEFUSE
-              </button>
-              <button
-                type="button"
-                className="rounded-xl bg-red-700 px-4 py-3 font-bold hover:bg-red-600"
-                onClick={() => void perform({ type: "USE_DEFUSE" })}
-              >
-                Chấp nhận nổ
-              </button>
-            </div>
-            <div className="mt-3">
-              <TimerBar remaining={remaining} total={phaseTotal} />
-            </div>
-          </Modal>
-        )}
-      {view.phase === "AWAITING_KITTEN_PLACEMENT" &&
-        pending?.placement?.player === view.you && (
-          <PlacementPrompt
-            pileSize={pending.placement.pileSize}
-            remaining={remaining}
-            total={phaseTotal}
-            onPlace={(position) =>
-              void perform({ type: "PLACE_KITTEN", position })
-            }
-          />
-        )}
-
       {confirmLeave && !view.finished && (
         <ConfirmLeaveDialog
           message={
@@ -1966,9 +1880,6 @@ function Table({
               onClick={() => returnToRoom()}
             >
               VỀ PHÒNG CHỜ
-            </button>
-            <button type="button" onClick={() => void leaveRoom()}>
-              Rời phòng
             </button>
           </div>
         </Modal>

@@ -316,9 +316,16 @@ describe("Exploding Kittens board", () => {
     render(<ExplodingKittensBoard />);
     await screen.findByTestId("ek-boom");
     expect(screen.queryByText(/thắng!/)).toBeNull();
+    // Hết ván: màn hình nổ chỉ có nút xem kết quả.
+    expect(screen.queryByRole("button", { name: "Rời phòng" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Xem kết quả" }));
     expect(screen.queryByTestId("ek-boom")).toBeNull();
     expect(screen.getByText(/An thắng!/)).toBeInTheDocument();
+    // Bảng xếp hạng chỉ có nút về phòng chờ.
+    expect(
+      screen.getByRole("button", { name: "VỀ PHÒNG CHỜ" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Rời phòng" })).toBeNull();
   });
 
   it("tells everyone when another player draws a kitten and explodes", () => {
@@ -723,11 +730,29 @@ describe("Exploding Kittens board", () => {
       }),
     );
     render(<ExplodingKittensBoard />);
-    fireEvent.click(screen.getByRole("button", { name: "DÙNG DEFUSE" }));
+    const prompt = screen.getByTestId("ek-defuse-prompt");
+    expect(prompt).toHaveTextContent("BẠN RÚT TRÚNG MÈO NỔ!");
+    expect(prompt).toHaveTextContent("Bạn đang có 1 Defuse");
+    expect(screen.getByTestId("ek-hand-locked")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Có · dùng Defuse" }));
     expect(perform).toHaveBeenCalledWith({
       type: "USE_DEFUSE",
       cardId: "DEFUSE_01",
     });
+    perform.mockClear();
+    // Bấm thẳng vào lá Defuse trên tay cũng là dùng Defuse; lá khác thì không làm gì.
+    fireEvent.click(screen.getByRole("button", { name: "Attack" }));
+    expect(perform).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Defuse" }));
+    expect(perform).toHaveBeenCalledWith({
+      type: "USE_DEFUSE",
+      cardId: "DEFUSE_01",
+    });
+    perform.mockClear();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Không · chấp nhận nổ" }),
+    );
+    expect(perform).toHaveBeenCalledWith({ type: "USE_DEFUSE" });
   });
 
   it("places the kitten at the chosen depth", () => {
@@ -738,12 +763,27 @@ describe("Exploding Kittens board", () => {
       }),
     );
     render(<ExplodingKittensBoard />);
+    expect(screen.getByTestId("ek-kitten-placement")).toHaveTextContent(
+      "ĐÃ GỠ BOM!",
+    );
+    // 10 lá trong chồng -> 11 chỗ có thể nhét.
+    expect(screen.getByTestId("ek-place-hint")).toHaveTextContent(
+      "vị trí #1 / 11",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Thứ 3" }));
+    expect(screen.getByTestId("ek-place-hint")).toHaveTextContent(
+      "vị trí #3 / 11",
+    );
     fireEvent.click(screen.getByRole("button", { name: "Dưới cùng" }));
-    fireEvent.click(screen.getByRole("button", { name: "ĐẶT Ở ĐÂY" }));
+    fireEvent.click(screen.getByRole("button", { name: "Đặt vào vị trí #11" }));
     expect(perform).toHaveBeenCalledWith({
       type: "PLACE_KITTEN",
       position: 10,
     });
+    // Bài trên tay bị khoá khi đang đặt.
+    perform.mockClear();
+    fireEvent.click(screen.getByRole("button", { name: "Attack" }));
+    expect(perform).not.toHaveBeenCalled();
   });
 
   it("lets the favor giver click a hand card directly (no modal)", () => {

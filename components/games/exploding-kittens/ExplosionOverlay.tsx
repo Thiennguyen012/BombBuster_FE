@@ -77,9 +77,12 @@ export default function ExplosionOverlay({
         >
           {finished ? "Xem kết quả" : "Xem tiếp (khán giả)"}
         </button>
-        <button type="button" onClick={onLeave}>
-          Rời phòng
-        </button>
+        {/* Hết ván: chỉ đi tiếp tới bảng xếp hạng (từ đó về phòng chờ), không thoát ở đây. */}
+        {!finished && (
+          <button type="button" onClick={onLeave}>
+            Rời phòng
+          </button>
+        )}
       </div>
     </div>
   );
