@@ -10,10 +10,12 @@ import type { EKView } from "../../../lib/games/exploding-kittens/types";
  * - draw: lá từ chồng rút tới người rút (mình rút thì lật mặt cho xem rồi về tay).
  * - move: lá chuyển giữa hai người (đánh đôi/ba lấy bài, đưa bài cho Favor).
  * - miss: đánh ba gọi tên nhưng đối phương không có -> bong bóng "Không có".
+ * - place: dùng Defuse xong nhét Exploding Kitten lại vào chồng rút (người nhét thấy mặt lá
+ *   rồi úp lại; người khác chỉ thấy lá úp, vị trí vẫn bí mật).
  */
 type Flight = {
   id: number;
-  kind: "draw" | "move" | "miss";
+  kind: "draw" | "move" | "miss" | "place";
   from: string; // "pile" hoặc id người chơi
   to: string;
   /** Lá thật (chỉ khi mình là người nhận); null = lá úp. */
@@ -95,6 +97,15 @@ function useFlights(
               : "Không có bài!",
           });
         }
+      } else if (entry.type === "KITTEN_PLACED") {
+        next.push({
+          id: entry.seq,
+          kind: "place",
+          from: by,
+          to: "pile",
+          // Chỉ người nhét biết lá đó là Kitten (lá không nằm trong tay nên không cần ẩn).
+          cardId: by === view.you ? "EXPLODING_KITTEN_01" : null,
+        });
       } else if (entry.type === "FAVOR_GIVEN") {
         const to = String(entry.to ?? "");
         next.push({
@@ -163,9 +174,10 @@ function FlyingCard({
     const el = ref.current;
     const flip = inner.current;
     const from = anchorOf(flight.from, you)?.getBoundingClientRect();
-    const target = flight.cardId
-      ? document.querySelector(`[data-card-id="${flight.cardId}"]`)
-      : anchorOf(flight.to, you);
+    const target =
+      flight.cardId && flight.kind !== "place"
+        ? document.querySelector(`[data-card-id="${flight.cardId}"]`)
+        : anchorOf(flight.to, you);
     const to = target?.getBoundingClientRect();
     if (
       !el ||
@@ -190,7 +202,50 @@ function FlyingCard({
     // Lá về tay mình đáp đúng cỡ lá trên tay (tay bài to hơn lá bay).
     const land = mine && to.width > 0 ? to.width / w : 1;
     const animations: Animation[] = [];
-    if (flight.kind === "draw" && mine) {
+    if (flight.kind === "place") {
+      // Nhét Kitten lại: nhấc lên, (người nhét: lật úp lại), bay vào chồng rút rồi lẫn vào chồng.
+      const pileScale = to.width > 0 ? to.width / w : 1;
+      if (mine) flip.style.transform = "rotateY(180deg)";
+      animations.push(
+        el.animate(
+          [
+            { transform: "translate(0,0) scale(0.7)", opacity: 0.6 },
+            {
+              transform: `translate(${dx * 0.3}px, ${dy * 0.3 - 70}px) scale(1.3) rotate(-8deg)`,
+              opacity: 1,
+              offset: 0.35,
+            },
+            {
+              transform: `translate(${dx}px, ${dy}px) scale(${pileScale}) rotate(0deg)`,
+              opacity: 1,
+              offset: 0.85,
+            },
+            {
+              transform: `translate(${dx}px, ${dy}px) scale(${pileScale}) rotate(0deg)`,
+              opacity: 0,
+            },
+          ],
+          {
+            duration: 1400,
+            easing: "cubic-bezier(.3,.7,.3,1)",
+            fill: "forwards",
+          },
+        ),
+      );
+      if (mine) {
+        animations.push(
+          flip.animate(
+            [
+              { transform: "rotateY(180deg)" },
+              { transform: "rotateY(180deg)", offset: 0.3 },
+              { transform: "rotateY(0deg)", offset: 0.6 },
+              { transform: "rotateY(0deg)" },
+            ],
+            { duration: 1400, easing: "ease-in-out", fill: "forwards" },
+          ),
+        );
+      }
+    } else if (flight.kind === "draw" && mine) {
       // Rút: 0-18% nhấc lên · 18-48% lật · 48-68% giữ cho xem · 68-100% bay về tay.
       animations.push(
         el.animate(
@@ -251,7 +306,21 @@ function FlyingCard({
       );
     }
     const main = animations[0];
-    main.onfinish = onDone;
+    main.onfinish = () => {
+      // Chồng rút nhún nhẹ khi lá được nhét vào.
+      const pile = flight.kind === "place" ? anchorOf("pile", you) : null;
+      if (pile && typeof pile.animate === "function") {
+        pile.animate(
+          [
+            { transform: "none" },
+            { transform: "translateY(6px) scale(0.96, 1.03)", offset: 0.4 },
+            { transform: "none" },
+          ],
+          { duration: 360, easing: "ease-out" },
+        );
+      }
+      onDone();
+    };
     main.oncancel = onDone;
     return () => animations.forEach((a) => a.cancel());
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -378,6 +378,46 @@ describe("Exploding Kittens board", () => {
     }
   });
 
+  it("animates a kitten being put back into the draw pile", () => {
+    const original = Element.prototype.animate;
+    // jsdom không có Web Animations: giả lập để hiệu ứng được dựng ra.
+    Element.prototype.animate = vi.fn(
+      () =>
+        ({
+          cancel: vi.fn(),
+          onfinish: null,
+          oncancel: null,
+        }) as unknown as Animation,
+    );
+    try {
+      setup(
+        makeView({
+          turn: { playerId: "p2", turnsRemaining: 1, underAttack: false },
+          log: [{ seq: 1, type: "DEFUSED", by: "p2" }],
+        }),
+      );
+      render(<ExplodingKittensBoard />);
+      expect(screen.queryByTestId("ek-flight-place")).toBeNull();
+      act(() => {
+        useGameStore.setState({
+          version: 6,
+          genericState: makeView({
+            turn: { playerId: "p2", turnsRemaining: 1, underAttack: false },
+            log: [
+              { seq: 1, type: "DEFUSED", by: "p2" },
+              { seq: 2, type: "KITTEN_PLACED", by: "p2" },
+            ],
+          }),
+        });
+      });
+      const flight = screen.getByTestId("ek-flight-place");
+      // Người khác chỉ thấy lá úp: không lộ mặt Exploding Kitten.
+      expect(flight).not.toHaveTextContent("Exploding Kitten");
+    } finally {
+      Element.prototype.animate = original;
+    }
+  });
+
   it("shows own hand and only counts for opponents", () => {
     setup(makeView());
     render(<ExplodingKittensBoard />);
