@@ -6,7 +6,9 @@ import React, {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
+import { createPortal } from "react-dom";
 import { useGameStore } from "../../../store/gameStore";
 import type { DisconnectedPlayer } from "../../../types/game";
 import {
@@ -52,7 +54,7 @@ import KittenAlert, {
   EXPLODE_FX_MS,
 } from "./KittenAlert";
 import { DefusePrompt, KittenPlacement } from "./DefuseScreens";
-import { FuseTimer, RingTimer } from "./Fuse";
+import { RingTimer } from "./Fuse";
 import { IconCards, IconCheck, IconDefuse, IconPlay, IconX } from "./icons";
 import "./ek.css";
 
@@ -192,6 +194,23 @@ function SlotCard({
  * (nằm ngang, chồng lên lá trước). Người đang được hỏi bấm Đồng ý hoặc đánh Nope; hết vòng
  * không ai Nope thì hiệu ứng được áp dụng.
  */
+const PHONE_QUERY = "(orientation: landscape) and (max-height: 540px)";
+/** Đang ở bố cục điện thoại xoay ngang (cùng điều kiện với biến thể `phone:` của Tailwind). */
+function usePhoneLayout() {
+  return useSyncExternalStore(
+    (onChange) => {
+      if (typeof window.matchMedia !== "function") return () => {};
+      const query = window.matchMedia(PHONE_QUERY);
+      query.addEventListener("change", onChange);
+      return () => query.removeEventListener("change", onChange);
+    },
+    () =>
+      typeof window.matchMedia === "function" &&
+      window.matchMedia(PHONE_QUERY).matches,
+    () => false,
+  );
+}
+
 function ActionSlot({
   view,
   nameOf,
@@ -230,6 +249,7 @@ function ActionSlot({
   const cancelled = chain.length % 2 === 1;
   const mine = action?.by === view.you;
   const myTurnToAct = !!live && responder === view.you;
+  const phone = usePhoneLayout();
   // Hết thời gian nằm lại: cả cụm lá bay xuống chồng bỏ rồi mới rời ô.
   const flyRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -263,6 +283,68 @@ function ActionSlot({
   }, [flying]);
   const cards = action?.cardIds ?? [];
   const mid = (cards.length - 1) / 2;
+  // Điện thoại: render ra body (portal) để `fixed` bám mép màn hình, không bị khung cha có
+  // translate giữ lại.
+  const reaction = action ? (
+    <div
+      // Điện thoại: thành bảng nổi sát cạnh phải, ngay trên nút Rút bài (không đè lên các chồng bài).
+      className="flex w-full flex-col items-center gap-1 text-center phone:fixed phone:bottom-[64px] phone:right-[max(10px,env(safe-area-inset-right))] phone:z-30 phone:w-[180px] phone:rounded-xl phone:border phone:border-white/10 phone:bg-[#111916]/95 phone:p-2 phone:shadow-xl"
+      data-testid="ek-reaction"
+    >
+      <p className="text-xs font-medium leading-snug text-slate-200">
+        {mine ? "Bạn" : nameOf(action.by)} đánh{" "}
+        <span className="font-semibold text-white">
+          {action.kind === "COMBO"
+            ? `${action.cardIds.length}× ${cardName(action.card)}`
+            : cardName(action.card)}
+        </span>
+        {action.target ? ` lên ${nameOf(action.target)}` : ""}
+      </p>
+      {done && waitingFavor ? (
+        <p
+          className="text-[11px] text-slate-300"
+          data-testid="ek-reaction-done"
+        >
+          Chờ {nameOf(waitingFavor)} đưa bài…
+        </p>
+      ) : done ? (
+        <p
+          className={`flex items-center gap-1 text-xs font-medium ${cancelled ? "text-[#f2777a]" : "text-[#4cc38a]"}`}
+          data-testid="ek-reaction-done"
+        >
+          {cancelled ? <IconX size={14} /> : <IconCheck size={14} />}
+          {cancelled ? "Đã bị Nope" : "Đã áp dụng"}
+        </p>
+      ) : myTurnToAct ? (
+        <div className="flex gap-2">
+          {myNope && (
+            <button
+              type="button"
+              onClick={onNope}
+              aria-label="NOPE!"
+              title="Nope"
+              className="grid h-11 w-11 place-items-center rounded-[10px] bg-[#e5484d] text-white transition-[filter] duration-150 hover:brightness-110"
+            >
+              <IconX size={20} strokeWidth={2} />
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onPass}
+            aria-label="Đồng ý"
+            title="Đồng ý"
+            className="grid h-11 w-11 place-items-center rounded-[10px] bg-[#4cc38a] text-[#0b1a13] transition-[filter] duration-150 hover:brightness-110"
+          >
+            <IconCheck size={20} strokeWidth={2} />
+          </button>
+        </div>
+      ) : (
+        <p className="text-xs text-slate-400">
+          {responder ? `Chờ ${nameOf(responder)}…` : "Đang áp dụng…"}
+        </p>
+      )}
+    </div>
+  ) : null;
   return (
     <div
       className="relative flex w-[calc(var(--c,96px)*2)] flex-col items-center gap-1.5 phone:w-[calc(var(--c,96px)*1.75)] phone:gap-1"
@@ -283,6 +365,17 @@ function ActionSlot({
             Hành động
           </span>
         )}
+        {/* Đếm ngược thời gian Đồng ý / Nope: vòng nhỏ gắn ở góc ô hành động. */}
+        {action &&
+          !done &&
+          view.phase === "REACTION_WINDOW" &&
+          remaining !== null && (
+            <RingTimer
+              remaining={remaining}
+              total={total}
+              className="absolute -right-3 -top-3 z-10 rounded-full bg-[#0d1512] shadow-md shadow-black/40"
+            />
+          )}
         <div ref={flyRef} className="absolute inset-0" style={{ zIndex: 5 }}>
           {action &&
             cards.map((id, index) => (
@@ -309,71 +402,11 @@ function ActionSlot({
         </div>
       </div>
       {action ? (
-        <div
-          // Điện thoại: thành bảng nổi cạnh ô hành động (đè lên chồng bỏ) cho đỡ tốn chiều cao.
-          className="flex w-full flex-col items-center gap-1 text-center phone:absolute phone:left-[calc(100%-6px)] phone:top-1/2 phone:z-30 phone:w-[176px] phone:-translate-y-1/2 phone:rounded-xl phone:border phone:border-white/10 phone:bg-[#111916]/95 phone:p-2 phone:shadow-xl"
-          data-testid="ek-reaction"
-        >
-          <p className="text-xs font-medium leading-snug text-slate-200">
-            {mine ? "Bạn" : nameOf(action.by)} đánh{" "}
-            <span className="font-semibold text-white">
-              {action.kind === "COMBO"
-                ? `${action.cardIds.length}× ${cardName(action.card)}`
-                : cardName(action.card)}
-            </span>
-            {action.target ? ` lên ${nameOf(action.target)}` : ""}
-          </p>
-          {done && waitingFavor ? (
-            <p
-              className="text-[11px] text-slate-300"
-              data-testid="ek-reaction-done"
-            >
-              Chờ {nameOf(waitingFavor)} đưa bài…
-            </p>
-          ) : done ? (
-            <p
-              className={`flex items-center gap-1 text-xs font-medium ${cancelled ? "text-[#f2777a]" : "text-[#4cc38a]"}`}
-              data-testid="ek-reaction-done"
-            >
-              {cancelled ? <IconX size={14} /> : <IconCheck size={14} />}
-              {cancelled ? "Đã bị Nope" : "Đã áp dụng"}
-            </p>
-          ) : myTurnToAct ? (
-            <div className="flex gap-2">
-              {myNope && (
-                <button
-                  type="button"
-                  onClick={onNope}
-                  aria-label="NOPE!"
-                  title="Nope"
-                  className="grid h-11 w-11 place-items-center rounded-[10px] bg-[#e5484d] text-white transition-[filter] duration-150 hover:brightness-110"
-                >
-                  <IconX size={20} strokeWidth={2} />
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={onPass}
-                aria-label="Đồng ý"
-                title="Đồng ý"
-                className="grid h-11 w-11 place-items-center rounded-[10px] bg-[#4cc38a] text-[#0b1a13] transition-[filter] duration-150 hover:brightness-110"
-              >
-                <IconCheck size={20} strokeWidth={2} />
-              </button>
-            </div>
-          ) : (
-            <p className="text-xs text-slate-400">
-              {responder ? `Chờ ${nameOf(responder)}…` : "Đang áp dụng…"}
-            </p>
-          )}
-          {!done && view.phase === "REACTION_WINDOW" && remaining !== null && (
-            <FuseTimer
-              remaining={remaining}
-              total={total}
-              className="w-full max-w-[150px]"
-            />
-          )}
-        </div>
+        phone ? (
+          createPortal(reaction, document.body)
+        ) : (
+          reaction
+        )
       ) : (
         <span className="text-xs font-medium text-slate-400 phone:hidden">
           Hành động hiện tại
@@ -1194,7 +1227,7 @@ function Table({
           (1.85u+96) + tay bài (2.21u+64) + lề/khoảng cách (~56px) = 4.9u + 292px. */}
       <div className="flex min-h-0 flex-1 flex-col [container-type:size]">
         <section
-          className="ek-table relative flex min-h-0 flex-1 flex-col justify-between gap-3 overflow-y-auto rounded-3xl [scrollbar-width:none] [&::-webkit-scrollbar]:hidden border border-white/5 bg-[#0f2a20] p-4 phone:gap-1 phone:rounded-2xl phone:p-1.5"
+          className="ek-table relative flex min-h-0 flex-1 flex-col justify-between gap-3 overflow-y-auto rounded-3xl [scrollbar-width:none] [&::-webkit-scrollbar]:hidden border border-white/5 bg-[#0f2a20] p-4 phone:touch-none phone:overflow-hidden phone:overscroll-none phone:gap-1 phone:rounded-2xl phone:p-1.5"
           aria-label="Bàn chơi"
         >
           {/* Lượt của ai + đếm ngược: góc trên phải (điện thoại: ngay dưới cụm nút thoại/chat). */}
@@ -1377,7 +1410,12 @@ function Table({
           )}
 
           {/* Bản thân + tay bài */}
-          <div aria-label="Bài trên tay" role="region">
+          {/* Lớp trên cụm chồng bài (z-10): bảng Đánh/Huỷ của lá đã chọn không bị chữ chồng bỏ đè. */}
+          <div
+            aria-label="Bài trên tay"
+            role="region"
+            className="relative z-20"
+          >
             {alive ? (
               <div className="relative flex flex-col items-center gap-3 phone:gap-0">
                 <div

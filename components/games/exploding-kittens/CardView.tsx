@@ -134,27 +134,35 @@ export function CardZoomLayer() {
   const image = cardImage(cardId);
   return (
     <div
-      className="fixed inset-0 z-[200] grid place-items-center bg-black/90 p-6"
+      className="fixed inset-0 z-[200] grid place-items-center bg-black/90 p-6 phone:p-4"
       role="dialog"
       aria-modal="true"
       aria-label={`Xem lá ${cardName(type)}`}
       data-testid="ek-zoom-layer"
       onClick={() => setCardId(null)}
     >
+      {/* Điện thoại xoay ngang: lá cao vừa màn hình, tên + mô tả nằm bên phải. */}
       <div
-        className="ek-zoom-in flex flex-col items-center gap-3"
+        className="ek-zoom-in flex flex-col items-center gap-3 phone:flex-row phone:gap-5"
         onClick={(event) => event.stopPropagation()}
       >
         <div
-          className="aspect-[5/7] w-[min(80vw,calc(80dvh*5/7),420px)] rounded-2xl border-4 border-slate-900 bg-slate-800 bg-cover bg-center shadow-2xl shadow-black/60"
+          className="aspect-[5/7] w-[min(80vw,calc(80dvh*5/7),420px)] shrink-0 rounded-2xl border-4 border-slate-900 bg-slate-800 bg-cover bg-center shadow-2xl shadow-black/60 phone:w-[min(45vw,calc((var(--app-h,100dvh)-32px)*5/7))] phone:rounded-xl phone:border-2"
           style={image ? { backgroundImage: `url("${image}")` } : undefined}
         />
-        <p className="text-xl font-semibold text-white">{cardName(type)}</p>
-        {CARD_HINTS[type] && (
-          <p className="max-w-sm text-center text-sm text-slate-300">
-            {CARD_HINTS[type]}
+        <div className="flex flex-col items-center gap-3 phone:max-w-[280px] phone:items-start phone:gap-2">
+          <p className="text-xl font-semibold text-white phone:text-lg">
+            {cardName(type)}
           </p>
-        )}
+          {CARD_HINTS[type] && (
+            <p className="max-w-sm text-center text-sm text-slate-300 phone:text-left phone:text-[13px]">
+              {CARD_HINTS[type]}
+            </p>
+          )}
+          <p className="hidden text-xs text-slate-500 phone:block">
+            Chạm ra ngoài để đóng
+          </p>
+        </div>
       </div>
     </div>
   );
