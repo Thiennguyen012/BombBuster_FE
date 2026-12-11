@@ -1144,10 +1144,31 @@ export default function GameStage(props: StageProps) {
     };
     const panel = rect(popover);
     if (!panel.width || !panel.height) return;
+    // Vật cản: các giá dây, nút cài đặt và cụm nút thoại/chat/âm thanh (nằm ngoài sân
+    // khấu, cố định theo màn hình) để bảng chọn số không bị che.
+    const comms = Array.from(
+      document.querySelectorAll(".comms-shell .comms-button"),
+      rect,
+    );
+    const commsBox = comms.length
+      ? (() => {
+          const left = Math.min(...comms.map((r) => r.left));
+          const top = Math.min(...comms.map((r) => r.top));
+          const right = Math.max(...comms.map((r) => r.left + r.width));
+          const bottom = Math.max(...comms.map((r) => r.top + r.height));
+          return { left, top, width: right - left, height: bottom - top };
+        })()
+      : null;
     const position = positionClaim(
       rect(wire),
       panel,
-      Array.from(stage.querySelectorAll(".stand-rail"), rect),
+      [
+        ...Array.from(
+          stage.querySelectorAll(".stand-rail, .audio-settings"),
+          rect,
+        ),
+        ...(commsBox ? [commsBox] : []),
+      ],
       { width: stageWidth, height: stageHeight },
     );
     setClaimPosition((previous) =>
@@ -1261,13 +1282,17 @@ export default function GameStage(props: StageProps) {
           ref={stageRef}
           className={`game-stage ${mobile ? "game-stage-mobile" : ""} ${phone ? "game-stage-phone" : ""} ${isReadyTurn ? "game-stage-your-turn" : ""}`}
           data-testid="game-stage"
-          style={{
-            width: stageWidth,
-            height: stageHeight,
-            transform: mobile
-              ? `scale(${scale})`
-              : `translate(-50%, -50%) scale(${scale})`,
-          }}
+          style={
+            {
+              width: stageWidth,
+              height: stageHeight,
+              // Cho CSS đổi px màn hình (nút thoại cố định) sang đơn vị sân khấu.
+              "--stage-scale": scale,
+              transform: mobile
+                ? `scale(${scale})`
+                : `translate(-50%, -50%) scale(${scale})`,
+            } as React.CSSProperties
+          }
         >
           <div
             inert={confirmLeave}

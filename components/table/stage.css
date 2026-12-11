@@ -2775,6 +2775,27 @@
 .game-stage-phone .seat-top-right .seat-stands {
   height: 70px;
 }
+/* 2 người: hai giá dây của đồng đội trải dài hết khoảng trống giữa tên (bên trái, sau nút
+   cài đặt) và cụm nút thoại góc phải (cố định theo px màn hình, nên đổi qua --stage-scale). */
+.game-stage-phone .seat-top.seat-double {
+  --top-half: max(
+    230px,
+    min(
+      400px,
+      calc(50% - 280px),
+      calc(
+        50% - (172px + env(safe-area-inset-right)) / var(--stage-scale, 0.6) -
+          18px
+      )
+    )
+  );
+  left: calc(50% - var(--top-half));
+  width: calc(var(--top-half) * 2);
+}
+/* Mốc Info token không rộng hơn ô dây (giá hẹp thì khỏi đè dây đã cắt bên cạnh). */
+.game-stage-phone .seat-top .flag-token {
+  width: min(27px, 100%);
+}
 /* Tên đồng đội phía trên nằm cạnh giá dây (không chiếm thêm chiều cao): bên trái, riêng
    ghế trên-phải (5 người) nằm bên phải để không đè giá dây bên cạnh. */
 .game-stage-phone .seat-top .seat-chip,

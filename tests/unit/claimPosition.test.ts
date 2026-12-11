@@ -31,4 +31,22 @@ describe("claim panel placement", () => {
     expect(result.left + panel.width).toBeLessThanOrEqual(1440);
     expect(result.top + panel.height).toBeLessThanOrEqual(900);
   });
+
+  it("stays clear of the voice/chat buttons in the top-right corner", () => {
+    const stand = { left: 700, top: 12, width: 380, height: 70 };
+    const comms = { left: 1100, top: 10, width: 230, height: 56 };
+    const target = { left: 1040, top: 20, width: 24, height: 54 };
+    const panel = { width: 250, height: 170 };
+    const result = positionClaim(target, panel, [stand, comms], {
+      width: 1340,
+      height: 620,
+    });
+    const intersects = (r: Rect) =>
+      result.left < r.left + r.width &&
+      result.left + panel.width > r.left &&
+      result.top < r.top + r.height &&
+      result.top + panel.height > r.top;
+    expect(intersects(comms)).toBe(false);
+    expect(intersects(stand)).toBe(false);
+  });
 });
