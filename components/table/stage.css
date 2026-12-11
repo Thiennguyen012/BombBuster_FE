@@ -2820,6 +2820,22 @@
 .game-stage-phone .seat-bottom.seat-double .seat-stands {
   height: 100px;
 }
+/* Số trên dây ở giá bài của mình: giá trên điện thoại hẹp hơn nên số nhỏ và mảnh lại
+   cho khỏi thô (sân khấu đã bị thu nhỏ theo chiều cao màn hình). */
+.game-stage-phone .seat-bottom .wire-number {
+  font-size: 17px;
+  font-weight: 600;
+  text-shadow: 0 1px 1px #6d9eba;
+}
+.game-stage-phone .seat-bottom .wire-number-special {
+  font-size: 13px;
+}
+.game-stage-phone .seat-bottom.seat-double .wire-number {
+  font-size: 14px;
+}
+.game-stage-phone .seat-bottom.seat-double .wire-number-special {
+  font-size: 11px;
+}
 .game-stage-phone .own-character {
   left: 18px;
   bottom: 18px;
