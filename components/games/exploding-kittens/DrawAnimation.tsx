@@ -2,6 +2,7 @@
 
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { CardBack, CardView } from "./CardView";
+import { IconX } from "./icons";
 import { drawnKitten } from "./KittenAlert";
 import { cardName } from "../../../lib/games/exploding-kittens/cards";
 import type { EKView } from "../../../lib/games/exploding-kittens/types";
@@ -94,8 +95,8 @@ function useFlights(
             to: target,
             cardId: null,
             label: entry.named
-              ? `Không có ${cardName(String(entry.named))}!`
-              : "Không có bài!",
+              ? `Không có ${cardName(String(entry.named))}`
+              : "Không có bài",
           });
         }
       } else if (entry.type === "KITTEN_PLACED") {
@@ -228,7 +229,7 @@ function FlyingCard({
           ],
           {
             duration: 1400,
-            easing: "cubic-bezier(.3,.7,.3,1)",
+            easing: "cubic-bezier(0.22,1,0.36,1)",
             fill: "forwards",
           },
         ),
@@ -261,7 +262,7 @@ function FlyingCard({
           ],
           {
             duration: 1700,
-            easing: "cubic-bezier(.3,.7,.3,1)",
+            easing: "cubic-bezier(0.22,1,0.36,1)",
             fill: "forwards",
           },
         ),
@@ -300,7 +301,7 @@ function FlyingCard({
           ],
           {
             duration: flight.kind === "draw" ? 700 : 1000,
-            easing: "cubic-bezier(.25,.8,.3,1)",
+            easing: "cubic-bezier(0.22,1,0.36,1)",
             fill: "forwards",
           },
         ),
@@ -407,11 +408,12 @@ function MissBubble({
     <div
       ref={ref}
       role="status"
-      className="pointer-events-none fixed z-[60] whitespace-nowrap rounded-full border-2 border-red-400 bg-red-950/95 px-3 py-1.5 text-sm font-black text-red-200 shadow-lg"
+      className="pointer-events-none fixed z-[60] flex items-center gap-1.5 whitespace-nowrap rounded-full border border-[#e5484d]/50 bg-[#1d1011]/95 px-3 py-1.5 text-sm font-medium text-[#f2a5a6] shadow-lg shadow-black/40"
       style={{ left: -300, top: -300 }}
       data-testid="ek-flight-miss"
     >
-      ✗ {flight.label}
+      <IconX size={16} />
+      {flight.label}
     </div>
   );
 }

@@ -4,17 +4,13 @@
     opacity: 0;
     transform: translateY(-60px) scale(0.55) rotate(-8deg);
   }
-  60% {
-    opacity: 1;
-    transform: translateY(6px) scale(1.06);
-  }
   100% {
     opacity: 1;
     transform: none;
   }
 }
 .ek-card-new {
-  animation: ek-card-in 0.55s cubic-bezier(0.2, 0.8, 0.3, 1) backwards;
+  animation: ek-card-in 0.45s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 @keyframes ek-stage-in {
   0% {
@@ -27,7 +23,7 @@
   }
 }
 .ek-stage-card {
-  animation: ek-stage-in 0.28s ease-out both;
+  animation: ek-stage-in 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 @media (prefers-reduced-motion: reduce) {
   .ek-card-new,
@@ -36,15 +32,14 @@
   }
 }
 
-/* Thông báo "LƯỢT CỦA BẠN" toàn màn hình (theo kiểu Bomb Buster). */
+/* Thông báo "Lượt của bạn" toàn màn hình (theo kiểu Bomb Buster). */
 .ek-turn-overlay {
   position: fixed;
   inset: 0;
   z-index: 70;
   display: flex;
   align-items: center;
-  background: #061019a8;
-  backdrop-filter: blur(3px);
+  background: #0a0f0d99;
   pointer-events: none;
 }
 .ek-turn-banner {
@@ -54,21 +49,17 @@
   gap: 24px;
   width: 100%;
   min-height: 130px;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    #ffb020 22%,
-    #ff790d 78%,
-    transparent
-  );
-  color: #111820;
-  font-size: clamp(32px, 6vw, 64px);
-  animation: ek-turn-arrive 350ms ease-out both;
+  border-block: 1px solid #fb923c59;
+  background: #111916f2;
+  color: #fdba74;
+  font-size: clamp(28px, 5vw, 52px);
+  font-weight: 600;
+  animation: ek-turn-arrive 400ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 @keyframes ek-turn-arrive {
   from {
     opacity: 0;
-    transform: translateX(-35px);
+    transform: translateX(-24px);
   }
   to {
     opacity: 1;
@@ -130,7 +121,7 @@
 @keyframes ek-zoom-in {
   from {
     opacity: 0;
-    transform: scale(0.85);
+    transform: scale(0.94);
   }
   to {
     opacity: 1;
@@ -138,7 +129,7 @@
   }
 }
 .ek-zoom-in {
-  animation: ek-zoom-in 0.18s ease-out both;
+  animation: ek-zoom-in 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 @media (prefers-reduced-motion: reduce) {
   .ek-zoom-in {
@@ -157,8 +148,7 @@
   justify-content: center;
   gap: 10px;
   padding: 16px;
-  background: radial-gradient(ellipse at center, #5a1410ee 0%, #1a0606f5 70%);
-  backdrop-filter: blur(3px);
+  background: #170a09f2;
   color: #fff;
   text-align: center;
   animation: ek-boom-fade 0.25s ease-out both;
@@ -177,34 +167,32 @@
   width: 100%;
   height: 100%;
   animation:
-    ek-boom-burst 0.55s cubic-bezier(0.2, 1.6, 0.4, 1) both,
+    ek-boom-burst 0.5s cubic-bezier(0.22, 1, 0.36, 1) both,
     ek-boom-spin 18s linear 0.55s infinite;
 }
 .ek-boom-card {
   position: relative;
   border-radius: 12px;
   box-shadow:
-    0 0 0 3px #f43f5e,
+    0 0 0 2px #e5484d,
     0 18px 40px #000a;
-  animation: ek-boom-card 0.6s cubic-bezier(0.2, 1.5, 0.4, 1) 0.1s both;
+  animation: ek-boom-card 0.5s cubic-bezier(0.22, 1, 0.36, 1) 0.1s both;
 }
 .ek-boom-title {
   margin: 4px 0 0;
   font-size: clamp(40px, 7vw, 72px);
-  font-weight: 900;
+  font-weight: 600;
   line-height: 1;
-  letter-spacing: 0.04em;
-  color: #fbbf24;
-  text-shadow:
-    0 4px 0 #9a3412,
-    0 8px 18px #000c;
-  animation: ek-boom-pop 0.5s cubic-bezier(0.2, 1.6, 0.4, 1) 0.35s both;
+  letter-spacing: 0.02em;
+  color: #fdba74;
+  text-shadow: 0 4px 0 #7c2d12;
+  animation: ek-boom-pop 0.4s cubic-bezier(0.22, 1, 0.36, 1) 0.3s both;
 }
 .ek-boom-sub {
   margin: 0;
   font-size: clamp(15px, 2vw, 20px);
-  font-weight: 700;
-  color: #fde2e2;
+  font-weight: 500;
+  color: #f2d3d3;
 }
 .ek-boom-chips {
   display: flex;
@@ -213,17 +201,13 @@
   gap: 8px;
 }
 .ek-boom-chips span {
-  border: 1px solid #ffffff2e;
+  border: 1px solid #ffffff1f;
   border-radius: 999px;
-  background: #00000059;
+  background: #ffffff0d;
   padding: 4px 12px;
   font-size: 12px;
-  font-weight: 700;
-}
-.ek-boom-chips .ek-boom-next {
-  border-color: #60a5fa66;
-  background: #1e3a8a66;
-  color: #bfdbfe;
+  font-weight: 500;
+  color: #d4d9d6;
 }
 .ek-boom-actions {
   display: flex;
@@ -234,20 +218,27 @@
 }
 .ek-boom-actions button {
   min-width: 170px;
-  border: 1px solid #ffffff33;
-  border-radius: 12px;
-  background: #00000066;
-  padding: 11px 18px;
-  font-weight: 800;
-  color: #fff;
+  height: 44px;
+  border: 1px solid #ffffff26;
+  border-radius: 10px;
+  background: transparent;
+  padding: 0 18px;
+  font-weight: 600;
+  color: #e6ebe8;
+  transition:
+    background-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    filter 150ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .ek-boom-actions button:hover {
-  filter: brightness(1.15);
+  background: #ffffff0f;
+}
+.ek-boom-actions .ek-boom-primary:hover {
+  filter: brightness(1.1);
 }
 .ek-boom-actions .ek-boom-primary {
   border-color: transparent;
   background: #fb923c;
-  color: #1c0a00;
+  color: #1a0f06;
 }
 @keyframes ek-boom-fade {
   from {
@@ -256,7 +247,7 @@
 }
 @keyframes ek-boom-burst {
   from {
-    transform: scale(0.2) rotate(-30deg);
+    transform: scale(0.4) rotate(-20deg);
     opacity: 0;
   }
 }
@@ -267,13 +258,13 @@
 }
 @keyframes ek-boom-card {
   from {
-    transform: scale(0.3) rotate(-14deg);
+    transform: scale(0.6) rotate(-8deg);
     opacity: 0;
   }
 }
 @keyframes ek-boom-pop {
   from {
-    transform: scale(0.4);
+    transform: scale(0.7);
     opacity: 0;
   }
 }
@@ -289,10 +280,8 @@
 /* Người khác rút trúng Exploding Kitten: ghế rung đỏ + dải thông báo. */
 .ek-seat-boom {
   animation: ek-seat-shake 0.6s ease-in-out 2;
-  box-shadow:
-    0 0 0 3px #ef4444,
-    0 0 28px #ef4444aa;
-  border-radius: 24px;
+  box-shadow: 0 0 0 2px #e5484d;
+  border-radius: 16px;
 }
 @keyframes ek-seat-shake {
   0%,
@@ -315,85 +304,70 @@
 .ek-kitten-alert {
   position: fixed;
   left: 50%;
-  top: 22%;
+  /* Khoảng trống giữa ba chồng bài và tay bài: không che ghế đối thủ nào. */
+  bottom: 28%;
   z-index: 75;
   display: flex;
   align-items: center;
-  gap: 14px;
-  width: min(92vw, 560px);
+  gap: 16px;
+  width: min(92vw, 520px);
   transform: translateX(-50%);
-  border: 2px solid #e11d48;
+  border: 1px solid #e5484d80;
   border-radius: 16px;
-  background: linear-gradient(90deg, #3b0a14f5, #2a0710f5);
-  padding: 10px 16px 10px 12px;
-  box-shadow:
-    0 0 0 4px #e11d4826,
-    0 18px 44px #000b;
+  background: #1d1011f7;
+  padding: 12px 16px 12px 12px;
+  box-shadow: 0 18px 44px #000b;
   color: #fff;
   pointer-events: none;
-  animation: ek-alert-in 0.45s cubic-bezier(0.2, 1.5, 0.4, 1) both;
+  animation: ek-alert-in 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .ek-kitten-alert.is-delayed {
   animation-delay: 0.6s;
 }
 .ek-kitten-alert.is-exploded {
-  border-color: #f97316;
-  background: linear-gradient(90deg, #4a1206f5, #7c2d12f5);
+  border-color: #e5484d;
 }
 .ek-kitten-alert.is-safe {
-  border-color: #10b981;
-  background: linear-gradient(90deg, #052e22f5, #06281ef5);
-  box-shadow:
-    0 0 0 4px #10b98126,
-    0 18px 44px #000b;
+  border-color: #4cc38a80;
+  background: #0f1c16f7;
 }
 .ek-kitten-alert strong {
   display: block;
-  font-size: clamp(16px, 2vw, 22px);
-  font-weight: 900;
-  line-height: 1.15;
-  letter-spacing: 0.02em;
+  font-size: clamp(16px, 1.8vw, 20px);
+  font-weight: 600;
+  line-height: 1.2;
 }
 .ek-kitten-alert p {
-  margin: 2px 0 0;
+  margin: 4px 0 0;
   font-size: 13px;
-  color: #fecdd3;
+  color: #c9b5b6;
 }
 .ek-kitten-alert.is-safe p {
-  color: #a7f3d0;
-}
-.ek-kitten-alert-timer {
-  flex-shrink: 0;
-  border: 2px solid #fbbf24;
-  border-radius: 999px;
-  padding: 2px 10px;
-  font-size: 13px;
-  font-weight: 900;
-  color: #fbbf24;
+  color: #a9c4b7;
 }
 .ek-kitten-alert-card {
   flex-shrink: 0;
   border-radius: 8px;
-  box-shadow: 0 0 0 2px #e11d48;
-  animation: ek-alert-card 0.7s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+  box-shadow: 0 0 0 1px #e5484d;
+  animation: ek-alert-card 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .ek-kitten-alert.is-safe .ek-kitten-alert-card {
-  box-shadow: 0 0 0 2px #10b981;
+  box-shadow: 0 0 0 1px #4cc38a;
 }
 .ek-kitten-alert.is-exploded .ek-kitten-alert-card {
   animation:
-    ek-alert-card 0.7s cubic-bezier(0.2, 1.4, 0.4, 1) both,
+    ek-alert-card 0.5s cubic-bezier(0.22, 1, 0.36, 1) both,
     ek-seat-shake 0.5s ease-in-out 0.7s 2;
 }
 @keyframes ek-alert-in {
   from {
-    transform: translateX(-50%) translateY(-30px) scale(0.7);
+    transform: translateX(-50%) translateY(-16px);
     opacity: 0;
   }
 }
 @keyframes ek-alert-card {
   from {
-    transform: rotateY(180deg) scale(0.5);
+    transform: rotateY(180deg) scale(0.8);
     opacity: 0;
   }
 }
@@ -449,12 +423,10 @@
   top: 0;
   transform: translate(-50%, -50%);
   font-size: 44px;
-  font-weight: 900;
+  font-weight: 600;
   color: #fff7ed;
-  text-shadow:
-    0 3px 0 #b91c1c,
-    0 0 18px #f97316;
-  animation: ek-blast-text 1.05s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+  text-shadow: 0 3px 0 #9a2a1c;
+  animation: ek-blast-text 1.05s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 @keyframes ek-blast-flash {
   0% {
@@ -495,7 +467,7 @@
     opacity: 0;
   }
   25% {
-    transform: translate(-50%, -50%) scale(1.25);
+    transform: translate(-50%, -50%) scale(1.1);
     opacity: 1;
   }
   75% {
@@ -523,22 +495,22 @@
 .ek-scroll {
   overscroll-behavior: contain;
   scrollbar-width: thin;
-  scrollbar-color: #426174 #0a1721;
+  scrollbar-color: #3a4a44 #0d1512;
 }
 .ek-scroll::-webkit-scrollbar {
   width: 7px;
 }
 .ek-scroll::-webkit-scrollbar-track {
-  background: #0a1721;
+  background: #0d1512;
   border-radius: 8px;
 }
 .ek-scroll::-webkit-scrollbar-thumb {
-  background: #426174;
-  border: 2px solid #0a1721;
+  background: #3a4a44;
+  border: 2px solid #0d1512;
   border-radius: 8px;
 }
 .ek-scroll::-webkit-scrollbar-thumb:hover {
-  background: #68889b;
+  background: #55665f;
 }
 .ek-scroll::-webkit-scrollbar-button {
   display: none;
@@ -555,28 +527,25 @@
   justify-content: center;
   gap: 10px;
   padding: 12px;
-  border-radius: 24px;
+  border-radius: 20px;
   text-align: center;
-  backdrop-filter: blur(2px);
   overflow-y: auto;
   scrollbar-width: thin;
-  scrollbar-color: #426174 transparent;
-  animation: ek-boom-fade 0.25s ease-out both;
+  scrollbar-color: #3a4a44 transparent;
+  animation: ek-boom-fade 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .ek-defuse-stage.is-danger {
-  background: radial-gradient(ellipse at center, #4a0f12f0 0%, #1b0708e6 75%);
+  background: #1a0e0ef2;
 }
 .ek-defuse-stage.is-safe {
-  background: radial-gradient(ellipse at center, #0d3326f0 0%, #06140fe6 75%);
+  background: #0c1813f0;
 }
 .ek-defuse-kitten {
   border-radius: 12px;
   box-shadow:
-    0 0 0 3px #f43f5e,
-    0 0 46px #f43f5ecc;
-  animation:
-    ek-boom-card 0.55s cubic-bezier(0.2, 1.5, 0.4, 1) both,
-    ek-defuse-pulse 1.4s ease-in-out 0.6s infinite;
+    0 0 0 2px #e5484d,
+    0 18px 40px #0009;
+  animation: ek-boom-card 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .ek-defuse-kitten > * {
   width: min(30vw, calc(var(--cp, 110px) * 1.25)) !important;
@@ -584,26 +553,220 @@
 }
 .ek-defuse-title {
   margin: 4px 0 0;
-  font-size: clamp(26px, 4vw, 46px);
-  font-weight: 900;
-  line-height: 1.05;
-  color: #fbbf24;
-  text-shadow:
-    0 3px 0 #9a3412,
-    0 8px 18px #000c;
-  animation: ek-boom-pop 0.45s cubic-bezier(0.2, 1.6, 0.4, 1) 0.2s both;
-}
-@keyframes ek-defuse-pulse {
-  50% {
-    box-shadow:
-      0 0 0 3px #fb7185,
-      0 0 70px #f43f5e;
-  }
+  font-size: clamp(24px, 3.4vw, 40px);
+  font-weight: 600;
+  line-height: 1.1;
+  color: #ff9592;
+  animation: ek-boom-pop 0.4s cubic-bezier(0.22, 1, 0.36, 1) 0.2s both;
 }
 @media (prefers-reduced-motion: reduce) {
   .ek-defuse-stage,
   .ek-defuse-kitten,
   .ek-defuse-title {
     animation: none;
+  }
+}
+
+/* Cỡ lá theo khu bàn chơi (container query): --u là đơn vị gốc.
+   Màn thường: tổng chiều cao ≈ 4.9u + 292px (xem ExplodingKittensBoard). */
+.ek-table {
+  --u: clamp(44px, min(7cqw, calc((100cqh - 292px) / 4.9)), 150px);
+  --c: calc(var(--u) * 0.72);
+  --co: calc(var(--u) * 0.9);
+  --cp: calc(var(--u) * 1.1);
+  --ch: calc(var(--u) * 1.3);
+}
+
+/* ===== Điện thoại xoay ngang (màn thấp) ===== */
+@media (orientation: landscape) and (max-height: 540px) {
+  /* Hàng đối thủ trên (0.5u+34) + 3 chồng giữa (1.55u+20) + ô lượt (~34) + tay bài (1.58u)
+     + lề ≈ 3.6u + 110px. */
+  .ek-table {
+    --u: clamp(34px, min(9cqw, calc((100cqh - 112px) / 3.75)), 84px);
+    --co: calc(var(--u) * 0.55);
+    --cp: calc(var(--u) * 0.85);
+    --ch: calc(var(--u) * 1.05);
+    --av: 24px;
+  }
+
+  .ek-turn-banner {
+    --av: 56px;
+    gap: 14px;
+    min-height: 84px;
+    font-size: 30px;
+  }
+
+  /* Rút trúng Mèo Nổ: lá bên trái, chữ + nút bên phải; tay bài vẫn thấy bên dưới. */
+  .ek-defuse-stage {
+    inset: 0 0 calc(var(--ch, 70px) * 1.5 + 8px) 0;
+    border-radius: 16px;
+    padding: 8px;
+  }
+  .ek-defuse-stage.is-danger {
+    display: grid;
+    grid-template-columns: auto minmax(0, 400px);
+    justify-content: center;
+    align-content: center;
+    column-gap: 22px;
+    row-gap: 6px;
+    text-align: left;
+  }
+  .ek-defuse-stage.is-danger .ek-defuse-kitten {
+    grid-row: 1 / span 4;
+    align-self: center;
+  }
+  .ek-defuse-kitten > * {
+    width: calc(var(--cp, 64px) * 1.2) !important;
+    height: calc(var(--cp, 64px) * 1.68) !important;
+  }
+  .ek-defuse-title {
+    margin: 0;
+    font-size: 24px;
+  }
+
+  /* Đặt lại Mèo Nổ: bảng trượt bên phải, bàn chơi vẫn thấy bên trái. */
+  .ek-defuse-stage.ek-place-stage {
+    /* Chừa hàng nút thoại/chat ở góc trên phải. */
+    inset: 42px 0 0 auto;
+    width: min(400px, 58%);
+    padding: 0;
+    background: none;
+    backdrop-filter: none;
+    align-items: stretch;
+    justify-content: stretch;
+  }
+
+  /* Mình nổ: lá + pháo hoa bên trái, chữ và nút bên phải. */
+  .ek-boom-overlay {
+    display: grid;
+    grid-template-columns: auto minmax(0, 360px);
+    grid-template-rows: 1fr auto auto auto auto 1fr;
+    justify-content: center;
+    align-items: center;
+    column-gap: 24px;
+    row-gap: 6px;
+    padding: 10px max(16px, env(safe-area-inset-right)) 10px
+      max(16px, env(safe-area-inset-left));
+    text-align: left;
+  }
+  .ek-boom-stage {
+    grid-column: 1;
+    grid-row: 1 / -1;
+    width: min(72dvh, 40vw);
+    max-height: none;
+  }
+  .ek-boom-card > * {
+    width: min(30dvh, 17vw) !important;
+    height: min(42dvh, 23.8vw) !important;
+  }
+  .ek-boom-overlay > :not(.ek-boom-stage) {
+    grid-column: 2;
+  }
+  .ek-boom-title {
+    grid-row: 2;
+    margin: 0;
+    font-size: 40px;
+  }
+  .ek-boom-sub {
+    grid-row: 3;
+    font-size: 15px;
+  }
+  .ek-boom-chips {
+    grid-row: 4;
+    justify-content: flex-start;
+  }
+  .ek-boom-actions {
+    grid-row: 5;
+    justify-content: flex-start;
+    margin-top: 4px;
+  }
+  .ek-boom-actions button {
+    min-width: 150px;
+    padding: 9px 14px;
+  }
+
+  /* Dải "X rút trúng Mèo Nổ": nằm giữa bàn, ngay trên tay bài. */
+  .ek-kitten-alert {
+    bottom: 34%;
+    width: min(70vw, 460px);
+    gap: 10px;
+    padding: 6px 12px 6px 8px;
+    border-radius: 12px;
+  }
+  .ek-kitten-alert-card {
+    zoom: 0.6;
+  }
+  .ek-kitten-alert strong {
+    font-size: 15px;
+  }
+  .ek-kitten-alert p {
+    font-size: 11px;
+  }
+  .ek-blast-text {
+    font-size: 30px;
+  }
+}
+
+/* Đồng hồ dây cháy: dây ngắn dần, đốm lửa ở đầu dây (thay cho vòng đếm ngược). */
+.ek-fuse {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.ek-fuse-track {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 3px;
+  border-radius: 999px;
+  background: #ffffff14;
+}
+.ek-fuse-rope {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: inherit;
+  background: repeating-linear-gradient(90deg, #c9a27a 0 4px, #9c7a58 4px 6px);
+  transition: width 250ms linear;
+}
+.ek-fuse-spark {
+  position: absolute;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #fb923c;
+  transform: translate(-50%, -50%);
+  transition: left 250ms linear;
+  animation: ek-fuse-flicker 160ms steps(2) infinite alternate;
+}
+.ek-fuse-low .ek-fuse-spark {
+  background: #e5484d;
+}
+.ek-fuse-secs {
+  flex-shrink: 0;
+  min-width: 3ch;
+  text-align: right;
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: #a3aea9;
+}
+.ek-fuse-low .ek-fuse-secs {
+  color: #ff9592;
+}
+@keyframes ek-fuse-flicker {
+  to {
+    transform: translate(-50%, -50%) scale(0.75);
+    opacity: 0.8;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ek-fuse-spark {
+    animation: none;
+  }
+  .ek-fuse-rope,
+  .ek-fuse-spark {
+    transition: none;
   }
 }

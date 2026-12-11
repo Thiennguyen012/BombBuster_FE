@@ -12,7 +12,7 @@ export const EK_ERRORS: Record<string, string> = {
   INVALID_COMBO: "Combo phải gồm 2 hoặc 3 lá cùng tên.",
   INVALID_NAMED_CARD: "Hãy chọn tên lá muốn lấy.",
   COMBOS_DISABLED: "Phòng này đã tắt combo.",
-  INVALID_POSITION: "Vị trí đặt Exploding Kitten không hợp lệ.",
+  INVALID_POSITION: "Vị trí đặt Mèo Nổ không hợp lệ.",
   PLAYER_EXPLODED: "Bạn đã nổ và không thể thao tác.",
   GAME_OVER: "Ván đấu đã kết thúc.",
   NOT_FAVOR_TARGET: "Bạn không phải người được nhờ.",
@@ -38,27 +38,27 @@ export function describeLog(
   const target = nameOf(entry.target as string | undefined);
   switch (entry.type) {
     case "TURN":
-      return `Lượt của ${by}${Number(entry.turns) > 1 ? ` (${entry.turns} lượt)` : ""}`;
+      return `Lượt của ${by}${Number(entry.turns) > 1 ? `, chơi ${entry.turns} lượt` : ""}`;
     case "SHUFFLED":
-      return "Chồng rút đã được xáo trộn";
+      return entry.by ? `${by} xáo chồng rút` : "Chồng rút đã được xáo";
     case "PLAY_CARD":
       return `${by} đánh ${cardName(String(entry.card))}${entry.target ? ` lên ${target}` : ""}`;
     case "PLAY_COMBO":
       return `${by} đánh ${entry.count} lá ${cardName(String(entry.card))} lên ${target}${entry.named ? `, gọi "${cardName(String(entry.named))}"` : ""}`;
     case "NOPE":
-      return `${by} đánh Nope (chuỗi ${entry.chain})`;
+      return `${by} đánh Nope, lần thứ ${entry.chain}`;
     case "ACTION_CANCELLED":
-      return `${cardName(String(entry.card))} của ${by} đã bị huỷ`;
+      return `Nope huỷ lá ${cardName(String(entry.card))} của ${by}`;
     case "DRAW":
       return `${by} rút một lá`;
     case "KITTEN_DRAWN":
-      return `${by} rút trúng Exploding Kitten!`;
+      return `${by} rút trúng Mèo Nổ!`;
     case "DEFUSED":
-      return `${by} đã gỡ mìn`;
+      return `${by} đã gỡ bom`;
     case "KITTEN_PLACED":
-      return `${by} bí mật nhét Exploding Kitten lại vào chồng bài`;
+      return `${by} bí mật đặt Mèo Nổ lại vào chồng rút`;
     case "EXPLODED":
-      return `${by} đã nổ tung 💥`;
+      return `${by} đã nổ`;
     case "LEFT":
       return `${by} đã rời bàn`;
     case "FAVOR_GIVEN":
@@ -68,13 +68,13 @@ export function describeLog(
         const named = cardName(String(entry.named));
         return entry.success
           ? `${by} gọi tên "${named}" và lấy được từ ${target}`
-          : `${by} gọi tên "${named}" nhưng ${target} không có — mất trắng 3 lá`;
+          : `${by} gọi tên "${named}" nhưng ${target} không có. ${by} mất trắng 3 lá`;
       }
       return entry.success
         ? `${by} lấy ngẫu nhiên 1 lá từ ${target}`
         : `${by} không lấy được gì từ ${target}`;
     case "GAME_OVER":
-      return `${nameOf(entry.winner as string | undefined)} thắng ván này 🏆`;
+      return `${nameOf(entry.winner as string | undefined)} thắng ván này`;
     default:
       return entry.type;
   }

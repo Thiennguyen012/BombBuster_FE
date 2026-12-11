@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { CardView } from "./CardView";
+import { FuseTimer } from "./Fuse";
 
 const secondsOf = (remaining: number | null) =>
   remaining === null ? null : Math.max(0, Math.ceil(remaining / 1000));
@@ -14,12 +15,14 @@ export function DefusePrompt({
   kittenId,
   defuseCount,
   remaining,
+  total,
   onDefuse,
   onExplode,
 }: {
   kittenId: string;
   defuseCount: number;
   remaining: number | null;
+  total: number;
   onDefuse: () => void;
   onExplode: () => void;
 }) {
@@ -36,33 +39,37 @@ export function DefusePrompt({
         <CardView cardId={kittenId} size="xl" zoomable={false} />
       </div>
       <h2 id="ek-defuse-title" className="ek-defuse-title">
-        BẠN RÚT TRÚNG MÈO NỔ!
+        Bạn rút trúng Mèo Nổ
       </h2>
       <p className="text-sm text-slate-200">
-        Bạn đang có <b className="text-emerald-300">{defuseCount} Defuse</b>.
+        Bạn đang có{" "}
+        <b className="font-semibold text-[#4cc38a]">{defuseCount} Defuse</b>.
         Dùng nó để gỡ bom?
       </p>
-      <div className="mt-1 flex flex-wrap justify-center gap-3">
+      <div className="mt-1 flex flex-wrap justify-center gap-3 phone:justify-start phone:gap-2">
         <button
           type="button"
           autoFocus
           onClick={onDefuse}
-          className="min-w-[180px] rounded-xl bg-emerald-500 px-6 py-3 font-black text-slate-950 shadow-lg shadow-emerald-900/40 hover:brightness-110"
+          className="h-12 min-w-[180px] rounded-[10px] bg-[#4cc38a] px-6 font-semibold text-[#0b1a13] transition-[filter] duration-150 hover:brightness-110 phone:h-10 phone:min-w-[150px]"
         >
           Có · dùng Defuse
         </button>
         <button
           type="button"
           onClick={onExplode}
-          className="min-w-[180px] rounded-xl border border-red-500/60 bg-red-950/70 px-6 py-3 font-bold text-red-200 hover:bg-red-900/70"
+          className="h-12 min-w-[180px] rounded-[10px] border border-[#e5484d]/50 bg-transparent px-6 font-medium text-[#f2a5a6] transition-colors duration-150 hover:bg-[#e5484d]/10 phone:h-10 phone:min-w-[150px]"
         >
           Không · chấp nhận nổ
         </button>
       </div>
       {secs !== null && (
-        <p className="text-xs text-slate-300">
-          Còn {secs}s · hết giờ sẽ tự động dùng Defuse
-        </p>
+        <div className="flex w-[min(320px,100%)] flex-col gap-1">
+          <FuseTimer remaining={remaining} total={total} showSeconds={false} />
+          <p className="text-xs text-slate-400">
+            Còn {secs}s. Hết giờ sẽ tự dùng Defuse.
+          </p>
+        </div>
       )}
     </div>
   );
@@ -70,7 +77,7 @@ export function DefusePrompt({
 
 /** Mô tả độ nguy hiểm của vị trí (1 = trên cùng). */
 function hintOf(spot: number, slots: number) {
-  if (spot === 1) return "người kế tiếp rút trúng ngay!";
+  if (spot === 1) return "người kế tiếp rút trúng ngay.";
   if (spot === slots) return "nằm dưới đáy chồng.";
   if (spot <= 3) return "rất gần, người sau dễ rút trúng.";
   return "khó đoán.";
@@ -84,11 +91,13 @@ export function KittenPlacement({
   kittenId,
   pileSize,
   remaining,
+  total,
   onPlace,
 }: {
   kittenId: string;
   pileSize: number;
   remaining: number | null;
+  total: number;
   onPlace: (position: number) => void;
 }) {
   // Có pileSize + 1 chỗ để nhét (trên cùng … dưới cùng).
@@ -105,49 +114,65 @@ export function KittenPlacement({
   ];
   return (
     <div
-      className="ek-defuse-stage is-safe"
+      className="ek-defuse-stage ek-place-stage is-safe"
       role="dialog"
       aria-modal="true"
       aria-labelledby="ek-place-title"
       data-testid="ek-kitten-placement"
     >
-      <div className="flex w-full max-w-[860px] flex-wrap items-center justify-center gap-6 md:flex-nowrap">
-        <div className="flex flex-col items-center gap-2 text-center">
+      <div className="flex w-full max-w-[860px] flex-wrap items-center justify-center gap-6 md:flex-nowrap phone:h-full phone:flex-nowrap phone:items-stretch">
+        <div className="flex flex-col items-center gap-2 text-center phone:hidden">
           <div className="relative h-[170px] w-[190px]">
             <div className="absolute left-2 top-3 -rotate-12">
               <CardView cardId={kittenId} size="lg" zoomable={false} />
             </div>
-            <div className="absolute right-2 top-0 rotate-6 shadow-[0_0_24px_rgba(52,211,153,.45)]">
+            <div className="absolute right-2 top-0 rotate-6">
               <CardView cardId="DEFUSE_01" size="lg" zoomable={false} />
             </div>
           </div>
-          <h2 className="mt-2 text-3xl font-black tracking-wide text-emerald-400">
-            ĐÃ GỠ BOM!
+          <h2 className="mt-2 text-2xl font-semibold text-[#4cc38a]">
+            Đã gỡ bom
           </h2>
           <p className="max-w-[260px] text-sm text-slate-300">
-            Bạn rút trúng Mèo Nổ và dùng Defuse. Giờ hãy giấu nó lại vào chồng
-            rút.
+            Bạn rút trúng Mèo Nổ và đã dùng Defuse. Giờ hãy đặt Mèo Nổ lại vào
+            chồng rút.
           </p>
         </div>
 
-        <div className="w-full max-w-[420px] rounded-2xl border border-slate-700 bg-[#0d1620]/95 p-4 shadow-2xl">
+        <div className="ek-scroll w-full max-w-[420px] rounded-2xl border border-white/10 bg-[#111916]/95 p-4 shadow-2xl shadow-black/50 phone:max-w-none phone:overflow-y-auto phone:p-3 phone:pt-2">
           <div className="flex items-center justify-between gap-3">
-            <h3 id="ek-place-title" className="font-black text-white">
+            {/* Điện thoại: phần minh hoạ bên trái bị ẩn, thay bằng tiêu đề gọn. */}
+            <div
+              className="hidden shrink-0 -space-x-3 phone:flex"
+              aria-hidden="true"
+            >
+              <CardView cardId={kittenId} size="xs" zoomable={false} />
+              <CardView cardId="DEFUSE_01" size="xs" zoomable={false} />
+            </div>
+            <h3
+              id="ek-place-title"
+              className="font-semibold text-white phone:mr-auto phone:text-sm"
+            >
+              <span className="hidden text-base text-[#4cc38a] phone:block">
+                Đã gỡ bom
+              </span>
               Đặt Mèo Nổ vào chồng rút
             </h3>
             {secs !== null && (
-              <span className="rounded-full border border-amber-400/70 px-2 py-0.5 text-xs font-black text-amber-300">
-                {secs}s
-              </span>
+              <FuseTimer
+                remaining={remaining}
+                total={total}
+                className="w-[96px] shrink-0"
+              />
             )}
           </div>
-          <p className="mt-1 text-xs text-slate-400">
-            Vị trí là bí mật — người khác chỉ thấy bạn đã đặt lại.
+          <p className="mt-1 text-xs text-slate-400 phone:hidden">
+            Vị trí là bí mật. Người khác chỉ thấy bạn đã đặt lại.
           </p>
 
           {/* Chồng rút nhìn ngang: mỗi vạch là một chỗ có thể nhét, bấm để chọn. */}
-          <div className="relative mt-6" data-testid="ek-place-pile">
-            <div className="flex h-12 items-stretch gap-px rounded-md bg-black/40 p-1">
+          <div className="relative mt-6 phone:mt-5" data-testid="ek-place-pile">
+            <div className="flex h-12 items-stretch gap-px rounded-md bg-black/40 p-1 phone:h-9">
               {Array.from({ length: slots }).map((_, index) => (
                 <button
                   key={index}
@@ -157,48 +182,51 @@ export function KittenPlacement({
                   onClick={() => setPosition(index)}
                   className={`relative min-w-0 flex-1 rounded-[2px] ${
                     index === position
-                      ? "bg-amber-400 shadow-[0_0_10px_rgba(251,191,36,.8)]"
-                      : "bg-red-800/80 hover:bg-red-600"
+                      ? "bg-orange-400"
+                      : "bg-[#5a2422] hover:bg-[#7a3330]"
                   }`}
                 />
               ))}
             </div>
             <span
-              className="absolute -top-5 -translate-x-1/2 rounded bg-red-600 px-1.5 text-[11px] font-black text-white"
+              className="absolute -top-5 -translate-x-1/2 rounded-md bg-orange-400 px-1.5 text-xs font-semibold tabular-nums text-[#1a0f06]"
               style={{ left: `${((position + 0.5) / slots) * 100}%` }}
             >
               #{spot}
             </span>
           </div>
-          <div className="mt-1 flex justify-between text-[10px] font-bold uppercase tracking-wide text-slate-500">
-            <span>↑ Trên cùng (rút trước)</span>
+          <div className="mt-1 flex justify-between text-xs text-slate-500">
+            <span>Trên cùng, rút trước</span>
             <span>Dưới cùng</span>
           </div>
 
-          <label className="mt-3 block text-xs text-slate-400">
-            Kéo để chọn vị trí (1 = trên cùng, {slots} = dưới cùng)
+          <label className="mt-3 block text-xs text-slate-400 phone:mt-1">
+            <span className="phone:sr-only">
+              Kéo để chọn vị trí. Vị trí 1 là trên cùng, vị trí {slots} là dưới
+              cùng.
+            </span>
             <input
               type="range"
               min={0}
               max={pileSize}
               value={position}
               onChange={(event) => setPosition(Number(event.target.value))}
-              className="mt-1 w-full accent-amber-400"
-              aria-label="Vị trí đặt Exploding Kitten"
+              className="mt-1 w-full accent-orange-400"
+              aria-label="Vị trí đặt Mèo Nổ"
             />
           </label>
 
-          <div className="mt-3 grid grid-cols-3 gap-2">
+          <div className="mt-3 grid grid-cols-3 gap-2 phone:mt-1.5 phone:gap-1.5">
             {quick.map((choice) => (
               <button
                 key={choice.label}
                 type="button"
                 disabled={choice.value > pileSize}
                 onClick={() => setPosition(choice.value)}
-                className={`rounded-lg border px-2 py-2 text-sm font-bold disabled:opacity-30 ${
+                className={`h-9 rounded-lg border px-2 text-sm font-medium transition-colors duration-150 phone:h-8 phone:text-xs disabled:opacity-30 ${
                   position === choice.value
-                    ? "border-amber-400 bg-amber-400/15 text-amber-200"
-                    : "border-slate-700 bg-slate-800/70 text-slate-200 hover:bg-slate-700"
+                    ? "border-orange-400/70 bg-orange-400/10 text-orange-200"
+                    : "border-white/10 bg-white/5 text-slate-200 hover:bg-white/10"
                 }`}
               >
                 {choice.label}
@@ -209,14 +237,14 @@ export function KittenPlacement({
               onClick={() =>
                 setPosition(Math.floor(Math.random() * (pileSize + 1)))
               }
-              className="rounded-lg border border-slate-700 bg-slate-800/70 px-2 py-2 text-sm font-bold text-slate-200 hover:bg-slate-700"
+              className="h-9 rounded-lg border border-white/10 bg-white/5 px-2 text-sm font-medium text-slate-200 transition-colors duration-150 hover:bg-white/10 phone:h-8 phone:text-xs"
             >
               Ngẫu nhiên
             </button>
           </div>
 
           <p
-            className="mt-3 rounded-lg border border-emerald-800/60 bg-emerald-950/40 px-3 py-2 text-xs text-emerald-200"
+            className="mt-3 rounded-lg bg-white/5 px-3 py-2 text-xs text-slate-300 phone:mt-2 phone:py-1.5"
             data-testid="ek-place-hint"
           >
             Nằm ở vị trí #{spot} / {slots} · {hintOf(spot, slots)}
@@ -224,7 +252,7 @@ export function KittenPlacement({
           <button
             type="button"
             onClick={() => onPlace(position)}
-            className="mt-3 w-full rounded-xl bg-orange-400 px-4 py-3 font-black text-slate-950 hover:brightness-110"
+            className="mt-3 h-12 w-full rounded-[10px] bg-orange-400 px-4 font-semibold text-[#1a0f06] transition-[filter] duration-150 hover:brightness-110 phone:mt-2 phone:h-10"
           >
             Đặt vào vị trí #{spot}
           </button>

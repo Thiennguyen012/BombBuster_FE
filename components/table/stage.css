@@ -2723,3 +2723,165 @@
 .seat-right .slot-cell:has(.flag-token) .pending-wire-label {
   right: calc(100% + 50px);
 }
+
+/* ===== Điện thoại xoay ngang: khung 620px cao, rộng theo màn hình (xem GameStage) =====
+   Hàng trên: đồng đội phía trên (tên bên trái giá dây). Hai bên: giá dây dọc.
+   Giữa: bàn chơi thu nhỏ. Hàng dưới: thẻ nhân vật trái · giá dây của mình · nút hành động phải. */
+/* Ô "Lượt của …" nằm ngay trên cụm nút hành động; tới lượt mình đã có tab "LƯỢT BẠN". */
+.game-stage-phone .turn-indicator {
+  top: auto;
+  right: 16px;
+  bottom: 118px;
+  max-width: 300px;
+  font-size: 18px;
+}
+.game-stage-phone.game-stage-your-turn .turn-indicator {
+  display: none;
+}
+/* Cài đặt góc trên trái (giữ cỡ chạm được: khung bị thu nhỏ theo màn hình). */
+.game-stage-phone .audio-settings {
+  top: 8px;
+  left: 14px;
+}
+.game-stage-phone .audio-settings-trigger {
+  width: 56px;
+  height: 56px;
+  padding: 12px;
+  border-radius: 16px;
+}
+.game-stage-phone .seat-top {
+  top: 12px;
+  left: calc(50% - 230px);
+  width: 460px;
+}
+.game-stage-phone .seat-top-left {
+  top: 12px;
+  left: calc(50% - 410px);
+  width: 370px;
+}
+.game-stage-phone .seat-top-right {
+  top: 12px;
+  left: calc(50% + 40px);
+  width: 370px;
+}
+.game-stage-phone .seat-top .seat-stands,
+.game-stage-phone .seat-top-left .seat-stands,
+.game-stage-phone .seat-top-right .seat-stands {
+  height: 70px;
+}
+/* Tên đồng đội phía trên nằm cạnh giá dây (không chiếm thêm chiều cao): bên trái, riêng
+   ghế trên-phải (5 người) nằm bên phải để không đè giá dây bên cạnh. */
+.game-stage-phone .seat-top .seat-chip,
+.game-stage-phone .seat-top-left .seat-chip,
+.game-stage-phone .seat-top-right .seat-chip {
+  top: 17px;
+  left: -12px;
+  transform: translateX(-100%);
+}
+.game-stage-phone .seat-top-right .seat-chip {
+  left: auto;
+  right: -12px;
+  transform: translateX(100%);
+}
+.game-stage-phone .seat-left,
+.game-stage-phone .seat-right,
+.game-stage-phone .seat-left .seat-stands,
+.game-stage-phone .seat-right .seat-stands,
+.game-stage-phone:has(.seat-bottom.seat-double) .seat-left,
+.game-stage-phone:has(.seat-bottom.seat-double) .seat-right,
+.game-stage-phone:has(.seat-bottom.seat-double) .seat-left .seat-stands,
+.game-stage-phone:has(.seat-bottom.seat-double) .seat-right .seat-stands {
+  height: 350px;
+}
+.game-stage-phone .seat-left,
+.game-stage-phone .seat-right {
+  top: 106px;
+  width: 80px;
+}
+.game-stage-phone .seat-left {
+  left: 30px;
+}
+.game-stage-phone .seat-right {
+  right: 30px;
+}
+.game-stage-phone .center-board {
+  top: 140px;
+  transform: scale(0.82);
+  transform-origin: top center;
+}
+/* Giá dây của mình: chừa thẻ nhân vật bên trái và cụm nút bên phải. */
+.game-stage-phone .seat-bottom,
+.game-stage-phone .seat-bottom.seat-double {
+  top: auto;
+  bottom: 22px;
+  left: 150px;
+  width: calc(100% - 150px - 330px);
+}
+.game-stage-phone .seat-bottom.seat-double .seat-stands {
+  height: 100px;
+}
+.game-stage-phone .own-character {
+  left: 18px;
+  bottom: 18px;
+}
+.game-stage-phone .own-character-card {
+  width: 104px;
+  height: 132px;
+}
+.game-stage-phone .action-bar,
+.game-stage-phone .pending-cut-notice {
+  left: auto;
+  right: 16px;
+  bottom: 22px;
+  transform: none;
+}
+.game-stage-phone .action-bar {
+  height: 84px;
+  padding: 10px 14px;
+  gap: 10px;
+}
+/* Thanh hành động thường: bỏ chip tên (đã có thẻ nhân vật bên trái); bước đặt Info token /
+   Máy dò kép vẫn giữ vì thanh chỉ có chip đó. */
+.game-stage-phone
+  .action-bar:not(.setup-action-bar):not(.detector-choice-bar)
+  .you-chip {
+  display: none;
+}
+.game-stage-phone .claim-solo {
+  left: auto;
+  right: 16px;
+  top: auto;
+  bottom: 140px;
+}
+
+@media (orientation: landscape) and (max-height: 540px) {
+  .intro-music-unlock {
+    top: 8px;
+    right: 136px;
+    padding: 5px 10px;
+    border-radius: 10px;
+    font-size: 12px;
+  }
+}
+/* Màn chia nhân vật trong khung thấp của điện thoại. */
+.game-stage-phone .deal-screen h1 {
+  margin: 14px 0 22px;
+  font-size: 28px;
+}
+.game-stage-phone .deal-players {
+  padding-top: 22px;
+}
+.game-stage-phone .deal-player {
+  width: 210px;
+  height: 230px;
+  padding: 14px 12px;
+}
+.game-stage-phone .deal-player-card,
+.game-stage-phone .deal-card-back {
+  width: 104px;
+  height: 140px;
+  margin: 8px auto;
+}
+.game-stage-phone .deal-card-back {
+  font-size: 52px;
+}

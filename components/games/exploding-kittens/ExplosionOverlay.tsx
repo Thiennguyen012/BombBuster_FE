@@ -75,7 +75,7 @@ export default function ExplosionOverlay({
           autoFocus
           onClick={onContinue}
         >
-          {finished ? "Xem kết quả" : "Xem tiếp (khán giả)"}
+          {finished ? "Xem kết quả" : "Xem tiếp ván đấu"}
         </button>
         {/* Hết ván: chỉ đi tiếp tới bảng xếp hạng (từ đó về phòng chờ), không thoát ở đây. */}
         {!finished && (

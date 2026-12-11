@@ -474,3 +474,58 @@
     height: min(480px, calc(100dvh - 88px));
   }
 }
+
+/* Điện thoại xoay ngang: cụm thoại/chat thu nhỏ lên góc trên phải bàn chơi (góc dưới để
+   dành cho nút Rút bài), các bảng bật xuống dưới. */
+@media (orientation: landscape) and (max-height: 540px) {
+  .comms-game {
+    top: max(6px, env(safe-area-inset-top));
+    bottom: auto;
+    right: max(8px, env(safe-area-inset-right));
+    gap: 4px;
+    padding: 3px;
+    border-radius: 22px;
+  }
+  .comms-game .comms-button {
+    width: 34px;
+    height: 34px;
+    font-size: 14px;
+  }
+  .comms-game .comms-button svg {
+    width: 17px;
+    height: 17px;
+  }
+  .comms-game .voice-detail {
+    top: calc(100% + 8px);
+    bottom: auto;
+  }
+  .comms-game .voice-panel > button,
+  .comms-game .voice-panel:has(.voice-detail) > button {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 8px);
+    bottom: auto;
+  }
+  .comms-game .voice-panel:has(.voice-detail) > button {
+    top: calc(100% + 50px);
+  }
+  .comms-game .voice-panel > p,
+  .comms-game .voice-panel:has(.voice-detail) > p,
+  .comms-game .voice-panel:has(.voice-detail):has(> button) > p {
+    top: calc(100% + 50px);
+    bottom: auto;
+  }
+  .comms-game .soundboard-panel,
+  .comms-game .soundboard-unlock {
+    top: calc(100% + 8px);
+    bottom: auto;
+    max-height: calc(100dvh - 60px);
+    overflow-y: auto;
+  }
+  .comms-game .chat-panel {
+    top: 50px;
+    bottom: auto;
+    right: max(8px, env(safe-area-inset-right));
+    height: calc(100dvh - 58px);
+  }
+}

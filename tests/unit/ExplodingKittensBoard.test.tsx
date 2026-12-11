@@ -138,9 +138,7 @@ describe("Exploding Kittens board", () => {
     expect(boom).toHaveTextContent("Hạng 3 / 3");
     expect(boom).toHaveTextContent("Lượt chuyển sang An");
     expect(boom.innerHTML).toContain(cardImage("EXPLODING_KITTEN_02"));
-    fireEvent.click(
-      screen.getByRole("button", { name: "Xem tiếp (khán giả)" }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: "Xem tiếp ván đấu" }));
     expect(screen.queryByTestId("ek-boom")).toBeNull();
     unmount();
     // Tải lại trang sau khi đã đóng: không hiện lại.
@@ -315,15 +313,15 @@ describe("Exploding Kittens board", () => {
     );
     render(<ExplodingKittensBoard />);
     await screen.findByTestId("ek-boom");
-    expect(screen.queryByText(/thắng!/)).toBeNull();
+    expect(screen.queryByText(/thắng/)).toBeNull();
     // Hết ván: màn hình nổ chỉ có nút xem kết quả.
     expect(screen.queryByRole("button", { name: "Rời phòng" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Xem kết quả" }));
     expect(screen.queryByTestId("ek-boom")).toBeNull();
-    expect(screen.getByText(/An thắng!/)).toBeInTheDocument();
+    expect(screen.getByText(/An thắng/)).toBeInTheDocument();
     // Bảng xếp hạng chỉ có nút về phòng chờ.
     expect(
-      screen.getByRole("button", { name: "VỀ PHÒNG CHỜ" }),
+      screen.getByRole("button", { name: "Về phòng chờ" }),
     ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Rời phòng" })).toBeNull();
   });
@@ -370,7 +368,7 @@ describe("Exploding Kittens board", () => {
       });
       expect(screen.queryByTestId("ek-blast")).toBeNull();
       const alert = screen.getByTestId("ek-kitten-alert");
-      expect(alert).toHaveTextContent("AN ĐÃ BỊ CON MÈO!");
+      expect(alert).toHaveTextContent("An đã bị con mèo!");
       expect(alert.innerHTML).toContain(cardImage("EXPLODING_KITTEN_03"));
       // Có thêm mục log mới trong lúc đang báo: thông báo vẫn tự tắt đúng hạn.
       act(() => {
@@ -412,7 +410,7 @@ describe("Exploding Kittens board", () => {
     );
     render(<ExplodingKittensBoard />);
     const alert = screen.getByTestId("ek-kitten-alert");
-    expect(alert).toHaveTextContent("AN RÚT TRÚNG MÈO NỔ!");
+    expect(alert).toHaveTextContent("An rút trúng Mèo Nổ");
     expect(alert).toHaveTextContent(
       "Đang chờ An quyết định có dùng Defuse hay không.",
     );
@@ -475,7 +473,7 @@ describe("Exploding Kittens board", () => {
   it("draws and ends the turn", () => {
     setup(makeView());
     render(<ExplodingKittensBoard />);
-    fireEvent.click(screen.getByRole("button", { name: /RÚT BÀI/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Rút bài/ }));
     expect(perform).toHaveBeenCalledWith({ type: "DRAW" });
   });
 
@@ -549,7 +547,7 @@ describe("Exploding Kittens board", () => {
     setup(makeView());
     render(<ExplodingKittensBoard />);
     expect(await screen.findByTestId("ek-turn-banner")).toHaveTextContent(
-      "LƯỢT CỦA BẠN",
+      "Lượt của bạn",
     );
     await waitFor(
       () => expect(screen.queryByTestId("ek-turn-banner")).toBeNull(),
@@ -632,7 +630,7 @@ describe("Exploding Kittens board", () => {
     );
     rerender(<ExplodingKittensBoard />);
     expect(screen.getByTestId("ek-flight-miss")).toHaveTextContent(
-      "Không có Defuse!",
+      "Không có Defuse",
     );
     expect(screen.getByText(/mất trắng 3 lá/)).toBeInTheDocument();
   });
@@ -660,7 +658,7 @@ describe("Exploding Kittens board", () => {
     );
     render(<ExplodingKittensBoard />);
     expect(
-      screen.queryByRole("button", { name: /RÚT BÀI/ }),
+      screen.queryByRole("button", { name: /Rút bài/ }),
     ).not.toBeInTheDocument();
   });
 
@@ -766,7 +764,7 @@ describe("Exploding Kittens board", () => {
     );
     render(<ExplodingKittensBoard />);
     const prompt = screen.getByTestId("ek-defuse-prompt");
-    expect(prompt).toHaveTextContent("BẠN RÚT TRÚNG MÈO NỔ!");
+    expect(prompt).toHaveTextContent("Bạn rút trúng Mèo Nổ");
     expect(prompt).toHaveTextContent("Bạn đang có 1 Defuse");
     expect(screen.getByTestId("ek-hand-locked")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Có · dùng Defuse" }));
@@ -799,7 +797,7 @@ describe("Exploding Kittens board", () => {
     );
     render(<ExplodingKittensBoard />);
     expect(screen.getByTestId("ek-kitten-placement")).toHaveTextContent(
-      "ĐÃ GỠ BOM!",
+      "Đã gỡ bom",
     );
     // 10 lá trong chồng -> 11 chỗ có thể nhét.
     expect(screen.getByTestId("ek-place-hint")).toHaveTextContent(
@@ -926,7 +924,7 @@ describe("Exploding Kittens board", () => {
     setup(makeView({ peek: ["SKIP_01", "SHUFFLE_02", "EXPLODING_KITTEN_02"] }));
     const { unmount } = render(<ExplodingKittensBoard />);
     expect(screen.getByTestId("ek-peek")).toHaveTextContent("Shuffle");
-    expect(screen.getByText(/Có Exploding Kitten/)).toBeVisible();
+    expect(screen.getByText(/Có Mèo Nổ/)).toBeVisible();
     unmount();
 
     setup(makeView({ finished: true, phase: "GAME_OVER", winnerId: "p1" }));

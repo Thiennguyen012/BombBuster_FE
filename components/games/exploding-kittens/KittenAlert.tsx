@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { CardView } from "./CardView";
+import { FuseTimer } from "./Fuse";
 import type { EKView } from "../../../lib/games/exploding-kittens/types";
 
 const FALLBACK_KITTEN = "EXPLODING_KITTEN_01";
@@ -42,10 +43,13 @@ export default function KittenAlert({
   view,
   nameOf,
   remaining,
+  total,
 }: {
   view: EKView;
   nameOf: (id: string | null | undefined) => string;
   remaining: number | null;
+  /** Tổng thời gian của bước đang chờ, để vẽ dây cháy. */
+  total: number;
 }) {
   const [blasts, setBlasts] = useState<Blast[]>([]);
   const [exploded, setExploded] = useState<Exploded | null>(null);
@@ -133,9 +137,6 @@ export default function KittenAlert({
     pending.placement.player !== view.you
       ? pending.placement.player
       : null;
-  const secs =
-    remaining === null ? null : Math.max(0, Math.ceil(remaining / 1000));
-
   return (
     <>
       {blasts.map((blast) => (
@@ -165,16 +166,17 @@ export default function KittenAlert({
           tone="exploded"
           cardId={exploded.kitten}
           title={`${nameOf(exploded.by)} đã bị con mèo!`}
-          text="Không còn Defuse — người chơi bị loại khỏi ván."
+          text={`${nameOf(exploded.by)} không còn Defuse và bị loại khỏi ván.`}
         />
       ) : waitingDefuse ? (
         <KittenBanner
           key={`d${waitingDefuse}`}
           tone="danger"
           cardId={drawnKitten(view, waitingDefuse)}
-          title={`${nameOf(waitingDefuse)} rút trúng Mèo Nổ!`}
+          title={`${nameOf(waitingDefuse)} rút trúng Mèo Nổ`}
           text={`Đang chờ ${nameOf(waitingDefuse)} quyết định có dùng Defuse hay không.`}
-          secs={secs}
+          remaining={remaining}
+          total={total}
           delayed
         />
       ) : waitingPlace ? (
@@ -182,9 +184,10 @@ export default function KittenAlert({
           key={`p${waitingPlace}`}
           tone="safe"
           cardId="DEFUSE_01"
-          title={`${nameOf(waitingPlace)} đã gỡ bom!`}
+          title={`${nameOf(waitingPlace)} đã gỡ bom`}
           text="Đang bí mật đặt Mèo Nổ lại vào chồng rút."
-          secs={secs}
+          remaining={remaining}
+          total={total}
         />
       ) : null}
     </>
@@ -196,14 +199,16 @@ function KittenBanner({
   cardId,
   title,
   text,
-  secs = null,
+  remaining = null,
+  total = 0,
   delayed = false,
 }: {
   tone: "danger" | "exploded" | "safe";
   cardId: string;
   title: string;
   text: string;
-  secs?: number | null;
+  remaining?: number | null;
+  total?: number;
   /** Chờ lá rút bay tới ghế rồi mới hiện. */
   delayed?: boolean;
 }) {
@@ -217,10 +222,12 @@ function KittenBanner({
         <CardView cardId={cardId} size="sm" zoomable={false} />
       </div>
       <div className="min-w-0 flex-1">
-        <strong>{title.toUpperCase()}</strong>
+        <strong>{title}</strong>
         <p>{text}</p>
+        {remaining !== null && (
+          <FuseTimer remaining={remaining} total={total} className="mt-2" />
+        )}
       </div>
-      {secs !== null && <span className="ek-kitten-alert-timer">{secs}s</span>}
     </div>
   );
 }

@@ -34,19 +34,21 @@ export default function EkRoomPanel() {
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-base font-extrabold text-white">Luật phòng</h2>
         {!isHost && (
-          <span className="text-xs text-slate-400">🔒 Chỉ chủ phòng chỉnh</span>
+          <span className="text-xs text-slate-400">
+            Chỉ chủ phòng chỉnh được
+          </span>
         )}
       </div>
       <p className="text-sm text-slate-300">
-        2–5 người. Ai rút trúng Exploding Kitten mà không có Defuse thì bị loại
-        — người cuối cùng còn sống thắng.
+        Từ 2 đến 5 người. Ai rút trúng Mèo Nổ mà không có Defuse thì bị loại.
+        Người cuối cùng còn sống thắng.
       </p>
 
       <label className="flex items-center justify-between gap-3 text-sm text-slate-200">
         <span>
           Chơi nhanh{" "}
           <span className="text-xs text-slate-400">
-            (bỏ ~1/3 bộ bài; hiện {fastEffective ? "bật" : "tắt"})
+            Bỏ khoảng 1/3 bộ bài. Đang {fastEffective ? "bật" : "tắt"}.
           </span>
         </span>
         <select
@@ -64,7 +66,7 @@ export default function EkRoomPanel() {
             })
           }
         >
-          <option value="auto">Tự động (2–3 người)</option>
+          <option value="auto">Tự động, bật khi có 2 hoặc 3 người</option>
           <option value="true">Bật</option>
           <option value="false">Tắt</option>
         </select>

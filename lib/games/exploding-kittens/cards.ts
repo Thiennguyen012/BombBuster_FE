@@ -140,11 +140,11 @@ export const CARD_NAMES: Record<string, string> = {
 
 export const CARD_HINTS: Record<string, string> = {
   EXPLODING_KITTEN: "Rút trúng mà không có Defuse là nổ.",
-  DEFUSE: "Cứu bạn khỏi Exploding Kitten, rồi nhét mèo lại chỗ bất kỳ.",
+  DEFUSE: "Cứu bạn khỏi Mèo Nổ, rồi đặt Mèo Nổ lại chỗ bất kỳ trong chồng rút.",
   ATTACK: "Kết thúc lượt không rút; người kế tiếp chơi 2 lượt.",
   FAVOR: "Chọn một người, họ tự chọn đưa bạn 1 lá.",
-  NOPE: "Huỷ bất kỳ hành động nào (trừ Exploding Kitten, Defuse). Có thể Nope lại Nope.",
-  SHUFFLE: "Xáo ngẫu nhiên chồng bài rút.",
+  NOPE: "Huỷ một hành động, trừ Mèo Nổ và Defuse. Nope được cả lá Nope khác.",
+  SHUFFLE: "Xáo ngẫu nhiên chồng rút.",
   SKIP: "Kết thúc lượt mà không rút bài.",
   SEE_THE_FUTURE: "Xem riêng 3 lá trên cùng chồng rút.",
   CAT_1: "Đánh đôi: cướp ngẫu nhiên 1 lá. Đánh ba: gọi tên 1 lá.",

@@ -52,6 +52,8 @@ import KittenAlert, {
   EXPLODE_FX_MS,
 } from "./KittenAlert";
 import { DefusePrompt, KittenPlacement } from "./DefuseScreens";
+import { FuseTimer } from "./Fuse";
+import { IconCards, IconCheck, IconDefuse, IconPlay, IconX } from "./icons";
 import "./ek.css";
 
 const MAX_COMBO = 3;
@@ -104,7 +106,8 @@ function Modal({
   );
 }
 
-const SEAT_COLORS = ["#2dd4bf", "#fbbf24", "#818cf8", "#f472b6", "#fb923c"];
+// Tông dịu cùng độ sáng: phân biệt được người chơi mà không tranh chỗ với màu nhấn cam.
+const SEAT_COLORS = ["#7fb8ad", "#c9b27a", "#9aa0cf", "#c79bb4", "#b9a08c"];
 const seatColor = (seat: number) => SEAT_COLORS[seat % SEAT_COLORS.length];
 
 function Avatar({
@@ -118,11 +121,12 @@ function Avatar({
 }) {
   return (
     <span
-      className="grid shrink-0 place-items-center rounded-full font-black text-slate-950"
+      className="grid shrink-0 place-items-center rounded-full font-semibold text-[#101a16]"
       style={{
-        width: size,
-        height: size,
-        fontSize: size * 0.45,
+        // --av: bàn chơi trên điện thoại thu nhỏ avatar (xem .ek-table trong ek.css).
+        width: `var(--av, ${size}px)`,
+        height: `var(--av, ${size}px)`,
+        fontSize: `calc(var(--av, ${size}px) * 0.45)`,
         backgroundColor: seatColor(seat),
       }}
       aria-hidden="true"
@@ -166,7 +170,7 @@ function SlotCard({
         { transform: `translate(${dx}px, ${dy}px) scale(0.6) ${transform}` },
         { transform },
       ],
-      { duration: 520, easing: "cubic-bezier(.2,.8,.3,1)" },
+      { duration: 480, easing: "cubic-bezier(0.22,1,0.36,1)" },
     );
     return () => animation.cancel();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -198,6 +202,8 @@ function ActionSlot({
   flying,
   onLanded,
   waitingFavor,
+  remaining,
+  total,
 }: {
   view: EKView;
   nameOf: (id: string | null | undefined) => string;
@@ -209,6 +215,9 @@ function ActionSlot({
   onLanded: () => void;
   /** Người đang phải chọn lá đưa cho Favor (lá Favor còn nằm lại tới khi xong). */
   waitingFavor: string | null;
+  /** Thời gian còn lại của cửa sổ Đồng ý/Nope, vẽ bằng dây cháy. */
+  remaining: number | null;
+  total: number;
 }) {
   const pending = view.pending;
   const live =
@@ -256,7 +265,7 @@ function ActionSlot({
   const mid = (cards.length - 1) / 2;
   return (
     <div
-      className="flex w-[calc(var(--c,96px)*2)] flex-col items-center gap-1.5"
+      className="relative flex w-[calc(var(--c,96px)*2)] flex-col items-center gap-1.5 phone:w-[calc(var(--c,96px)*1.75)] phone:gap-1"
       data-ek="action-slot"
       data-testid="ek-action-slot"
     >
@@ -264,13 +273,13 @@ function ActionSlot({
         className={`relative h-[calc(var(--c,96px)*1.68)] w-[calc(var(--c,96px)*1.2)] rounded-lg border-2 ${
           action
             ? cancelled
-              ? "border-red-500/80 shadow-[0_0_22px_rgba(239,68,68,.45)]"
-              : "border-amber-400/80 shadow-[0_0_22px_rgba(251,191,36,.4)]"
-            : "border-dashed border-emerald-800"
+              ? "border-[#e5484d]/70"
+              : "border-white/25"
+            : "border-dashed border-white/15"
         }`}
       >
         {!action && (
-          <span className="absolute inset-0 flex items-center justify-center px-1 text-center text-xs text-emerald-200/70">
+          <span className="absolute inset-0 flex items-center justify-center px-1 text-center text-xs text-white/40">
             Hành động
           </span>
         )}
@@ -301,16 +310,18 @@ function ActionSlot({
       </div>
       {action ? (
         <div
-          className="flex w-full flex-col items-center gap-1 text-center"
+          // Điện thoại: thành bảng nổi cạnh ô hành động (đè lên chồng bỏ) cho đỡ tốn chiều cao.
+          className="flex w-full flex-col items-center gap-1 text-center phone:absolute phone:left-[calc(100%-6px)] phone:top-1/2 phone:z-30 phone:w-[176px] phone:-translate-y-1/2 phone:rounded-xl phone:border phone:border-white/10 phone:bg-[#111916]/95 phone:p-2 phone:shadow-xl"
           data-testid="ek-reaction"
         >
-          <p className="text-[11px] font-black uppercase tracking-wide text-amber-300">
-            {mine ? "BẠN" : nameOf(action.by).toUpperCase()} ĐÁNH{" "}
-            {(action.kind === "COMBO"
-              ? `${action.cardIds.length}× ${cardName(action.card)}`
-              : cardName(action.card)
-            ).toUpperCase()}
-            {action.target ? ` → ${nameOf(action.target)}` : ""}
+          <p className="text-xs font-medium leading-snug text-slate-200">
+            {mine ? "Bạn" : nameOf(action.by)} đánh{" "}
+            <span className="font-semibold text-white">
+              {action.kind === "COMBO"
+                ? `${action.cardIds.length}× ${cardName(action.card)}`
+                : cardName(action.card)}
+            </span>
+            {action.target ? ` lên ${nameOf(action.target)}` : ""}
           </p>
           {done && waitingFavor ? (
             <p
@@ -321,10 +332,11 @@ function ActionSlot({
             </p>
           ) : done ? (
             <p
-              className={`text-[11px] font-bold ${cancelled ? "text-red-300" : "text-emerald-300"}`}
+              className={`flex items-center gap-1 text-xs font-medium ${cancelled ? "text-[#f2777a]" : "text-[#4cc38a]"}`}
               data-testid="ek-reaction-done"
             >
-              {cancelled ? "✕ Đã bị Nope" : "✔ Đã áp dụng"}
+              {cancelled ? <IconX size={14} /> : <IconCheck size={14} />}
+              {cancelled ? "Đã bị Nope" : "Đã áp dụng"}
             </p>
           ) : myTurnToAct ? (
             <div className="flex gap-2">
@@ -334,20 +346,9 @@ function ActionSlot({
                   onClick={onNope}
                   aria-label="NOPE!"
                   title="Nope"
-                  className="grid h-11 w-11 place-items-center rounded-xl bg-red-600 text-white shadow-lg hover:brightness-110"
+                  className="grid h-11 w-11 place-items-center rounded-[10px] bg-[#e5484d] text-white transition-[filter] duration-150 hover:brightness-110"
                 >
-                  <svg
-                    viewBox="0 0 24 24"
-                    className="h-6 w-6"
-                    aria-hidden="true"
-                  >
-                    <path
-                      d="M6 6l12 12M18 6L6 18"
-                      stroke="currentColor"
-                      strokeWidth="3.2"
-                      strokeLinecap="round"
-                    />
-                  </svg>
+                  <IconX size={20} strokeWidth={2} />
                 </button>
               )}
               <button
@@ -355,28 +356,26 @@ function ActionSlot({
                 onClick={onPass}
                 aria-label="Đồng ý"
                 title="Đồng ý"
-                className="grid h-11 w-11 place-items-center rounded-xl bg-emerald-500 text-white shadow-lg hover:brightness-110"
+                className="grid h-11 w-11 place-items-center rounded-[10px] bg-[#4cc38a] text-[#0b1a13] transition-[filter] duration-150 hover:brightness-110"
               >
-                <svg viewBox="0 0 24 24" className="h-6 w-6" aria-hidden="true">
-                  <path
-                    d="M5 12.5l4.5 4.5L19 7"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="3.2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
+                <IconCheck size={20} strokeWidth={2} />
               </button>
             </div>
           ) : (
-            <p className="text-[11px] text-slate-400">
+            <p className="text-xs text-slate-400">
               {responder ? `Chờ ${nameOf(responder)}…` : "Đang áp dụng…"}
             </p>
           )}
+          {!done && view.phase === "REACTION_WINDOW" && remaining !== null && (
+            <FuseTimer
+              remaining={remaining}
+              total={total}
+              className="w-full max-w-[150px]"
+            />
+          )}
         </div>
       ) : (
-        <span className="text-sm font-bold text-slate-200">
+        <span className="text-xs font-medium text-slate-400 phone:hidden">
           Hành động hiện tại
         </span>
       )}
@@ -485,46 +484,35 @@ function OpponentSeat({
       {...(selectable
         ? { type: "button" as const, onClick: onPick, "aria-pressed": chosen }
         : {})}
-      className={`flex flex-col items-center gap-2 rounded-3xl p-2 text-center transition ${
+      className={`flex flex-col items-center gap-2 rounded-2xl p-2 text-center transition-colors duration-150 phone:gap-1 phone:rounded-2xl phone:p-0.5 ${
         dead ? "opacity-50" : ""
-      } ${chosen ? "ring-2 ring-emerald-400" : ""} ${
+      } ${chosen ? "ring-2 ring-orange-400" : ""} ${
         selectable
-          ? "cursor-pointer ring-2 ring-emerald-400/60 hover:bg-emerald-400/10"
+          ? "cursor-pointer ring-1 ring-orange-400/50 hover:bg-white/5"
           : ""
       }`}
       data-testid={`ek-seat-${player.id}`}
     >
       {/* Viên thông tin kiểu UNO: avatar + tên + số lá, sáng viền khi tới lượt */}
       <span
-        className={`flex max-w-[220px] items-center gap-2 rounded-full border bg-black/55 py-1 pl-1 pr-3 ${
-          dead
-            ? "border-slate-700"
-            : thinking !== null
-              ? "animate-pulse border-fuchsia-400 shadow-[0_0_18px_rgba(232,121,249,.55)]"
-              : isTurn
-                ? "border-amber-400 shadow-[0_0_18px_rgba(251,191,36,.55)]"
-                : isNext
-                  ? "border-sky-400/70"
-                  : "border-emerald-900/80"
+        className={`flex max-w-[220px] items-center gap-2 rounded-full border bg-[#0d1512]/85 py-1 pl-1 pr-3 phone:max-w-[180px] phone:gap-1.5 phone:py-0.5 phone:pr-2 ${
+          isTurn && !dead ? "border-orange-400/80" : "border-white/10"
         }`}
       >
         <Avatar name={name} seat={player.seat} size={36} />
         <span className="min-w-0 text-left">
-          <span className="block truncate text-sm font-extrabold leading-tight text-white">
-            {dead ? "💀 " : ""}
+          <span className="block truncate text-sm font-semibold leading-tight text-white phone:text-xs">
             {name}
           </span>
           <span
-            className={`block text-[11px] font-bold leading-tight ${
+            className={`block text-xs leading-tight phone:whitespace-nowrap phone:text-[10px] ${
               dead
-                ? "text-red-300"
-                : thinking !== null
-                  ? "text-fuchsia-300"
-                  : isTurn
-                    ? "text-amber-300"
-                    : isNext
-                      ? "text-sky-300"
-                      : "text-slate-400"
+                ? "text-[#f2777a]"
+                : isTurn || thinking !== null
+                  ? "text-orange-300"
+                  : isNext
+                    ? "text-slate-300"
+                    : "text-slate-500"
             }`}
             data-testid={thinking !== null ? "ek-thinking" : undefined}
           >
@@ -533,7 +521,7 @@ function OpponentSeat({
         </span>
         {!dead && (
           <span
-            className="ml-1 grid h-7 min-w-7 place-items-center rounded-full bg-slate-100 px-1 text-sm font-black text-slate-900"
+            className="ml-1 grid h-7 min-w-7 place-items-center rounded-full bg-white/10 px-1.5 text-sm font-medium tabular-nums text-slate-100 phone:ml-0 phone:h-5 phone:min-w-5 phone:text-xs"
             title={`${player.handCount} lá trên tay`}
           >
             {player.handCount}
@@ -542,56 +530,6 @@ function OpponentSeat({
       </span>
       {!dead && <BackFan count={player.handCount} side={side} />}
     </Tag>
-  );
-}
-
-/** Vòng đếm ngược tròn dùng trong khối "Lượt của ...". */
-function TimerRing({
-  remaining,
-  total,
-  small = false,
-}: {
-  remaining: number | null;
-  total: number;
-  small?: boolean;
-}) {
-  const pct =
-    remaining === null ? 0 : Math.max(0, Math.min(1, remaining / total));
-  const radius = 20;
-  const circumference = 2 * Math.PI * radius;
-  return (
-    <span
-      className={`relative grid shrink-0 place-items-center ${small ? "h-10 w-10" : "h-14 w-14"}`}
-      role="timer"
-      aria-label="Thời gian còn lại"
-    >
-      <svg viewBox="0 0 48 48" className="absolute inset-0 -rotate-90">
-        <circle
-          cx="24"
-          cy="24"
-          r={radius}
-          fill="none"
-          stroke="#3f2d12"
-          strokeWidth="4"
-        />
-        <circle
-          cx="24"
-          cy="24"
-          r={radius}
-          fill="none"
-          stroke={pct < 0.3 ? "#ef4444" : "#fbbf24"}
-          strokeWidth="4"
-          strokeLinecap="round"
-          strokeDasharray={circumference}
-          strokeDashoffset={circumference * (1 - pct)}
-        />
-      </svg>
-      <span
-        className={`relative font-mono font-black text-white ${small ? "text-[11px]" : "text-sm"}`}
-      >
-        {remaining === null ? "–" : `${Math.ceil(remaining / 1000)}s`}
-      </span>
-    </span>
   );
 }
 
@@ -798,7 +736,7 @@ function Table({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [noticeKey]);
 
-  // Thông báo "LƯỢT CỦA BẠN" khoảng 2 giây mỗi khi tới lượt mình (như Bomb Buster).
+  // Thông báo "Lượt của bạn" khoảng 2 giây mỗi khi tới lượt mình (như Bomb Buster).
   const [turnBanner, setTurnBanner] = useState(false);
   // Theo người giữ lượt, không theo phase: đánh bài -> chờ đồng ý -> quay lại vẫn là cùng một lượt.
   const ownsTurn = view.turn.playerId === view.you && alive && !view.finished;
@@ -1034,9 +972,9 @@ function Table({
       onClick={resetSelection}
       aria-label="Bỏ chọn"
       title="Bỏ chọn"
-      className="grid h-9 w-9 place-items-center rounded-lg border border-slate-600 text-base font-black text-slate-300 hover:bg-slate-800 hover:text-white"
+      className="grid h-9 w-9 place-items-center rounded-lg border border-white/15 text-slate-300 transition-colors duration-150 hover:bg-white/10 hover:text-white"
     >
-      ✕
+      <IconX />
     </button>
   );
 
@@ -1067,7 +1005,7 @@ function Table({
   const banner = view.finished
     ? "Ván đấu kết thúc"
     : ownsTurn
-      ? `Lượt của bạn${view.turn.turnsRemaining > 1 ? ` — còn ${view.turn.turnsRemaining} lượt` : ""}`
+      ? `Lượt của bạn${view.turn.turnsRemaining > 1 ? `, còn ${view.turn.turnsRemaining} lượt` : ""}`
       : `Lượt của ${nameOf(turnPlayer?.id)}`;
   // Ai đang phải quyết định ngoài bước chơi bình thường (đồng ý/Nope, đưa bài, gỡ mìn, nhét mèo):
   // đồng hồ đếm ngược hiện ngay trên tên người đó thay vì ở góc.
@@ -1140,17 +1078,17 @@ function Table({
     ? "Ván đấu đã kết thúc."
     : myTurn
       ? view.turn.underAttack
-        ? `Bị Attack · còn ${view.turn.turnsRemaining} lượt · đánh tùy ý rồi rút 1 lá`
-        : "Đánh tùy ý rồi rút 1 lá để kết thúc lượt"
+        ? `Bị Attack, còn ${view.turn.turnsRemaining} lượt. Đánh tùy ý rồi rút 1 lá.`
+        : "Đánh tùy ý rồi rút 1 lá để kết thúc lượt."
       : giveTo
-        ? `Chọn 1 lá bài trên tay để đưa cho ${nameOf(giveTo)}`
+        ? `Chọn 1 lá bài trên tay để đưa cho ${nameOf(giveTo)}.`
         : view.phase === "AWAITING_DEFUSE"
-          ? `${nameOf(pending?.defuse?.player)} rút trúng Exploding Kitten và đang cân nhắc...`
+          ? `${nameOf(pending?.defuse?.player)} rút trúng Mèo Nổ và đang chọn có dùng Defuse không.`
           : view.phase === "AWAITING_KITTEN_PLACEMENT"
-            ? `${nameOf(pending?.placement?.player)} đang bí mật nhét Exploding Kitten lại...`
+            ? `${nameOf(pending?.placement?.player)} đang bí mật đặt Mèo Nổ lại vào chồng rút.`
             : view.phase === "AWAITING_FAVOR_CHOICE"
-              ? `${nameOf(pending?.favor?.from)} đang chọn lá để đưa cho ${nameOf(pending?.favor?.to)}...`
-              : "Chờ người chơi hành động. Bạn vẫn đánh NOPE! được khi có người ra bài.";
+              ? `${nameOf(pending?.favor?.from)} đang chọn lá để đưa cho ${nameOf(pending?.favor?.to)}.`
+              : "Chờ người chơi hành động. Khi có người đánh bài, bạn vẫn đánh được Nope.";
 
   return (
     <GameShell
@@ -1161,6 +1099,8 @@ function Table({
       }`}
       rules={<EkRules />}
       onLeave={view.finished ? undefined : () => setConfirmLeave(true)}
+      sidebarLabel="See the Future & nhật ký ván"
+      revealSidebar={view.peek?.join(",") ?? ""}
       sidebar={
         <>
           {/* Ô See the Future cố định chiều cao (kể cả khi trống) để bố cục không nhảy. */}
@@ -1185,7 +1125,7 @@ function Table({
                           size="md"
                           className="hidden xl:block"
                         />
-                        <span className="text-[10px] font-bold text-slate-400">
+                        <span className="text-xs tabular-nums text-slate-500">
                           #{index + 1}
                         </span>
                       </div>
@@ -1194,15 +1134,15 @@ function Table({
                   {view.peek.some(
                     (id) => cardType(id) === "EXPLODING_KITTEN",
                   ) && (
-                    <p className="mt-1 text-center text-[11px] font-bold text-orange-400">
-                      Có Exploding Kitten trong 3 lá này!
+                    <p className="mt-1 text-center text-xs font-medium text-[#f2777a]">
+                      Có Mèo Nổ trong 3 lá này
                     </p>
                   )}
                 </>
               ) : (
                 <p className="m-auto text-center text-xs text-slate-500">
-                  🔮 Đánh See the Future để xem 3 lá trên cùng chồng rút (#1 là
-                  lá sắp rút).
+                  Đánh See the Future để xem 3 lá trên cùng chồng rút. Lá #1 là
+                  lá rút tiếp theo.
                 </p>
               )}
             </div>
@@ -1254,47 +1194,31 @@ function Table({
           (1.85u+96) + tay bài (2.21u+64) + lề/khoảng cách (~56px) = 4.9u + 292px. */}
       <div className="flex min-h-0 flex-1 flex-col [container-type:size]">
         <section
-          style={
-            {
-              "--u":
-                "clamp(44px, min(7cqw, calc((100cqh - 292px) / 4.9)), 150px)",
-              // Cỡ gốc của bàn (bài úp đối thủ dùng --co).
-              "--c": "calc(var(--u) * 0.72)",
-              // Bài úp trên tay đối thủ.
-              "--co": "calc(var(--u) * 0.9)",
-              // 3 chồng giữa bàn.
-              "--cp": "calc(var(--u) * 1.1)",
-              // Tay bài của mình to nhất.
-              "--ch": "calc(var(--u) * 1.3)",
-            } as React.CSSProperties
-          }
-          className="relative flex min-h-0 flex-1 flex-col justify-between gap-3 overflow-y-auto rounded-3xl [scrollbar-width:none] [&::-webkit-scrollbar]:hidden border border-emerald-950 bg-[radial-gradient(ellipse_at_center,#0f3d2e_0%,#082219_80%)] p-4 shadow-inner"
+          className="ek-table relative flex min-h-0 flex-1 flex-col justify-between gap-3 overflow-y-auto rounded-3xl [scrollbar-width:none] [&::-webkit-scrollbar]:hidden border border-white/5 bg-[#0f2a20] p-4 phone:gap-1 phone:rounded-2xl phone:p-1.5"
           aria-label="Bàn chơi"
         >
           {/* Lượt của ai + đếm ngược, góc trên phải như Bomb Buster */}
           <div
-            className={`absolute right-3 top-3 z-20 flex max-w-[min(300px,60%)] items-center gap-2 rounded-2xl border bg-[#0c1823]/95 py-1.5 pl-2 pr-3 ${
-              myTurn
-                ? "border-amber-400 shadow-[0_0_14px_rgba(251,191,36,.35)]"
-                : "border-slate-600"
+            className={`absolute right-3 top-3 z-20 flex w-[min(240px,60%)] flex-col gap-1.5 rounded-xl border bg-[#0d1512]/90 px-3 py-2 phone:bottom-[calc(var(--ch,96px)*1.42+4px)] phone:left-1/2 phone:right-auto phone:top-auto phone:w-[min(240px,46%)] phone:-translate-x-1/2 phone:gap-1 phone:py-1.5 ${
+              myTurn ? "border-orange-400/70" : "border-white/10"
             }`}
             title={turnHint}
             aria-live="polite"
           >
-            {!view.finished && view.phase === "TURN_ACTION" && (
-              <TimerRing remaining={remaining} total={phaseTotal} small />
-            )}
             <p
-              className={`min-w-0 truncate text-sm font-black ${ownsTurn ? "text-amber-300" : "text-white"}`}
+              className={`min-w-0 truncate text-sm font-semibold ${ownsTurn ? "text-orange-300" : "text-slate-100"}`}
               data-testid="ek-banner"
             >
               {banner}
             </p>
+            {!view.finished && view.phase === "TURN_ACTION" && (
+              <FuseTimer remaining={remaining} total={phaseTotal} />
+            )}
           </div>
           {seats.top.length > 0 ? (
             // Cao cố định (viên tên + bài úp): đối thủ hết bài / nổ không làm khu giữa xê dịch.
             <div
-              className="flex h-[calc(var(--co,120px)*0.92+76px)] shrink-0 flex-wrap items-start justify-center gap-3"
+              className="flex h-[calc(var(--co,120px)*0.92+76px)] shrink-0 flex-wrap items-start justify-center gap-3 phone:h-[calc(var(--co,120px)*0.92+34px)] phone:gap-2"
               aria-label="Đối thủ phía trên"
             >
               {seats.top.map((p) => renderSeat(p, "top"))}
@@ -1304,30 +1228,30 @@ function Table({
             // (co lại trước tiên khi màn hình thấp).
             <div
               aria-hidden="true"
-              className="min-h-0 shrink basis-[calc(var(--ch,96px)*1.7+64px)]"
+              className="min-h-0 shrink basis-[calc(var(--ch,96px)*1.7+64px)] phone:basis-0"
             />
           )}
 
           {/* Hàng duy nhất cao đúng bằng khu giữa: cột đối thủ hai bên dài ra/ngắn lại theo số lá
             cũng không đổi kích thước khu này, nên 3 ô ở giữa luôn đứng yên. */}
-          <div className="grid min-h-0 flex-1 content-center items-center gap-4 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:grid-rows-[minmax(0,1fr)]">
-            <div className="flex flex-wrap justify-center gap-3 md:flex-col md:items-start md:self-center">
+          <div className="grid min-h-0 flex-1 content-center items-center gap-4 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:grid-rows-[minmax(0,1fr)] phone:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] phone:grid-rows-[minmax(0,1fr)] phone:content-start phone:items-start phone:gap-2">
+            <div className="flex flex-wrap justify-center gap-3 md:flex-col md:items-start md:self-center phone:flex-col phone:items-start phone:self-start">
               {seats.left.map((p) => renderSeat(p, "left"))}
             </div>
 
             <div
               // Hạ cả cụm 3 ô xuống một chút (theo cỡ lá): phần chữ/nút chừa sẵn bên dưới
               // làm các lá trông lệch lên trên. Chỉ dịch hình, không đổi bố cục xung quanh.
-              className="relative z-10 flex translate-y-[calc(var(--cp,96px)*0.4)] flex-col items-center gap-6"
+              className="relative z-10 flex translate-y-[calc(var(--cp,96px)*0.4)] flex-col items-center gap-6 phone:translate-y-0 phone:gap-1"
             >
               {/* Chiều cao cố định (lá + phần chữ/nút cao nhất bên dưới): chữ dưới các ô
                 xuất hiện/biến mất khi đánh bài không làm cả hàng (đang căn giữa) nhảy lên xuống. */}
               <div
-                className="grid h-[calc(var(--c,96px)*1.68+96px)] grid-cols-3 items-start justify-items-center gap-2 lg:gap-4"
+                className="grid h-[calc(var(--c,96px)*1.68+96px)] grid-cols-3 items-start justify-items-center gap-2 lg:gap-4 phone:h-[calc(var(--c,96px)*1.68+20px)] phone:gap-1"
                 style={{ "--c": "var(--cp)" } as React.CSSProperties}
               >
                 <div
-                  className="flex w-[calc(var(--c,96px)*2)] flex-col items-center gap-1.5 text-center"
+                  className="flex w-[calc(var(--c,96px)*2)] flex-col items-center gap-1.5 text-center phone:w-[calc(var(--c,96px)*1.75)] phone:gap-1"
                   data-ek="draw-pile"
                 >
                   <div data-ek="pile-top" className="relative">
@@ -1354,16 +1278,16 @@ function Table({
                       size="fluidLg"
                       className="shadow-[3px_3px_0_#7f1d1d,6px_6px_0_#450a0a]"
                     >
-                      <span className="absolute bottom-1 rounded bg-black/70 px-1.5 text-sm font-black">
+                      <span className="absolute bottom-1 rounded-md bg-black/70 px-1.5 text-sm font-semibold tabular-nums">
                         {view.drawCount}
                       </span>
                     </CardBack>
                   </div>
-                  <span className="text-sm font-bold text-slate-200">
+                  <span className="text-sm font-medium text-slate-200 phone:whitespace-nowrap phone:text-[11px]">
                     Chồng rút · {view.drawCount} lá
                   </span>
-                  <span className="text-xs font-bold text-orange-400">
-                    Còn {view.kittensLeft} Exploding Kitten · {odds}% nổ
+                  <span className="text-xs text-[#f2777a] phone:hidden">
+                    Còn {view.kittensLeft} Mèo Nổ · {odds}% nổ
                   </span>
                 </div>
                 <ActionSlot
@@ -1387,6 +1311,8 @@ function Table({
                   linger={linger}
                   flying={lingerFlying}
                   waitingFavor={waitingFavor}
+                  remaining={remaining}
+                  total={phaseTotal}
                   onLanded={() => {
                     setLinger(null);
                     setLingerFlying(false);
@@ -1398,22 +1324,22 @@ function Table({
                   onClick={() => setShowDiscard(true)}
                   aria-label="Xem chồng bỏ"
                   data-testid="ek-discard"
-                  className="flex w-[calc(var(--c,96px)*2)] cursor-pointer flex-col items-center gap-1.5 rounded-xl text-center transition hover:bg-white/5 disabled:cursor-default"
+                  className="flex w-[calc(var(--c,96px)*2)] cursor-pointer flex-col items-center gap-1.5 rounded-xl text-center transition-colors duration-150 hover:bg-white/5 disabled:cursor-default phone:w-[calc(var(--c,96px)*1.75)] phone:gap-1"
                 >
                   {discardTop ? (
                     <div data-ek="discard-top">
                       <CardView cardId={discardTop} size="fluidLg" />
                     </div>
                   ) : (
-                    <div className="flex h-[calc(var(--c,96px)*1.68)] w-[calc(var(--c,96px)*1.2)] items-center justify-center rounded-lg border-2 border-dashed border-emerald-800 text-xs text-emerald-200/70">
+                    <div className="flex h-[calc(var(--c,96px)*1.68)] w-[calc(var(--c,96px)*1.2)] items-center justify-center rounded-lg border-2 border-dashed border-white/15 text-xs text-white/40">
                       Trống
                     </div>
                   )}
-                  <span className="text-sm font-bold text-slate-200">
+                  <span className="text-sm font-medium text-slate-200 phone:whitespace-nowrap phone:text-[11px]">
                     Chồng bỏ ({discardShown.length})
                   </span>
                   {lastPlay && (
-                    <span className="text-[11px] text-slate-400">
+                    <span className="text-xs text-slate-500 phone:hidden">
                       {nameOf(lastPlay.by as string | undefined)} vừa đánh{" "}
                       {cardName(String(lastPlay.card))}
                     </span>
@@ -1422,7 +1348,7 @@ function Table({
               </div>
             </div>
 
-            <div className="flex flex-wrap justify-center gap-3 md:flex-col md:items-end md:self-center">
+            <div className="flex flex-wrap justify-center gap-3 md:flex-col md:items-end md:self-center phone:flex-col phone:items-end phone:self-start">
               {seats.right.map((p) => renderSeat(p, "right"))}
             </div>
           </div>
@@ -1433,6 +1359,7 @@ function Table({
               kittenId={drawnKitten(view, view.you)}
               defuseCount={myDefuses.length}
               remaining={remaining}
+              total={phaseTotal}
               onDefuse={() => playDefuse()}
               onExplode={() => void perform({ type: "USE_DEFUSE" })}
             />
@@ -1442,6 +1369,7 @@ function Table({
               kittenId={drawnKitten(view, view.you)}
               pileSize={pending.placement.pileSize}
               remaining={remaining}
+              total={phaseTotal}
               onPlace={(position) =>
                 void perform({ type: "PLACE_KITTEN", position })
               }
@@ -1451,9 +1379,9 @@ function Table({
           {/* Bản thân + tay bài */}
           <div aria-label="Bài trên tay" role="region">
             {alive ? (
-              <div className="relative flex flex-col items-center gap-3">
+              <div className="relative flex flex-col items-center gap-3 phone:gap-0">
                 <div
-                  className="flex items-center gap-2 self-start rounded-full border border-emerald-900/80 bg-black/55 py-1 pl-1 pr-3 sm:absolute sm:bottom-3 sm:left-2 sm:z-20"
+                  className="flex items-center gap-2 self-start rounded-full border border-white/10 bg-[#0d1512]/85 py-1 pl-1 pr-3 sm:absolute sm:bottom-3 sm:left-2 sm:z-20 phone:bottom-1 phone:left-0.5 phone:max-w-[calc(var(--ch,96px)*1.9)] phone:flex-wrap phone:gap-x-1.5 phone:gap-y-0 phone:rounded-2xl phone:py-0.5 phone:pr-2"
                   data-testid="ek-self"
                 >
                   <Avatar
@@ -1461,37 +1389,39 @@ function Table({
                     seat={me?.seat ?? 0}
                     size={32}
                   />
-                  <span className="max-w-[120px] truncate text-sm font-black">
+                  <span className="max-w-[120px] truncate text-sm font-semibold phone:max-w-[80px] phone:text-xs">
                     {nameOf(view.you)}
                   </span>
                   {thinkingId === view.you && thinkingSecs !== null && (
                     <span
-                      className="animate-pulse rounded-full bg-fuchsia-500/20 px-2 py-0.5 text-xs font-black text-fuchsia-300"
+                      className="rounded-full bg-orange-400/15 px-2 py-0.5 text-xs font-medium tabular-nums text-orange-300"
                       data-testid="ek-thinking"
                     >
                       Đang suy nghĩ… {thinkingSecs}s
                     </span>
                   )}
                   <span
-                    className="flex items-center gap-1 text-sm font-black text-slate-200"
+                    className="flex items-center gap-1 text-sm font-medium tabular-nums text-slate-200"
                     title={`${hand.length} lá trên tay`}
                     aria-label={`${hand.length} lá trên tay`}
                   >
-                    🃏 {hand.length}
+                    <IconCards size={16} className="text-slate-400" />
+                    {hand.length}
                   </span>
                   <span
-                    className={`flex items-center gap-1 text-sm font-black ${defuseCount > 0 ? "text-emerald-400" : "text-slate-500"}`}
+                    className={`flex items-center gap-1 text-sm font-medium tabular-nums ${defuseCount > 0 ? "text-[#4cc38a]" : "text-slate-500"}`}
                     title={`${defuseCount} Defuse`}
                     aria-label={`${defuseCount} Defuse`}
                   >
-                    🔧 {defuseCount}
+                    <IconDefuse size={16} />
+                    {defuseCount}
                   </span>
                 </div>
                 <div className="min-w-0 w-full">
                   <div
                     // Phần đệm trong suốt phía trên (chỗ cho nút đánh/bỏ chọn) không bắt chuột,
-                    // để không che nút ✓/✕ của ô hành động ngay phía trên; chỉ các lá mới bắt chuột.
-                    className="pointer-events-none flex min-h-[calc(var(--ch,96px)*1.7+64px)] items-end justify-center px-4 pb-[calc(var(--ch,96px)*0.3)] pt-16"
+                    // để không che nút đồng ý/Nope của ô hành động ngay phía trên; chỉ các lá mới bắt chuột.
+                    className="pointer-events-none flex min-h-[calc(var(--ch,96px)*1.7+64px)] items-end justify-center px-4 pb-[calc(var(--ch,96px)*0.3)] pt-16 phone:min-h-[calc(var(--ch,96px)*1.5)] phone:px-[calc(var(--ch,96px)*2)] phone:pb-0.5 phone:pt-1"
                     data-testid="ek-hand"
                     data-ek="hand"
                     style={{ "--c": "var(--ch)" } as React.CSSProperties}
@@ -1540,7 +1470,7 @@ function Table({
                           {(myTurn || reactionTurn) &&
                             index === popoverIndex && (
                               <div
-                                className="absolute left-1/2 z-[60] flex -translate-x-1/2 flex-col items-center gap-1.5 whitespace-nowrap rounded-xl border border-amber-400/60 bg-slate-950/95 px-2.5 py-2 shadow-xl"
+                                className="absolute left-1/2 z-[60] flex -translate-x-1/2 flex-col items-center gap-2 whitespace-nowrap rounded-xl border border-white/10 bg-[#111916]/95 px-2 py-2 shadow-xl shadow-black/50"
                                 style={{
                                   bottom: "calc(100% + var(--ch, 96px) * 0.4)",
                                 }}
@@ -1561,9 +1491,9 @@ function Table({
                                         }}
                                         aria-label="Đánh Nope"
                                         title="Đánh Nope"
-                                        className="grid h-9 w-9 place-items-center rounded-lg bg-red-600 text-lg font-black text-white hover:brightness-110"
+                                        className="grid h-9 w-9 place-items-center rounded-lg bg-[#e5484d] text-white transition-[filter] duration-150 hover:brightness-110"
                                       >
-                                        ▶
+                                        <IconPlay />
                                       </button>
                                     ) : (
                                       <span className="text-xs text-slate-300">
@@ -1574,7 +1504,7 @@ function Table({
                                   </div>
                                 ) : picking ? (
                                   <div className="flex items-center gap-2">
-                                    <span className="text-xs font-bold text-emerald-300">
+                                    <span className="text-xs font-medium text-orange-300">
                                       Chọn một đối thủ trên bàn
                                     </span>
                                     {cancelButton}
@@ -1587,7 +1517,7 @@ function Table({
                                         onChange={(event) =>
                                           setNamed(event.target.value)
                                         }
-                                        className="rounded-lg border border-slate-600 bg-slate-800 px-2 py-1 text-xs"
+                                        className="h-9 rounded-lg border border-white/15 bg-[#17211d] px-2 text-xs text-slate-100"
                                         aria-label="Gọi tên lá muốn lấy"
                                       >
                                         <option value="">
@@ -1613,9 +1543,9 @@ function Table({
                                             : `Đánh ${cardName(single ?? "")}`
                                         }
                                         title="Đánh"
-                                        className="grid h-9 w-9 place-items-center rounded-lg bg-amber-400 text-lg font-black text-slate-950 hover:brightness-110 disabled:opacity-40"
+                                        className="grid h-9 w-9 place-items-center rounded-lg bg-orange-400 text-[#1a0f06] transition-[filter] duration-150 hover:brightness-110 disabled:opacity-40"
                                       >
-                                        ▶
+                                        <IconPlay />
                                       </button>
                                       {cancelButton}
                                     </div>
@@ -1672,7 +1602,7 @@ function Table({
                   </div>
                 </div>
 
-                <div className="flex w-full flex-col gap-2 sm:absolute sm:bottom-3 sm:right-2 sm:w-[180px]">
+                <div className="flex w-full flex-col gap-2 sm:absolute sm:bottom-3 sm:right-2 sm:w-[180px] phone:bottom-1 phone:right-0.5 phone:w-[calc(var(--ch,96px)*1.9)] phone:gap-1">
                   {/* Toast nhận/mất bài: nằm ngay trên nút Rút bài, cột neo đáy nên mọc lên trên. */}
                   {toasts.length > 0 && (
                     <div
@@ -1683,7 +1613,7 @@ function Table({
                         <div
                           key={toast.id}
                           role="status"
-                          className="rounded-lg bg-black/85 px-3 py-2 text-xs font-bold text-amber-200 shadow-lg"
+                          className="rounded-lg border border-white/10 bg-[#111916]/95 px-3 py-2 text-xs font-medium text-slate-100 shadow-lg shadow-black/40"
                         >
                           {toast.text}
                         </div>
@@ -1701,7 +1631,7 @@ function Table({
                   )}
                   {giveTo && (
                     <span
-                      className="text-sm font-black text-amber-300"
+                      className="text-sm font-medium text-orange-300"
                       data-testid="ek-give-hint"
                     >
                       Chọn 1 lá bài trên tay để đưa cho {nameOf(giveTo)}
@@ -1714,16 +1644,16 @@ function Table({
                         resetSelection();
                         void perform({ type: "DRAW" });
                       }}
-                      className="rounded-xl bg-orange-400 px-4 py-3 text-lg font-black text-slate-950 shadow-lg hover:brightness-110"
+                      className="h-12 rounded-[10px] bg-orange-400 px-4 text-base font-semibold text-[#1a0f06] transition-[filter] duration-150 hover:brightness-110 phone:h-10"
                     >
-                      RÚT BÀI
+                      Rút bài
                     </button>
                   )}
                 </div>
               </div>
             ) : (
-              <p className="flex min-h-[calc(var(--ch,96px)*1.7+64px)] items-center justify-center text-center font-bold text-slate-300">
-                💀 Bạn đã nổ — hãy ngồi xem các đối thủ tranh tài.
+              <p className="flex min-h-[calc(var(--ch,96px)*1.7+64px)] items-center justify-center text-center font-medium text-slate-300 phone:min-h-[calc(var(--ch,96px)*1.5)] phone:text-sm">
+                Bạn đã nổ. Bạn vẫn xem được các đối thủ chơi tiếp.
               </p>
             )}
           </div>
@@ -1738,10 +1668,10 @@ function Table({
                 ? "Mỗi loại lá một ô, số trên đầu là số lá đó trong chồng bỏ."
                 : "Lá mới nhất ở đầu tiên."}
             </p>
-            <label className="flex shrink-0 cursor-pointer items-center gap-2 text-xs font-bold text-slate-200">
+            <label className="flex shrink-0 cursor-pointer items-center gap-2 text-xs font-medium text-slate-200">
               <input
                 type="checkbox"
-                className="h-4 w-4 accent-amber-400"
+                className="h-4 w-4 accent-orange-400"
                 checked={groupDiscard}
                 onChange={(event) => setGroupDiscard(event.target.checked)}
               />
@@ -1749,7 +1679,7 @@ function Table({
             </label>
           </div>
           <div
-            className="ek-scroll mt-3 flex max-h-[60vh] flex-wrap justify-center gap-2 overflow-y-auto p-1 pt-3"
+            className="ek-scroll mt-3 flex max-h-[60vh] flex-wrap justify-center gap-2 overflow-y-auto p-1 pt-3 phone:mt-1 phone:max-h-[calc(100dvh-150px)]"
             data-testid="ek-discard-list"
           >
             {groupDiscard
@@ -1759,7 +1689,7 @@ function Table({
                     className="relative"
                     data-testid="ek-discard-group"
                   >
-                    <span className="absolute -top-2.5 left-1/2 z-10 -translate-x-1/2 rounded-full border border-amber-300 bg-slate-950 px-2 text-xs font-black text-amber-300 shadow">
+                    <span className="absolute -top-2.5 left-1/2 z-10 -translate-x-1/2 rounded-full border border-white/15 bg-[#111916] px-2 text-xs font-medium tabular-nums text-slate-100">
                       x{group.count}
                     </span>
                     <CardView cardId={group.cardId} size="md" />
@@ -1790,7 +1720,7 @@ function Table({
         >
           <div className="ek-turn-banner">
             <Avatar name={nameOf(view.you)} seat={me?.seat ?? 0} size={110} />
-            <strong>LƯỢT CỦA BẠN</strong>
+            <strong>Lượt của bạn</strong>
           </div>
         </div>
       )}
@@ -1811,7 +1741,12 @@ function Table({
         />
       )}
 
-      <KittenAlert view={view} nameOf={nameOf} remaining={remaining} />
+      <KittenAlert
+        view={view}
+        nameOf={nameOf}
+        remaining={remaining}
+        total={phaseTotal}
+      />
 
       <CardZoomLayer />
 
@@ -1826,7 +1761,7 @@ function Table({
         <ConfirmLeaveDialog
           message={
             alive
-              ? "Bạn sẽ bị loại khỏi ván này (bài trên tay bị bỏ) và rời phòng. Những người còn lại chơi tiếp."
+              ? "Bạn bị loại khỏi ván này và rời phòng. Bài trên tay bị bỏ. Những người còn lại chơi tiếp."
               : "Bạn sẽ rời phòng. Những người còn lại chơi tiếp."
           }
           onCancel={() => setConfirmLeave(false)}
@@ -1852,8 +1787,8 @@ function Table({
         <Modal
           title={
             view.winnerId === view.you
-              ? "🏆 Bạn là người sống sót cuối cùng!"
-              : `🏆 ${nameOf(view.winnerId)} thắng!`
+              ? "Bạn là người sống sót cuối cùng"
+              : `${nameOf(view.winnerId)} thắng`
           }
           tone={view.winnerId === view.you ? "emerald" : "amber"}
         >
@@ -1863,9 +1798,9 @@ function Table({
               .map((player) => (
                 <li
                   key={player.id}
-                  className="flex items-center justify-between rounded-lg bg-slate-800/80 px-3 py-2"
+                  className="flex items-center justify-between rounded-lg bg-white/5 px-3 py-2"
                 >
-                  <span className="font-bold">
+                  <span className="font-medium tabular-nums">
                     #{player.placement ?? "-"} {nameOf(player.id)}
                     {player.id === view.you ? " (bạn)" : ""}
                   </span>
@@ -1874,7 +1809,7 @@ function Table({
                       ? "Sống sót"
                       : player.status === "LEFT"
                         ? "Đã rời bàn"
-                        : "Đã nổ 💥"}
+                        : "Đã nổ"}
                   </span>
                 </li>
               ))}
@@ -1885,7 +1820,7 @@ function Table({
               className="gu-primary"
               onClick={() => returnToRoom()}
             >
-              VỀ PHÒNG CHỜ
+              Về phòng chờ
             </button>
           </div>
         </Modal>

@@ -869,6 +869,9 @@ export function ClaimPopover({
   );
 }
 
+/** Chiều cao khung thiết kế khi chơi trên điện thoại xoay ngang (màn thường: 900). */
+export const PHONE_STAGE_HEIGHT = 620;
+
 export function ActionBar({
   model,
   mode,
@@ -1089,11 +1092,21 @@ export default function GameStage(props: StageProps) {
     window.addEventListener("resize", resize);
     return () => window.removeEventListener("resize", resize);
   }, []);
-  const mobile = size.width < 900 || size.height < 500;
-  const scale = mobile
-    ? Math.max(0.72, Math.min(size.width / 1440, size.height / 900))
-    : Math.min(size.width / 1440, size.height / 900);
-  const stageWidth = mobile ? 1440 : Math.max(1440, size.width / scale);
+  // Điện thoại xoay ngang: khung thấp hơn (PHONE_STAGE_HEIGHT), rộng theo tỉ lệ màn hình,
+  // vừa khít không cuộn; bố cục riêng nằm dưới .game-stage-phone trong stage.css.
+  const phone = size.width > size.height && size.height <= 540;
+  const mobile = !phone && (size.width < 900 || size.height < 500);
+  const stageHeight = phone ? PHONE_STAGE_HEIGHT : 900;
+  const scale = phone
+    ? size.height / stageHeight
+    : mobile
+      ? Math.max(0.72, Math.min(size.width / 1440, size.height / 900))
+      : Math.min(size.width / 1440, size.height / 900);
+  const stageWidth = mobile
+    ? 1440
+    : phone
+      ? size.width / scale
+      : Math.max(1440, size.width / scale);
   useLayoutEffect(() => {
     const stage = stageRef.current;
     if (!stage || !props.showClaims || props.mode === "solo") return;
@@ -1120,14 +1133,22 @@ export default function GameStage(props: StageProps) {
       rect(wire),
       panel,
       Array.from(stage.querySelectorAll(".stand-rail"), rect),
-      { width: stageWidth, height: 900 },
+      { width: stageWidth, height: stageHeight },
     );
     setClaimPosition((previous) =>
       previous?.left === position.left && previous.top === position.top
         ? previous
         : position,
     );
-  }, [props.showClaims, props.mode, props.model, size, scale, stageWidth]);
+  }, [
+    props.showClaims,
+    props.mode,
+    props.model,
+    size,
+    scale,
+    stageWidth,
+    stageHeight,
+  ]);
   useEffect(() => {
     if (pendingRole !== "observer" || !stageRef.current) return;
     const frame = requestAnimationFrame(() => {
@@ -1223,10 +1244,11 @@ export default function GameStage(props: StageProps) {
       >
         <div
           ref={stageRef}
-          className={`game-stage ${mobile ? "game-stage-mobile" : ""} ${isReadyTurn ? "game-stage-your-turn" : ""}`}
+          className={`game-stage ${mobile ? "game-stage-mobile" : ""} ${phone ? "game-stage-phone" : ""} ${isReadyTurn ? "game-stage-your-turn" : ""}`}
           data-testid="game-stage"
           style={{
             width: stageWidth,
+            height: stageHeight,
             transform: mobile
               ? `scale(${scale})`
               : `translate(-50%, -50%) scale(${scale})`,
@@ -1387,7 +1409,7 @@ export default function GameStage(props: StageProps) {
               {pendingRole === "observer" && (
                 <svg
                   className="pending-path-overlay"
-                  viewBox={`0 0 ${stageWidth} 900`}
+                  viewBox={`0 0 ${stageWidth} ${stageHeight}`}
                   aria-hidden="true"
                   data-testid="pending-observer-path"
                 >

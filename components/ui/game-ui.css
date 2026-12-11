@@ -157,10 +157,52 @@
 }
 
 /* GameShell đang hiển thị: khoá cuộn trang ngoài cùng (bàn chơi tự co theo màn hình). */
-@media (min-width: 768px) {
+@media (min-width: 768px), (orientation: landscape) and (max-height: 540px) {
   html.gu-lock-scroll,
   html.gu-lock-scroll body {
     height: 100%;
     overflow: hidden;
+  }
+}
+
+/* Điện thoại xoay ngang: hộp thoại gọn lại cho vừa chiều cao thấp. */
+@media (orientation: landscape) and (max-height: 540px) {
+  .gu-overlay {
+    padding: 8px;
+  }
+  .gu-panel {
+    padding: 14px 18px;
+    border-radius: 18px;
+  }
+  .gu-panel-wide {
+    width: min(760px, 100%);
+  }
+  .gu-panel h2 {
+    margin: 4px 0 6px;
+    font-size: 19px;
+  }
+  .gu-panel p {
+    font-size: 14px;
+  }
+  .gu-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+  }
+  .gu-actions {
+    margin-top: 12px;
+  }
+  .gu-actions button {
+    padding: 8px 16px;
+  }
+  .audio-settings {
+    top: max(6px, env(safe-area-inset-top));
+    left: max(6px, env(safe-area-inset-left));
+  }
+  .audio-settings-trigger {
+    width: 34px;
+    height: 34px;
+    padding: 7px;
+    border-radius: 10px;
   }
 }

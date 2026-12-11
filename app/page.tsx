@@ -82,7 +82,9 @@ export default function Home() {
   }
 
   return (
-    <main className="flex-1 w-full flex flex-col justify-between py-6">
+    <main
+      className={`flex-1 w-full flex flex-col justify-between py-6 ${screen === "game" || screen === "result" ? "phone:py-0" : ""}`}
+    >
       {screen === "lobby" && <Lobby />}
       {screen === "room" && (
         <>
