@@ -484,7 +484,7 @@ describe("game introduction", () => {
     await act(async () => {
       await Promise.resolve();
     });
-    const button = screen.getByRole("button", { name: "Bật âm thanh quay" });
+    const button = screen.getByRole("button", { name: "Bật âm thanh" });
     fireEvent.click(button);
     expect(play).toHaveBeenCalledTimes(2);
   });

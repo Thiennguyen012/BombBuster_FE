@@ -83,9 +83,11 @@ function Deal({
         <button
           type="button"
           className="spin-audio-unlock"
+          aria-label="Bật âm thanh"
+          title="Trình duyệt đang chặn tự phát âm thanh. Bấm để nghe tiếng vòng quay chia nhân vật."
           onClick={onEnableAudio}
         >
-          Bật âm thanh quay
+          🔊 Bật âm thanh
         </button>
       )}
       <div className="deal-reel">

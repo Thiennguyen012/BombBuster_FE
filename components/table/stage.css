@@ -175,11 +175,12 @@
   font-weight: 800;
   cursor: pointer;
 }
+/* Trình duyệt chặn tự phát âm thanh: nút bật tiếng nằm ngay sau nút cài đặt (không bị che). */
 .spin-audio-unlock {
   position: absolute;
   z-index: 4;
-  top: 18px;
-  left: 18px;
+  top: 14px;
+  left: 72px;
   padding: 10px 16px;
   border: 2px solid #ffb020;
   border-radius: 14px;
@@ -2749,6 +2750,10 @@
   top: 8px;
   left: 14px;
 }
+.game-stage-phone .spin-audio-unlock {
+  top: 12px;
+  left: 84px;
+}
 .game-stage-phone .audio-settings-trigger {
   width: 56px;
   height: 56px;
@@ -2895,6 +2900,25 @@
 .game-stage-phone .own-character-card {
   width: 104px;
   height: 132px;
+}
+/* Máy dò kép trên điện thoại: nút HỦY/DÙNG nằm đè đáy thẻ nhân vật, dòng "Chọn 2 dây" sang
+   cột phải ngay trên tab "LƯỢT BẠN" (chỗ ô lượt đang ẩn) — không đè giá dây của mình.
+   position: fixed trong sân khấu đã scale = bám theo khung sân khấu. */
+.game-stage-phone .character-use {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  width: 84px;
+  height: 40px;
+  box-shadow: 0 4px 12px #0009;
+}
+.game-stage-phone .detector-active-indicator {
+  position: fixed;
+  /* Chừa giá dây dọc bên phải (right 30px, rộng 80px). */
+  right: 122px;
+  bottom: 142px;
+  max-width: 300px;
+  font-size: 16px;
 }
 .game-stage-phone .action-bar,
 .game-stage-phone .pending-cut-notice {
