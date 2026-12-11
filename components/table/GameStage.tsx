@@ -32,6 +32,10 @@ interface StageProps {
   pendingActorName?: string;
   pendingTargetName?: string;
   onRevealPending?: () => void;
+  /** Máy dò kép: đồng đội phải chọn 1 trong 2 dây trước khi tiết lộ. */
+  needsRevealChoice?: boolean;
+  revealChoice?: { standIndex: number; slotIndex: number } | null;
+  onRevealChoice?: (slot: { standIndex: number; slotIndex: number }) => void;
   overlay?: React.ReactNode;
   musicReady?: boolean;
   lossPhase?: "target" | "all" | "result";
@@ -209,7 +213,15 @@ export function WireTile({
   );
 }
 
-function PendingWirePreview({ slot }: { slot: TableTileModel }) {
+function PendingWirePreview({
+  slot,
+  selected,
+  onPick,
+}: {
+  slot: TableTileModel;
+  selected?: boolean;
+  onPick?: () => void;
+}) {
   const value =
     slot.color === "blue"
       ? slot.value
@@ -217,11 +229,23 @@ function PendingWirePreview({ slot }: { slot: TableTileModel }) {
         ? slot.sortKey.toFixed(1)
         : undefined;
 
+  const Tag = onPick ? "button" : "span";
   return (
-    <span
-      className="wire-face pending-dock-wire"
+    <Tag
+      {...(onPick
+        ? {
+            type: "button" as const,
+            onClick: onPick,
+            "aria-pressed": !!selected,
+          }
+        : {})}
+      className={`wire-face pending-dock-wire${onPick ? " pending-dock-pick" : ""}${selected ? " is-picked" : ""}`}
       data-testid="pending-dock-wire"
-      aria-label={`Dây của bạn được chọn${value !== undefined ? `: ${value}` : ""}`}
+      aria-label={
+        onPick
+          ? `Chọn dây này để tiết lộ${value !== undefined ? `: ${value}` : ""}`
+          : `Dây của bạn được chọn${value !== undefined ? `: ${value}` : ""}`
+      }
     >
       {value !== undefined && (
         <b className="wire-number wire-number-top">{value}</b>
@@ -232,7 +256,7 @@ function PendingWirePreview({ slot }: { slot: TableTileModel }) {
       )}
       {slot.color === "yellow" && <span className="wire-yellow" />}
       {slot.color === "red" && <span className="wire-red" />}
-    </span>
+    </Tag>
   );
 }
 
@@ -1518,6 +1542,16 @@ export default function GameStage(props: StageProps) {
                         <PendingWirePreview
                           key={`${slot.standIndex}:${slot.slotIndex}`}
                           slot={slot}
+                          selected={
+                            props.revealChoice?.standIndex ===
+                              slot.standIndex &&
+                            props.revealChoice?.slotIndex === slot.slotIndex
+                          }
+                          onPick={
+                            props.needsRevealChoice
+                              ? () => props.onRevealChoice?.(slot)
+                              : undefined
+                          }
                         />
                       ))}
                     </span>
@@ -1539,13 +1573,26 @@ export default function GameStage(props: StageProps) {
                       )}
                     </>
                   )}
+                  {props.needsRevealChoice && (
+                    <span
+                      className="pending-choice-hint"
+                      data-testid="pending-choice-hint"
+                    >
+                      {props.revealChoice
+                        ? "Nhấn tiết lộ"
+                        : "Chọn 1 dây để tiết lộ"}
+                    </span>
+                  )}
                   {props.model.legalActions.revealPendingCut ? (
                     <button
                       type="button"
                       className="pending-reveal-button"
                       aria-label="Tiết lộ kết quả"
                       title="Tiết lộ kết quả"
-                      disabled={props.busy}
+                      disabled={
+                        props.busy ||
+                        (props.needsRevealChoice && !props.revealChoice)
+                      }
                       onClick={props.onRevealPending}
                     >
                       <svg

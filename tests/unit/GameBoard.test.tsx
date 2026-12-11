@@ -381,6 +381,46 @@ describe("pending cut", () => {
     expect(
       screen.getByLabelText("Dây của bạn được chọn: 7"),
     ).toBeInTheDocument();
+    // Máy dò kép: đồng đội chọn dây trước, nút tiết lộ khóa tới khi đã chọn.
+    const pick = vi.fn();
+    reveal.mockClear();
+    rerender(
+      <GameStage
+        {...props}
+        pendingCut={detector}
+        model={ownerDetectorModel}
+        needsRevealChoice
+        revealChoice={null}
+        onRevealChoice={pick}
+      />,
+    );
+    expect(screen.getByTestId("pending-choice-hint")).toHaveTextContent(
+      "Chọn 1 dây để tiết lộ",
+    );
+    expect(
+      screen.getByRole("button", { name: "Tiết lộ kết quả" }),
+    ).toBeDisabled();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Chọn dây này để tiết lộ: 7" }),
+    );
+    expect(pick).toHaveBeenCalledWith(
+      expect.objectContaining({ standIndex: 0, slotIndex: 2 }),
+    );
+    rerender(
+      <GameStage
+        {...props}
+        pendingCut={detector}
+        model={ownerDetectorModel}
+        needsRevealChoice
+        revealChoice={{ standIndex: 0, slotIndex: 2 }}
+        onRevealChoice={pick}
+      />,
+    );
+    expect(
+      screen.getByRole("button", { name: "Chọn dây này để tiết lộ: 7" }),
+    ).toHaveClass("is-picked");
+    fireEvent.click(screen.getByRole("button", { name: "Tiết lộ kết quả" }));
+    expect(reveal).toHaveBeenCalledOnce();
     const yellow = {
       ...pendingCut,
       targets: [{ playerId: "p2", standIndex: 0, slotIndex: 1 }],

@@ -10,6 +10,10 @@ import type { SlotRef } from "../types/game";
 
 export default function GameBoard() {
   const [mode, setMode] = useState<StageMode>("dual");
+  const [revealPick, setRevealPick] = useState<{
+    key: string;
+    ref: SlotRef;
+  } | null>(null);
   const [finishedTransition, setFinishedTransition] = useState<number | null>(
     null,
   );
@@ -176,11 +180,37 @@ export default function GameBoard() {
         }
       : undefined;
 
+  // Máy dò kép: đồng đội chọn 1 trong 2 dây trước khi tiết lộ. Lựa chọn gắn với
+  // pendingCut hiện tại (khóa), nên tự bỏ khi lượt dò khác bắt đầu.
+  const pendingCut = gameState.pendingCut;
+  const pendingKey = pendingCut
+    ? `${pendingCut.actorId}|${pendingCut.targets
+        .map((t) => `${t.playerId}:${t.standIndex}:${t.slotIndex}`)
+        .join(",")}`
+    : null;
+  const needsRevealChoice =
+    pendingCut?.type === "USE_PERSONAL_EQUIPMENT" && !!legal.revealPendingCut;
+  const revealChoice =
+    needsRevealChoice && revealPick && revealPick.key === pendingKey
+      ? revealPick.ref
+      : null;
+  const pickRevealWire = (slot: { standIndex: number; slotIndex: number }) => {
+    const ref = pendingCut?.targets.find(
+      (t) => t.standIndex === slot.standIndex && t.slotIndex === slot.slotIndex,
+    );
+    if (!needsRevealChoice || !ref || !pendingKey) return;
+    setRevealPick({ key: pendingKey, ref });
+  };
+
   const changeMode = (next: StageMode) => {
     clearActionSelection();
     setMode(next);
   };
   const onTile = (slot: TableTileModel) => {
+    if (slot.isViewer && needsRevealChoice && !isLoading) {
+      pickRevealWire(slot);
+      return;
+    }
     if (
       slot.isCut ||
       isLoading ||
@@ -312,9 +342,16 @@ export default function GameBoard() {
                 player.id === gameState.pendingCut?.targets[0]?.playerId,
             )?.nickname
           }
-          onRevealPending={() =>
-            void performAction({ type: "REVEAL_PENDING_CUT" }).catch(() => {})
-          }
+          revealChoice={revealChoice}
+          needsRevealChoice={needsRevealChoice}
+          onRevealChoice={pickRevealWire}
+          onRevealPending={() => {
+            if (needsRevealChoice && !revealChoice) return;
+            void performAction({
+              type: "REVEAL_PENDING_CUT",
+              ...(revealChoice ? { target: revealChoice } : {}),
+            }).catch(() => {});
+          }}
           overlay={
             isPausedByDisconnect ? (
               <DisconnectPauseOverlay
