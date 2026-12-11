@@ -531,3 +531,110 @@
     height: calc(100dvh - 58px);
   }
 }
+
+/* Điện thoại xoay ngang: bảng soundboard và khung chat gọn lại (chữ nhỏ, nút thấp,
+   soundboard xếp lưới 3 cột) để không che gần hết màn hình. */
+@media (orientation: landscape) and (max-height: 540px) {
+  :is(.comms-game, .comms-room) .soundboard-panel {
+    width: min(320px, calc(100vw - 32px));
+    max-height: calc(100dvh - 64px);
+    display: flex;
+    flex-direction: column;
+    padding: 10px 12px;
+    border-width: 1px;
+    border-radius: 14px;
+  }
+  .soundboard-panel header {
+    font-size: 14px;
+  }
+  .soundboard-panel header button,
+  .chat-panel header button {
+    width: 26px;
+    height: 26px;
+    font-size: 17px;
+    line-height: 1;
+  }
+  .soundboard-panel > p {
+    margin: 2px 0 6px;
+    font-size: 11px;
+    line-height: 1.3;
+  }
+  .soundboard-panel .music-volume-control {
+    gap: 2px;
+    margin: 0 0 8px;
+    font-size: 11px;
+  }
+  .soundboard-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    min-height: 0;
+    max-height: none;
+    padding-right: 2px;
+  }
+  .soundboard-list button {
+    gap: 6px;
+    min-width: 0;
+    padding: 6px 8px;
+    border-radius: 8px;
+    font-size: 12px;
+    line-height: 1.2;
+  }
+  .soundboard-list button span {
+    flex: none;
+    font-size: 9px;
+  }
+
+  :is(.comms-game, .comms-room) .chat-panel {
+    width: min(300px, calc(100vw - 24px));
+    height: calc(100dvh - 58px);
+    gap: 6px;
+    padding: 10px;
+    border-width: 1px;
+    border-radius: 14px;
+  }
+  .chat-panel header {
+    font-size: 14px;
+  }
+  .chat-reminder {
+    padding: 4px 8px;
+    font-size: 10px;
+  }
+  .chat-messages {
+    gap: 6px;
+    padding: 4px 4px 4px 0;
+  }
+  .chat-message {
+    font-size: 12px;
+  }
+  .chat-avatar {
+    width: 22px;
+    height: 22px;
+    font-size: 11px;
+  }
+  .chat-message small {
+    font-size: 10px;
+  }
+  .chat-message p {
+    padding: 5px 8px;
+    border-radius: 10px 10px 10px 3px;
+  }
+  .chat-own p {
+    border-radius: 10px 10px 3px 10px;
+  }
+  .chat-quick button {
+    padding: 3px 8px;
+    font-size: 10px;
+  }
+  .chat-compose input {
+    height: 34px;
+    padding: 0 10px;
+    border-width: 1px;
+    border-radius: 10px;
+    font-size: 13px;
+  }
+  .chat-compose button {
+    width: 34px;
+    height: 34px;
+    font-size: 15px;
+  }
+}
