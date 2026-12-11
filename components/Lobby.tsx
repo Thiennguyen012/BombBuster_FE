@@ -1,6 +1,6 @@
-﻿"use client";
+"use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useGameStore } from "../store/gameStore";
 import BombLogo from "./BombLogo";
 import CatLogo from "./CatLogo";
@@ -21,6 +21,10 @@ export default function Lobby() {
   } = useGameStore();
   const [gameSlug, setGameSlug] = useState(DEFAULT_GAME.slug);
   const game = getGame(gameSlug);
+  // Tên tab trình duyệt theo game đang chọn ở sảnh.
+  useEffect(() => {
+    document.title = game.title;
+  }, [game.title]);
   const [roomCodeInput, setRoomCodeInput] = useState("");
   const [codeFocused, setCodeFocused] = useState(false);
   const [codeCaret, setCodeCaret] = useState(0);

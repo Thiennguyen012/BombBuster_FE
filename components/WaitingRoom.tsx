@@ -6,6 +6,7 @@ import type { MissionSummary, RoomPlayer } from "../types/game";
 import { getGame } from "../lib/games/registry";
 import VoiceIndicator, { VoiceAvatar } from "./VoiceIndicator";
 import { AlertBanner } from "./ui/GameDialogs";
+import "./waiting-room.css";
 
 const FALLBACK_MISSIONS: MissionSummary[] = [
   {
@@ -238,12 +239,12 @@ export default function WaitingRoom() {
   const formattedCode = (roomCode ?? "------").split("").join(" ");
 
   return (
-    <div className="flex flex-col justify-between min-h-[88vh] w-full max-w-5xl mx-auto px-4 py-4 sm:py-6 gap-5">
+    <div className="wr-root flex flex-col justify-between min-h-[88vh] w-full max-w-5xl mx-auto px-4 py-4 sm:py-6 gap-5">
       {/* Top Bar: Room Code + Copy */}
-      <div className="flex items-center justify-between gap-4">
+      <div className="wr-topbar flex items-center justify-between gap-4">
         <div className="flex items-center gap-2.5">
           <div
-            className="px-4 py-2 rounded-xl bg-[#0b1520] border border-slate-800/90 shadow-inner"
+            className="wr-code px-4 py-2 rounded-xl bg-[#0b1520] border border-slate-800/90 shadow-inner"
             aria-label={`Mã phòng ${roomCode ?? ""}`}
           >
             <span
@@ -258,7 +259,7 @@ export default function WaitingRoom() {
             onClick={handleCopyCode}
             title="Sao chép mã phòng"
             aria-label="Sao chép mã phòng"
-            className={`min-w-[44px] min-h-[44px] px-3 rounded-xl border transition-all flex items-center justify-center cursor-pointer ${
+            className={`wr-copy min-w-[44px] min-h-[44px] px-3 rounded-xl border transition-all flex items-center justify-center cursor-pointer ${
               copied
                 ? "bg-emerald-500/20 border-emerald-500/50 text-emerald-300"
                 : "bg-[#142231] border-slate-700/80 text-slate-300 hover:text-white hover:bg-[#1b2d40]"
@@ -284,7 +285,7 @@ export default function WaitingRoom() {
           </button>
         </div>
 
-        <span className="text-xs text-slate-400 hidden sm:inline">
+        <span className="wr-hint text-xs text-slate-400 hidden sm:inline">
           Chia sẻ mã phòng để mời đồng đội (2–5 người)
         </span>
       </div>
@@ -295,11 +296,11 @@ export default function WaitingRoom() {
       )}
 
       {/* Main Two-Column Area */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 flex-1 items-stretch">
+      <div className="wr-grid grid grid-cols-1 lg:grid-cols-2 gap-6 flex-1 items-stretch">
         {/* Left Panel: Players List */}
-        <section className="bg-[#0d1926] border border-slate-800/90 rounded-2xl p-5 flex flex-col justify-between shadow-2xl">
+        <section className="wr-panel bg-[#0d1926] border border-slate-800/90 rounded-2xl p-5 flex flex-col justify-between shadow-2xl">
           <div>
-            <div className="flex items-center justify-between mb-4">
+            <div className="wr-panel-head flex items-center justify-between mb-4">
               <h2 className="text-base font-extrabold text-white tracking-tight">
                 Người chơi{" "}
                 <span className="text-amber-400" data-testid="player-count">
@@ -308,7 +309,7 @@ export default function WaitingRoom() {
               </h2>
             </div>
 
-            <div className="space-y-2.5">
+            <div className="wr-players space-y-2.5">
               {players.map((p, idx) => {
                 const isMe = p.id === playerId;
                 const isRoomHost = p.id === room?.hostId;
@@ -318,7 +319,7 @@ export default function WaitingRoom() {
                 return (
                   <div
                     key={p.id}
-                    className={`flex items-center justify-between gap-3 px-3.5 py-3 rounded-xl border transition-all ${
+                    className={`wr-player flex items-center justify-between gap-3 px-3.5 py-3 rounded-xl border transition-all ${
                       isMe
                         ? "bg-[#152536] border-amber-400/90 shadow-[0_0_0_1px_rgba(251,191,36,0.25)]"
                         : "bg-[#142231] border-slate-800/80"
@@ -327,7 +328,7 @@ export default function WaitingRoom() {
                     <div className="flex items-center gap-3 min-w-0">
                       <VoiceAvatar
                         playerId={p.id}
-                        className={`w-10 h-10 rounded-full flex items-center justify-center font-extrabold text-base shrink-0 ${avatarClass}`}
+                        className={`wr-avatar w-10 h-10 rounded-full flex items-center justify-center font-extrabold text-base shrink-0 ${avatarClass}`}
                       >
                         {initial}
                       </VoiceAvatar>
@@ -452,7 +453,7 @@ export default function WaitingRoom() {
               {Array.from({ length: emptySlots }).map((_, idx) => (
                 <div
                   key={`empty-${idx}`}
-                  className="flex items-center gap-3 px-3.5 py-3.5 rounded-xl border border-dashed border-slate-700/80 bg-[#0b1520]/60 text-slate-500"
+                  className="wr-empty flex items-center gap-3 px-3.5 py-3.5 rounded-xl border border-dashed border-slate-700/80 bg-[#0b1520]/60 text-slate-500"
                 >
                   <span
                     className="w-9 h-9 rounded-full bg-slate-800/80 flex items-center justify-center text-slate-500 font-bold"
@@ -471,8 +472,8 @@ export default function WaitingRoom() {
         {GamePanel ? (
           <GamePanel />
         ) : (
-          <section className="bg-[#0d1926] border border-slate-800/90 rounded-2xl p-5 flex flex-col shadow-2xl">
-            <div className="flex items-center justify-between gap-2 mb-3.5">
+          <section className="wr-panel wr-mission bg-[#0d1926] border border-slate-800/90 rounded-2xl p-5 flex flex-col shadow-2xl">
+            <div className="wr-panel-head flex items-center justify-between gap-2 mb-3.5">
               <h2 className="text-base font-extrabold text-white tracking-tight">
                 Nhiệm vụ
               </h2>
@@ -485,7 +486,7 @@ export default function WaitingRoom() {
 
             {/* Mission Number Strip */}
             <div
-              className="flex flex-wrap items-center gap-1.5 mb-4"
+              className="wr-strip flex flex-wrap items-center gap-1.5 mb-4"
               role="radiogroup"
               aria-label="Chọn nhiệm vụ"
             >
@@ -505,7 +506,7 @@ export default function WaitingRoom() {
                         : mission.title
                     }
                     onClick={() => void selectRoomMission(mission.id)}
-                    className={`min-w-[36px] h-9 px-2.5 rounded-lg text-sm font-extrabold transition-all ${
+                    className={`wr-mbtn min-w-[36px] h-9 px-2.5 rounded-lg text-sm font-extrabold transition-all ${
                       isSelected
                         ? "bg-amber-400 text-slate-950 shadow-md shadow-amber-500/25"
                         : mission.implemented
@@ -522,9 +523,9 @@ export default function WaitingRoom() {
             </div>
 
             {/* Mission Detail Board Card */}
-            <div className="flex-1 rounded-2xl bg-[#cfdbe4] text-slate-900 overflow-hidden flex flex-col shadow-inner border border-slate-300/60">
+            <div className="wr-mcard flex-1 rounded-2xl bg-[#cfdbe4] text-slate-900 overflow-hidden flex flex-col shadow-inner border border-slate-300/60">
               {/* Orange Header */}
-              <div className="bg-[#f28a26] px-4 py-3 flex items-center justify-between gap-3">
+              <div className="wr-mhead bg-[#f28a26] px-4 py-3 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <span className="w-8 h-8 rounded-full bg-slate-800 text-white font-black text-sm flex items-center justify-center shrink-0">
                     {activeMission.shortLabel}
@@ -542,28 +543,28 @@ export default function WaitingRoom() {
               </div>
 
               {/* Body */}
-              <div className="p-4 flex-1 flex flex-col justify-between gap-4">
+              <div className="wr-mbody p-4 flex-1 flex flex-col justify-between gap-4">
                 {/* 4 Stat Tiles */}
                 <div className="grid grid-cols-4 gap-2.5">
-                  <div className="bg-white rounded-xl py-3 px-2 flex flex-col items-center justify-center gap-1.5 shadow-xs border border-slate-200/90">
+                  <div className="wr-tile bg-white rounded-xl py-3 px-2 flex flex-col items-center justify-center gap-1.5 shadow-xs border border-slate-200/90">
                     <WireMiniIcon kind="blue" />
                     <span className="text-sm font-black text-slate-900">
                       ×{activeMission.blueCount}
                     </span>
                   </div>
-                  <div className="bg-white rounded-xl py-3 px-2 flex flex-col items-center justify-center gap-1.5 shadow-xs border border-slate-200/90">
+                  <div className="wr-tile bg-white rounded-xl py-3 px-2 flex flex-col items-center justify-center gap-1.5 shadow-xs border border-slate-200/90">
                     <WireMiniIcon kind="red" />
                     <span className="text-sm font-black text-slate-900">
                       ×{activeMission.redCount}
                     </span>
                   </div>
-                  <div className="bg-white rounded-xl py-3 px-2 flex flex-col items-center justify-center gap-1.5 shadow-xs border border-slate-200/90">
+                  <div className="wr-tile bg-white rounded-xl py-3 px-2 flex flex-col items-center justify-center gap-1.5 shadow-xs border border-slate-200/90">
                     <WireMiniIcon kind="yellow" />
                     <span className="text-sm font-black text-slate-900">
                       ×{activeMission.yellowCount}
                     </span>
                   </div>
-                  <div className="bg-white rounded-xl py-3 px-2 flex flex-col items-center justify-center gap-1.5 shadow-xs border border-slate-200/90">
+                  <div className="wr-tile bg-white rounded-xl py-3 px-2 flex flex-col items-center justify-center gap-1.5 shadow-xs border border-slate-200/90">
                     <WireMiniIcon kind="equip" />
                     <span className="text-sm font-black text-slate-900">
                       ×{equipmentDisplayCount}
@@ -576,7 +577,7 @@ export default function WaitingRoom() {
                   <span className="text-xs font-extrabold text-slate-700 mb-1.5">
                     Luật đặc biệt
                   </span>
-                  <div className="bg-white rounded-xl p-3.5 text-sm text-slate-700 space-y-1 flex-1 border border-slate-200/90 shadow-xs">
+                  <div className="wr-rules bg-white rounded-xl p-3.5 text-sm text-slate-700 space-y-1 flex-1 border border-slate-200/90 shadow-xs">
                     {missionRuleLines(activeMission).map((line, idx) => (
                       <p key={idx}>{line}</p>
                     ))}
@@ -584,7 +585,7 @@ export default function WaitingRoom() {
                 </div>
 
                 {/* Footer Meta */}
-                <div className="flex items-center gap-4 text-xs font-bold text-slate-700">
+                <div className="wr-mfoot flex items-center gap-4 text-xs font-bold text-slate-700">
                   <span>
                     {activeMission.minPlayers}–{activeMission.maxPlayers} người
                   </span>
@@ -597,9 +598,9 @@ export default function WaitingRoom() {
       </div>
 
       {/* Bottom Floating Pill Dock */}
-      <div className="flex justify-center pt-1">
+      <div className="wr-dockwrap flex justify-center pt-1">
         <div
-          className="inline-flex flex-wrap items-center justify-center gap-2.5 rounded-full bg-[#0b1520]/95 border border-slate-800/90 px-3 py-2 shadow-[0_12px_36px_rgba(0,0,0,0.55)]"
+          className="wr-dock inline-flex flex-wrap items-center justify-center gap-2.5 rounded-full bg-[#0b1520]/95 border border-slate-800/90 px-3 py-2 shadow-[0_12px_36px_rgba(0,0,0,0.55)]"
           data-testid="bottom-dock"
         >
           {/* Left Icon Button: Disband (Host) or Leave (Guest) */}

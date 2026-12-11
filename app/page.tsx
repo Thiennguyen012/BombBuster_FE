@@ -26,7 +26,12 @@ export default function Home() {
     resetRoom,
     gameType,
   } = useGameStore();
-  const GameTable = getGame(gameType).Board;
+  const activeGame = getGame(gameType);
+  const GameTable = activeGame.Board;
+  // Trong phòng / bàn chơi: tên tab trình duyệt theo game của phòng (sảnh tự đặt theo game đang chọn).
+  useEffect(() => {
+    if (screen !== "lobby") document.title = activeGame.title;
+  }, [screen, activeGame.title]);
   useRoomActivity(roomCode, token);
   useEffect(() => {
     void restoreSession();
@@ -83,7 +88,7 @@ export default function Home() {
 
   return (
     <main
-      className={`flex-1 w-full flex flex-col justify-between py-6 ${screen === "game" || screen === "result" ? "phone:py-0" : ""}`}
+      className={`flex-1 w-full flex flex-col justify-between py-6 ${screen === "lobby" ? "" : "phone:py-0"}`}
     >
       {screen === "lobby" && <Lobby />}
       {screen === "room" && (

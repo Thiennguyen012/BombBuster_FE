@@ -397,3 +397,115 @@
 .lobby-theme-exploding-kittens .lobby-name svg {
   stroke: #f9c6d3;
 }
+
+/* ---------- Điện thoại xoay ngang: hai cột, vừa một màn hình, không cuộn ---------- */
+@media (orientation: landscape) and (max-height: 540px) {
+  .lobby-content {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) min(420px, 54vw);
+    align-items: center;
+    gap: clamp(16px, 4vw, 40px);
+    min-height: 100%;
+    padding: 12px max(20px, env(safe-area-inset-right)) 12px
+      max(20px, env(safe-area-inset-left));
+  }
+  .lobby-header {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .lobby-bomb {
+    width: 64px;
+    height: 68px;
+    margin-bottom: 8px;
+  }
+  .lobby-cat {
+    font-size: 64px;
+    line-height: 72px;
+  }
+  .lobby-emoji {
+    font-size: 56px;
+    line-height: 64px;
+  }
+  .lobby-header h1,
+  .lobby-theme-exploding-kittens .lobby-header h1 {
+    font-size: clamp(26px, 4.6vw, 44px);
+    white-space: normal;
+  }
+  .lobby-card {
+    width: 100%;
+    margin-top: 0;
+    padding: 16px;
+    border-width: 2px;
+    border-radius: 20px;
+  }
+  .lobby-name {
+    height: 44px;
+    gap: 10px;
+    padding: 0 14px;
+    border-width: 2px;
+    border-radius: 14px;
+  }
+  .lobby-name svg {
+    width: 18px;
+  }
+  .lobby-name input {
+    font-size: 17px;
+  }
+  .lobby-games {
+    margin: 8px 0;
+  }
+  .lobby-game {
+    padding: 6px 8px;
+    border-radius: 12px;
+    font-size: 14px;
+  }
+  .lobby-create {
+    height: 44px;
+    margin-top: 0;
+    border-radius: 14px;
+    font-size: 18px;
+  }
+  .lobby-create span {
+    font-size: 24px;
+  }
+  .lobby-divider {
+    margin: 8px 2px;
+    font-size: 13px;
+  }
+  .lobby-join-form {
+    gap: 8px;
+  }
+  .lobby-code-cells {
+    height: 46px;
+    gap: 4px;
+  }
+  .lobby-code-cells span {
+    border-width: 2px;
+    border-radius: 12px;
+    font-size: 20px;
+  }
+  .lobby-code-caret::after {
+    height: 20px;
+  }
+  .lobby-join {
+    width: 84px;
+    border-radius: 14px;
+    font-size: 18px;
+  }
+  .lobby-join span {
+    font-size: 22px;
+  }
+  .lobby-error,
+  .lobby-hint {
+    margin-top: 6px;
+    font-size: 13px;
+  }
+  .lobby-decoration {
+    opacity: 0.2;
+  }
+  /* Dải trang trí xoay nghiêng: đẩy lên để góc của nó không lòi khỏi màn hình (gây cuộn). */
+  .lobby-decoration-bottom {
+    bottom: 56px;
+  }
+}

@@ -1,0 +1,323 @@
+/* Phòng chờ trên điện thoại xoay ngang: gói vừa một màn hình, không cuộn trang.
+   Hàng trên: mã phòng + sao chép + lời mời (chừa góc phải cho cụm thoại/chat).
+   Giữa: hai cột Người chơi | Nhiệm vụ (hoặc luật phòng của game), mỗi cột tự cuộn nếu dài.
+   Dưới: thanh nút rời phòng / sẵn sàng.
+   Các thành phần thu nhỏ, lề rộng hơn cho thoáng. */
+@media (orientation: landscape) and (max-height: 540px) {
+  .wr-root {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    gap: 12px;
+    height: 100dvh;
+    min-height: 0;
+    max-width: none;
+    padding: max(12px, env(safe-area-inset-top))
+      max(20px, env(safe-area-inset-right)) 10px
+      max(20px, env(safe-area-inset-left));
+  }
+
+  /* Hàng trên */
+  .wr-topbar {
+    justify-content: flex-start;
+    gap: 8px;
+    min-height: 30px;
+    /* Cụm nút thoại/chat/soundboard nằm cố định ở góc trên phải. */
+    padding-right: 130px;
+  }
+  .wr-code {
+    padding: 3px 10px;
+    border-radius: 8px;
+  }
+  .wr-code > span {
+    font-size: 14px;
+    letter-spacing: 0.22em;
+  }
+  .wr-copy {
+    min-width: 30px;
+    min-height: 30px;
+    height: 30px;
+    padding: 0 7px;
+    border-radius: 8px;
+  }
+  .wr-copy svg {
+    width: 14px;
+    height: 14px;
+  }
+  /* Nền tối riêng để đọc được trên mọi theme sảnh (kể cả nền hồng của Mèo Nổ). */
+  .wr-hint {
+    display: block;
+    max-width: 210px;
+    padding: 2px 8px;
+    border-radius: 7px;
+    background: #0b1520d9;
+    color: #93a5b2;
+    font-size: 10px;
+    line-height: 1.3;
+  }
+  .comms-shell.comms-room .comms-button {
+    width: 30px;
+    height: 30px;
+  }
+  .comms-shell.comms-room .comms-button svg {
+    width: 15px;
+    height: 15px;
+  }
+
+  /* Hai cột */
+  .wr-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    gap: 14px;
+    min-height: 0;
+  }
+  .wr-panel {
+    min-height: 0;
+    padding: 10px 12px;
+    border-radius: 12px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: #2a3c47 transparent;
+  }
+  .wr-panel-head {
+    margin-bottom: 8px;
+  }
+  .wr-panel-head h2 {
+    font-size: 12px;
+  }
+  .wr-panel-head h2 ~ span {
+    font-size: 10px;
+  }
+
+  /* Người chơi: 5 hàng gọn */
+  .wr-players > :not(:first-child) {
+    margin-top: 6px;
+  }
+  .wr-player {
+    gap: 8px;
+    padding: 3px 6px;
+    border-radius: 8px;
+  }
+  .wr-player .wr-avatar {
+    width: 24px;
+    height: 24px;
+    font-size: 11px;
+  }
+  .wr-player > .min-w-0 {
+    gap: 8px;
+  }
+  /* Tên + vai trò (khối chữ nằm trong khối avatar+chữ, cả hai đều có .min-w-0). */
+  .wr-player .min-w-0 > .min-w-0 > div:first-child {
+    font-size: 12px;
+    line-height: 1.15;
+  }
+  .wr-player .min-w-0 > .min-w-0 > div + div {
+    margin-top: 0;
+    font-size: 10px;
+    line-height: 1.15;
+  }
+  .wr-player .min-w-0 > .min-w-0 > div + div > span {
+    padding: 0 6px;
+    font-size: 9px;
+  }
+  .wr-player > div:last-child {
+    gap: 4px;
+  }
+  .wr-player .voice-indicator {
+    width: 22px;
+    height: 22px;
+  }
+  .wr-player .voice-indicator svg {
+    width: 12px;
+    height: 12px;
+  }
+  .wr-player [data-testid^="player-ready-"] {
+    width: 22px;
+    height: 22px;
+  }
+  .wr-player [data-testid^="player-ready-"] svg {
+    width: 18px;
+    height: 18px;
+  }
+  .wr-player [data-player-menu] > button {
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
+  }
+  .wr-player [data-player-menu] > button svg {
+    width: 12px;
+    height: 12px;
+  }
+  .wr-empty {
+    gap: 8px;
+    padding: 3px 6px;
+    border-radius: 8px;
+  }
+  .wr-empty > span:first-child {
+    width: 22px;
+    height: 22px;
+    font-size: 11px;
+  }
+  .wr-empty > span + span {
+    font-size: 11px;
+  }
+
+  /* Nhiệm vụ (Bomb Busters) */
+  .wr-strip {
+    flex-wrap: nowrap;
+    gap: 4px;
+    margin-bottom: 8px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .wr-mbtn {
+    flex: none;
+    min-width: 22px;
+    height: 22px;
+    padding: 0 5px;
+    border-radius: 6px;
+    font-size: 11px;
+  }
+  .wr-mcard {
+    border-radius: 10px;
+  }
+  .wr-mhead {
+    gap: 8px;
+    padding: 5px 8px;
+  }
+  .wr-mhead > div {
+    gap: 6px;
+  }
+  .wr-mhead > div > span {
+    width: 18px;
+    height: 18px;
+    font-size: 10px;
+  }
+  .wr-mhead h3 {
+    font-size: 12px;
+  }
+  .wr-mhead > span {
+    padding: 1px 7px;
+    font-size: 9px;
+  }
+  .wr-mbody {
+    flex: none;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+    gap: 6px 10px;
+    padding: 8px;
+  }
+  /* Ô số dây bên trái (cao 2 hàng); luật đặc biệt + số người/thời gian bên phải. */
+  .wr-mbody > :first-child {
+    grid-row: 1 / span 2;
+    grid-template-columns: repeat(2, 34px);
+    gap: 4px;
+    align-content: start;
+  }
+  .wr-mbody > :nth-child(2) {
+    grid-row: 1;
+    min-height: 0;
+  }
+  .wr-mbody > :last-child {
+    grid-column: 2;
+    grid-row: 2;
+    gap: 10px;
+    font-size: 10px;
+  }
+  .wr-tile {
+    gap: 1px;
+    padding: 3px 2px;
+    border-radius: 6px;
+  }
+  .wr-tile > span:first-child {
+    height: 15px;
+    border-width: 1.5px;
+    border-radius: 4px;
+  }
+  .wr-tile > span:first-child:not(.w-8) {
+    width: 11px;
+  }
+  .wr-tile > span:first-child.w-8 {
+    width: 15px;
+  }
+  .wr-tile > span:first-child > span {
+    transform: scale(0.55);
+  }
+  .wr-tile > span:last-child {
+    font-size: 10px;
+    line-height: 1.2;
+  }
+  .wr-mbody > :nth-child(2) > span {
+    margin-bottom: 3px;
+    font-size: 10px;
+  }
+  .wr-rules {
+    padding: 5px 8px;
+    border-radius: 6px;
+    font-size: 10px;
+    line-height: 1.4;
+  }
+
+  /* Luật phòng của game khác (Mèo Nổ…) */
+  .wr-ek {
+    gap: 8px;
+  }
+  .wr-ek h2 {
+    font-size: 12px;
+  }
+  .wr-ek p,
+  .wr-ek label {
+    font-size: 11px;
+    line-height: 1.35;
+  }
+  .wr-ek select {
+    max-width: 52%;
+    padding: 2px 6px;
+    font-size: 11px;
+  }
+  .wr-ek input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+  }
+
+  /* Thanh nút dưới */
+  .wr-dockwrap {
+    padding-top: 0;
+  }
+  .wr-dock {
+    gap: 6px;
+    padding: 3px 5px;
+  }
+  .wr-dock button.w-11 {
+    width: 30px;
+    height: 30px;
+  }
+  .wr-dock button.w-11 svg {
+    width: 14px;
+    height: 14px;
+  }
+  .wr-dock [data-testid="ready-count"] {
+    gap: 4px;
+  }
+  .wr-dock [data-testid="ready-count"] > div > span:first-child {
+    width: 24px;
+    height: 24px;
+    font-size: 10px;
+  }
+  .wr-dock [data-testid="ready-count"] > div > span + span {
+    width: 12px;
+    height: 12px;
+    font-size: 7px;
+  }
+  .wr-dock button.min-h-\[44px\] {
+    min-height: 30px;
+    padding: 4px 14px;
+    gap: 6px;
+    font-size: 11px;
+  }
+  .wr-dock button.min-h-\[44px\] > span {
+    width: 16px;
+    height: 16px;
+    font-size: 9px;
+  }
+}

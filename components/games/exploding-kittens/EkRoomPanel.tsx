@@ -28,7 +28,7 @@ export default function EkRoomPanel() {
 
   return (
     <section
-      className="flex flex-col gap-4 rounded-2xl border border-slate-800/90 bg-[#0d1926] p-5 shadow-2xl"
+      className="wr-panel wr-ek flex flex-col gap-4 rounded-2xl border border-slate-800/90 bg-[#0d1926] p-5 shadow-2xl"
       data-testid="ek-room-panel"
     >
       <div className="flex items-center justify-between gap-2">
