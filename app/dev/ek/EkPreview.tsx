@@ -111,6 +111,7 @@ function scenario(name: string): EKView {
           "SHUFFLE_01",
           "SHUFFLE_02",
           "SKIP_02",
+          "CAT_1_03",
           "CAT_2_01",
           "CAT_3_01",
           "CAT_4_01",

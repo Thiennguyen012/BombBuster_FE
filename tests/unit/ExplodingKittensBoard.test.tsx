@@ -530,9 +530,19 @@ describe("Exploding Kittens board", () => {
     }
     const play = screen.getByRole("button", { name: "Đánh bộ ba" });
     expect(play).toBeDisabled();
-    fireEvent.change(screen.getByLabelText("Gọi tên lá muốn lấy"), {
-      target: { value: "DEFUSE" },
+    fireEvent.click(
+      screen.getByRole("button", { name: "Gọi tên lá muốn lấy" }),
+    );
+    const picker = within(screen.getByTestId("ek-name-picker"));
+    fireEvent.change(picker.getByRole("searchbox", { name: "Tìm lá" }), {
+      target: { value: "defu" },
     });
+    expect(picker.queryByRole("button", { name: "Nope" })).toBeNull();
+    fireEvent.click(picker.getByRole("button", { name: "Defuse" }));
+    expect(screen.queryByTestId("ek-name-picker")).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Gọi tên lá muốn lấy" }),
+    ).toHaveTextContent("Gọi: Defuse");
     fireEvent.click(play);
     fireEvent.click(screen.getByTestId("ek-seat-p2"));
     expect(perform).toHaveBeenCalledWith({

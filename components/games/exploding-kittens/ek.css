@@ -229,11 +229,9 @@
     background-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
     filter 150ms cubic-bezier(0.22, 1, 0.36, 1);
 }
-.ek-boom-actions button:hover {
+/* Nút chính luôn giữ màu cam (không bị hover của nút phụ đè). */
+.ek-boom-actions button:not(.ek-boom-primary):hover {
   background: #ffffff0f;
-}
-.ek-boom-actions .ek-boom-primary:hover {
-  filter: brightness(1.1);
 }
 .ek-boom-actions .ek-boom-primary {
   border-color: transparent;
@@ -1085,5 +1083,178 @@
 @media (prefers-reduced-motion: reduce) {
   .ek-peek-panel {
     animation: none;
+  }
+}
+
+/* Bộ ba: gọi tên 1 lá (lưới ảnh 3 cột, 3 hàng hiện sẵn, có ô tìm). */
+.ek-name-trigger {
+  height: 36px;
+  max-width: 180px;
+  overflow: hidden;
+  padding: 0 12px;
+  border: 1px dashed #fb923c99;
+  border-radius: 8px;
+  background: #17211d;
+  font-size: 12px;
+  font-weight: 600;
+  color: #fdba74;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ek-name-trigger.is-set {
+  border-style: solid;
+  border-color: #fb923c;
+  color: #fff;
+}
+.ek-name-modal {
+  /* Menu bên phải: phủ cả chiều cao, lá rộng --t, 3 cột. */
+  --t: 104px;
+  --gap: 10px;
+  --pad: 16px;
+  place-items: start end;
+  /* Như bảng đặt lại Mèo Nổ: nổi bên phải, không phủ tối bàn chơi. */
+  padding: 16px max(16px, env(safe-area-inset-right)) 16px 16px;
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.ek-name-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: calc(var(--t) * 3 + var(--gap) * 2 + 6px);
+  max-width: 100%;
+  min-height: 0;
+  max-height: calc(100% - var(--pad) * 2);
+  padding: var(--pad);
+  box-sizing: content-box;
+  border: 1px solid #ffffff1a;
+  border-radius: 16px;
+  background: #111916f2;
+  box-shadow: 0 24px 60px #0009;
+  color: #fff;
+  animation: ek-name-in 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes ek-name-in {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+}
+.ek-name-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.ek-name-head h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+}
+.ek-name-search {
+  width: 100%;
+  height: 38px;
+  padding: 0 12px;
+  border: 1px solid #ffffff26;
+  border-radius: 9px;
+  background: #0d1311;
+  font-size: 14px;
+  color: #fff;
+  outline: none;
+}
+.ek-name-search:focus {
+  border-color: #fb923c;
+}
+.ek-name-close {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: #ffffff12;
+  color: #cbd5e1;
+}
+.ek-name-close:hover {
+  background: #ffffff21;
+}
+.ek-name-grid {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(3, var(--t));
+  grid-auto-rows: max-content;
+  align-content: start;
+  gap: var(--gap);
+  min-height: 0;
+  margin: 0;
+  padding: 0 6px 0 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+  scrollbar-width: thin;
+}
+.ek-name-card {
+  position: relative;
+  display: block;
+  width: var(--t);
+  height: calc(var(--t) * 1.4);
+  overflow: hidden;
+  border: 2px solid #0f172acc;
+  border-radius: 8px;
+  background: #1e293b center / cover;
+  transition:
+    transform 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 150ms;
+}
+.ek-name-card:hover {
+  border-color: #fdba74cc;
+  transform: translateY(-2px);
+}
+.ek-name-card[aria-pressed="true"] {
+  border-color: #fb923c;
+  box-shadow: 0 0 0 2px #fb923c80;
+}
+.ek-name-card span {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 3px 2px;
+  background: #000000bf;
+  font-size: max(9px, calc(var(--t) * 0.1));
+  font-weight: 600;
+  line-height: 1.15;
+  color: #fff;
+  text-align: center;
+}
+.ek-name-empty {
+  margin: 0;
+  padding: 24px 0;
+  font-size: 13px;
+  color: #a3aea9;
+  text-align: center;
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  .ek-name-modal {
+    --gap: 6px;
+    --pad: 10px;
+    /* Chừa hàng nút thoại/chat ở góc trên phải. */
+    padding: 42px max(6px, env(safe-area-inset-right)) 6px 6px;
+    place-items: stretch end;
+    /* Vừa 3 hàng trong chiều cao màn hình (trừ tiêu đề + ô tìm ≈ 96px). */
+    --t: clamp(48px, ((var(--app-h, 100dvh) - 148px) / 3 - 6px) / 1.4, 96px);
+  }
+  .ek-name-panel {
+    gap: 6px;
+  }
+  .ek-name-head h2 {
+    font-size: 14px;
+  }
+  .ek-name-search {
+    height: 32px;
+    font-size: 13px;
+  }
+  .ek-name-close {
+    width: 28px;
+    height: 28px;
   }
 }

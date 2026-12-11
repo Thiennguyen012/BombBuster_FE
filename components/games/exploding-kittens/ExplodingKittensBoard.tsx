@@ -12,7 +12,6 @@ import type { DisconnectedPlayer } from "../../../types/game";
 import {
   cardName,
   cardType,
-  NAMEABLE_TYPES,
   SOLO_PLAYABLE,
   sortHand,
 } from "../../../lib/games/exploding-kittens/cards";
@@ -35,22 +34,13 @@ type Linger = {
 const LINGER_MS = 3000;
 /** Hết ván: bàn đứng yên chừng này trước khi hiện màn thắng / bảng xếp hạng. */
 const END_PAUSE_MS = 3000;
-// Tay bài nhiều hơn số này thì xếp thành "vô lăng": các lá nằm cách đều trên một cung tròn,
-// kéo/vuốt ngang để xoay; lá quay quá phần trống giữa chip tên và nút Rút bài thì ẩn đi.
+// Tay bài nhiều hơn số này thì xếp thành "vô lăng": mọi lá nằm cách đều trên một vòng tròn,
+// lá xa đỉnh chìm xuống dưới mép dưới (bị cắt); kéo/vuốt ngang để xoay phía đó lên.
 const FAN_MAX = 12;
-// Bán kính vô lăng (đơn vị --ch) và góc giữa hai lá liền nhau (rad): phần lộ của mỗi lá ~0.45 --ch.
-const WHEEL_R = 8;
-const WHEEL_STEP = 0.45 / WHEEL_R;
-/** Số lá mỗi bên đỉnh còn nằm gọn trong nửa bề rộng `half` (px) với lá rộng `w` (px). */
-const wheelFit = (half: number, w: number) => {
-  let k = 0;
-  while (
-    k < 40 &&
-    (WHEEL_R * Math.sin((k + 1) * WHEEL_STEP) + 0.75) * w <= half
-  )
-    k++;
-  return k;
-};
+// Phần lộ của mỗi lá ở đỉnh vòng (đơn vị --ch).
+const WHEEL_GAP = 0.45;
+// Kéo tới kịch đầu thì lá cuối dừng ở góc này (rad) cho cung hai bên cân đối.
+const WHEEL_EDGE = 0.6;
 /** Lá Favor: thời gian nằm lại sau khi người bị chọn đã đưa bài. */
 const FAVOR_GIVEN_MS = 1200;
 import { CardBack, CardView, CardZoomLayer } from "./CardView";
@@ -73,6 +63,7 @@ import { DefusePrompt, KittenPlacement } from "./DefuseScreens";
 import { RingTimer } from "./Fuse";
 import { TargetArrows } from "./TargetArrows";
 import { PeekModal } from "./PeekModal";
+import { NamePicker } from "./NamePicker";
 import { IconCards, IconCheck, IconDefuse, IconPlay, IconX } from "./icons";
 import "./ek.css";
 
@@ -286,10 +277,11 @@ function ActionSlot({
   const reaction = action ? (
     <div
       // Điện thoại: nổi ngay dưới lá trong ô hành động (không đẩy hàng chồng bài xuống).
-      className="flex w-full flex-col items-center gap-1 text-center phone:absolute phone:left-1/2 phone:top-[calc(var(--c,96px)*1.68+4px)] phone:z-30 phone:w-max phone:max-w-[200px] phone:-translate-x-1/2"
+      className="flex w-full flex-col items-center gap-1 text-center phone:absolute phone:left-1/2 phone:top-[calc(var(--c,96px)*1.68+4px)] phone:z-30 phone:w-[calc(var(--c,96px)*1.3)] phone:-translate-x-1/2"
       data-testid="ek-reaction"
     >
-      <p className="text-xs font-medium leading-snug text-slate-200 phone:max-w-[200px] phone:truncate phone:text-[11px]">
+      {/* Điện thoại: gói trong bề rộng ô hành động (2 dòng) để không đè nhãn chồng rút / chồng bỏ. */}
+      <p className="text-xs font-medium leading-snug text-slate-200 phone:line-clamp-2 phone:text-[11px] phone:leading-tight">
         {mine ? "Bạn" : nameOf(action.by)} đánh{" "}
         <span className="font-semibold text-white">
           {action.kind === "COMBO"
@@ -662,6 +654,7 @@ function Table({
 }: TableProps) {
   const [selected, setSelected] = useState<string[]>([]);
   const [named, setNamed] = useState("");
+  const [naming, setNaming] = useState(false);
   const [toasts, setToasts] = useState<{ id: number; text: string }[]>([]);
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
@@ -670,7 +663,10 @@ function Table({
   const [fanDragging, setFanDragging] = useState(false);
   const fanDragged = useRef(false);
   // Số lá mỗi bên đỉnh vô lăng hiển thị được (đo theo khoảng trống thật trên bàn).
-  const [wheelK, setWheelK] = useState(5);
+  // Bán kính vòng (đơn vị --ch): vừa khoảng trống giữa chip tên và nút Rút bài.
+  const [wheelR, setWheelR] = useState(5);
+  // Khoảng từ đáy khung tay bài tới mép dưới (trong) của bàn: lá chìm tới đúng mép bàn.
+  const [wheelB, setWheelB] = useState(0);
   const fanWheel = useRef(0);
 
   // Đã bấm ĐÁNH lá cần mục tiêu: chờ bấm vào đối thủ trên bàn.
@@ -722,7 +718,16 @@ function Table({
         if (b.right <= cx) half = Math.min(half, cx - b.right);
         else if (b.left >= cx) half = Math.min(half, b.left - cx);
       }
-      setWheelK(Math.max(2, wheelFit(half - 10, card.offsetWidth)));
+      // Vòng thoải (R lớn); lá vươn ra hai bên thì nằm dưới chip tên / nút Rút bài (nổi bên trên).
+      const w = card.offsetWidth;
+      const tr = table.getBoundingClientRect();
+      setWheelB(
+        Math.max(
+          0,
+          Math.round(tr.top + table.clientTop + table.clientHeight - r.bottom),
+        ),
+      );
+      setWheelR(Math.min(9, Math.max(5, (half - 10) / w - 0.6)));
     };
     const schedule = () => {
       cancelAnimationFrame(frame);
@@ -815,16 +820,7 @@ function Table({
       timers.clear();
     };
   }, []);
-  useEffect(() => {
-    if (view.notices.length === 0 || lastNotice.current === noticeKey) return;
-    lastNotice.current = noticeKey;
-    const items = view.notices.map((notice, index) => ({
-      id: version * 10 + index,
-      text:
-        notice.type === "RECEIVED"
-          ? `Bạn nhận "${cardName(notice.cardId)}" từ ${nameOf(notice.from)}`
-          : `${nameOf(notice.to)} đã lấy "${cardName(notice.cardId)}" của bạn`,
-    }));
+  const addToasts = (items: { id: number; text: string }[]) => {
     setToasts((current) => [...current, ...items].slice(-4));
     // Hẹn giờ xoá không gắn với lần chạy effect: state đổi phiên bản trong 5 giây
     // (rất thường xuyên) không được huỷ việc xoá, nếu không toast sẽ kẹt lại mãi.
@@ -835,8 +831,48 @@ function Table({
       );
     }, 5000);
     toastTimers.current.add(timer);
+  };
+  useEffect(() => {
+    if (view.notices.length === 0 || lastNotice.current === noticeKey) return;
+    lastNotice.current = noticeKey;
+    addToasts(
+      view.notices.map((notice, index) => ({
+        id: version * 10 + index,
+        text:
+          notice.type === "RECEIVED"
+            ? `Bạn nhận "${cardName(notice.cardId)}" từ ${nameOf(notice.from)}`
+            : `${nameOf(notice.to)} đã lấy "${cardName(notice.cardId)}" của bạn`,
+      })),
+    );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [noticeKey]);
+
+  // Đối thủ đánh lá nhắm vào mình: chỉ báo bằng toast (không vẽ mũi tên).
+  const aimedAtMe =
+    view.phase === "REACTION_WINDOW" &&
+    pending?.action?.target === view.you &&
+    pending.action.by !== view.you
+      ? pending.action
+      : null;
+  const aimedKey = aimedAtMe
+    ? `${aimedAtMe.by}:${aimedAtMe.cardIds.join(",")}`
+    : "";
+  const lastAimed = useRef("");
+  useEffect(() => {
+    if (!aimedAtMe || lastAimed.current === aimedKey) return;
+    lastAimed.current = aimedKey;
+    const what =
+      aimedAtMe.kind === "COMBO"
+        ? `bộ ${aimedAtMe.cardIds.length} lá`
+        : `"${cardName(aimedAtMe.cardIds[0])}"`;
+    addToasts([
+      {
+        id: version * 10 + 9,
+        text: `${nameOf(aimedAtMe.by)} đánh ${what} chọn bạn`,
+      },
+    ]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [aimedKey]);
 
   // Thông báo "Lượt của bạn" khoảng 2 giây mỗi khi tới lượt mình (như Bomb Buster).
   const [turnBanner, setTurnBanner] = useState(false);
@@ -1106,8 +1142,10 @@ function Table({
   const fanOverflow = hand.length > FAN_MAX;
   const fanLast = Math.max(0, hand.length - 1);
   // Giới hạn xoay: kịch trái/phải thì cung vẫn đầy lá, hai bên cân đối.
-  const fanLo = Math.min(wheelK, fanLast / 2);
-  const fanHi = Math.max(fanLast - wheelK, fanLast / 2);
+  const wheelStep = WHEEL_GAP / wheelR;
+  const wheelEdge = Math.floor(WHEEL_EDGE / wheelStep);
+  const fanLo = Math.min(wheelEdge, fanLast / 2);
+  const fanHi = Math.max(fanLast - wheelEdge, fanLast / 2);
   const clampFan = (n: number) => Math.min(fanHi, Math.max(fanLo, n));
   // Lá đang ở đỉnh vô lăng (có thể lẻ khi đang kéo). Mặc định là giữa tay bài.
   const fanAt = fanOverflow ? clampFan(fanFocus ?? fanLast / 2) : 0;
@@ -1119,9 +1157,11 @@ function Table({
   // để thao tác không đứt khi con trỏ rời khỏi lá đang giữ.
   const startFanDrag = (e: React.PointerEvent<HTMLDivElement>) => {
     fanDragged.current = false;
+    // Sự kiện từ portal (vd. hộp gọi tên) vẫn nổi qua cây React: bỏ qua.
+    if (!e.currentTarget.contains(e.target as Node)) return;
     if (!fanOverflow || e.button !== 0) return;
     const card = e.currentTarget.querySelector<HTMLElement>("[data-card-id]");
-    const step = Math.max(16, (card?.offsetWidth ?? 60) * WHEEL_STEP * WHEEL_R);
+    const step = Math.max(16, (card?.offsetWidth ?? 60) * WHEEL_GAP);
     const x0 = e.clientX;
     const from = fanAt;
     const lo = fanLo;
@@ -1226,19 +1266,11 @@ function Table({
   };
 
   const turnPlayer = view.players.find((p) => p.id === view.turn.playerId);
-  // Mũi tên nhắm: đang chọn đối thủ (tới mọi người chọn được) hoặc lá có mục tiêu vừa đánh.
+  // Mũi tên nhắm: chỉ hiện khi lá có mục tiêu đã được đánh (không gợi ý lúc đang chọn).
   const shownAction =
     view.phase === "REACTION_WINDOW"
       ? (pending?.action ?? null)
       : (linger?.action ?? null);
-  const pickTargets =
-    myTurn && picking
-      ? view.players
-          .filter(
-            (p) => p.id !== view.you && p.status === "ALIVE" && p.handCount > 0,
-          )
-          .map((p) => p.id)
-      : [];
   const banner = view.finished
     ? "Ván đấu kết thúc"
     : ownsTurn
@@ -1434,22 +1466,16 @@ function Table({
           className="ek-table relative flex min-h-0 flex-1 flex-col justify-between gap-3 overflow-y-auto rounded-3xl [scrollbar-width:none] [&::-webkit-scrollbar]:hidden border border-white/5 bg-[#0f2a20] p-4 phone:touch-none phone:overflow-hidden phone:overscroll-none phone:gap-1 phone:rounded-2xl phone:p-1.5"
           aria-label="Bàn chơi"
         >
-          {pickTargets.length > 0 ? (
-            <TargetArrows
-              table={tableRef}
-              from={view.you}
-              to={pickTargets}
-              tentative
-            />
-          ) : (
-            shownAction?.target && (
+          {/* Chỉ vẽ mũi tên giữa hai đối thủ: lá của mình hoặc nhắm vào mình thì không cần. */}
+          {shownAction?.target &&
+            shownAction.by !== view.you &&
+            shownAction.target !== view.you && (
               <TargetArrows
                 table={tableRef}
                 from={shownAction.by}
                 to={[shownAction.target]}
               />
-            )
-          )}
+            )}
           {/* Lượt của ai + đếm ngược: góc trên phải (điện thoại: ngay dưới cụm nút thoại/chat). */}
           <div
             className={`absolute right-3 top-3 z-20 flex max-w-[min(260px,60%)] items-center gap-2.5 rounded-xl border bg-[#0d1512]/90 py-1.5 pl-3 pr-1.5 phone:right-1.5 phone:top-[44px] phone:py-0.5 phone:pl-2.5 phone:max-w-[min(240px,40%)] phone:gap-2 phone:py-1 phone:pr-1 ${
@@ -1673,7 +1699,7 @@ function Table({
                   <div
                     // Phần đệm trong suốt phía trên (chỗ cho nút đánh/bỏ chọn) không bắt chuột,
                     // để không che nút đồng ý/Nope của ô hành động ngay phía trên; chỉ các lá mới bắt chuột.
-                    className="pointer-events-none flex min-h-[calc(var(--ch,96px)*1.7+64px)] items-end justify-center px-4 pb-[calc(var(--ch,96px)*0.3)] pt-16 phone:min-h-[calc(var(--ch,96px)*1.5)] phone:px-[calc(var(--ch,96px)*2)] phone:pb-0.5 phone:pt-1"
+                    className="pointer-events-none relative flex min-h-[calc(var(--ch,96px)*1.7+64px)] items-end justify-center px-4 pb-[calc(var(--ch,96px)*0.3)] pt-16 phone:min-h-[calc(var(--ch,96px)*1.5)] phone:px-[calc(var(--ch,96px)*2)] phone:pb-0.5 phone:pt-1"
                     data-testid="ek-hand"
                     data-ek="hand"
                     style={
@@ -1699,198 +1725,224 @@ function Table({
                       }
                     }}
                   >
-                    {hand.map((id, index) => {
-                      // Vô lăng: góc của lá so với đỉnh; quạt thường: độ lệch so với giữa tay.
-                      const theta = (index - fanAt) * WHEEL_STEP;
-                      // Lá quay ra ngoài phần trống thì mờ dần rồi ẩn (như quay khuất vô lăng).
-                      const wheelVis = fanOverflow
-                        ? Math.min(
-                            1,
-                            Math.max(
-                              0,
-                              (wheelK + 0.5 - Math.abs(index - fanAt)) * 2,
-                            ),
-                          )
-                        : 1;
-                      const offset = fanOverflow
-                        ? 0
-                        : index - (hand.length - 1) / 2;
-                      // Hệ số theo --c (độ rộng lá bài) để quạt bài co giãn theo màn hình.
-                      const overlap = fanOverlap;
-                      const isHover = hoverIndex === index;
-                      const isSel = sel.includes(id);
-                      // Lá đang trỏ vào bật lên, các lá hai bên dạt ra đúng bằng phần bị che.
-                      // Các lá kề bên dạt ra nhiều nhất rồi giảm dần theo khoảng cách (quạt không bị vỡ).
-                      const falloff =
-                        hoverIndex === null
+                    {(() => {
+                      const cards = hand.map((id, index) => {
+                        // Vô lăng: góc của lá so với đỉnh; quạt thường: độ lệch so với giữa tay.
+                        const theta = (index - fanAt) * wheelStep;
+                        const offset = fanOverflow
                           ? 0
-                          : ([0, 0.8, 0.45, 0.2][
-                              Math.abs(index - hoverIndex)
-                            ] ?? 0);
-                      const shift =
-                        hoverIndex === null || isHover
-                          ? 0
-                          : (index < hoverIndex ? -overlap : overlap) * falloff;
-                      const lift = isHover ? -0.32 : isSel ? -0.23 : 0;
-                      return (
-                        // Khung ngoài đứng yên để bắt chuột (không nhấp nháy khi lá bật lên);
-                        // hiệu ứng dịch chuyển nằm ở lớp trong.
-                        <div
-                          key={id}
-                          data-card-id={id}
-                          className={
-                            fanOverflow
-                              ? "pointer-events-auto absolute bottom-[calc(var(--ch,96px)*0.3)] left-1/2 phone:bottom-0.5"
-                              : "pointer-events-auto relative shrink-0"
-                          }
-                          onMouseEnter={() => setHoverIndex(index)}
-                          onMouseLeave={() => setHoverIndex(null)}
-                          onFocus={() => setHoverIndex(index)}
-                          onBlur={() => setHoverIndex(null)}
-                          style={{
-                            ...(fanOverflow
-                              ? {
-                                  transform: `translateX(-50%) translate(calc(var(--ch, 96px) * ${(WHEEL_R * Math.sin(theta)).toFixed(3)}), calc(var(--ch, 96px) * ${(WHEEL_R * (1 - Math.cos(theta))).toFixed(3)})) rotate(${((theta * 180) / Math.PI).toFixed(2)}deg)`,
-                                  transformOrigin: "50% 100%",
-                                  opacity: wheelVis,
-                                  pointerEvents:
-                                    wheelVis < 0.5 ? "none" : undefined,
-                                  transition: fanDragging
-                                    ? "none"
-                                    : "transform 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms",
-                                }
-                              : {
-                                  marginLeft:
-                                    index === 0
-                                      ? 0
-                                      : `calc(var(--ch, 96px) * ${-overlap})`,
-                                }),
-                            // Lá đã chọn giữ thứ tự chồng tự nhiên (chỉ nhô lên) để không che lá nằm giữa.
-                            zIndex: isHover ? 50 : index,
-                          }}
-                        >
-                          {(myTurn || reactionTurn) &&
-                            index === popoverIndex && (
-                              <div
-                                className="absolute left-1/2 z-[60] flex -translate-x-1/2 flex-col items-center gap-2 whitespace-nowrap rounded-xl border border-white/10 bg-[#111916]/95 px-2 py-2 shadow-xl shadow-black/50"
-                                style={{
-                                  bottom: "calc(100% + var(--ch, 96px) * 0.4)",
-                                }}
-                                data-testid="ek-card-actions"
-                              >
-                                {reactionTurn ? (
-                                  <div className="flex items-center gap-2">
-                                    {single === "NOPE" ? (
-                                      <button
-                                        type="button"
-                                        onClick={() => {
-                                          resetSelection();
-                                          react({
-                                            type: "PLAY_NOPE",
-                                            cardId: sel[0],
-                                            chainLength: chain.length,
-                                          });
-                                        }}
-                                        aria-label="Đánh Nope"
-                                        title="Đánh Nope"
-                                        className="grid h-9 w-9 place-items-center rounded-lg bg-[#e5484d] text-white transition-[filter] duration-150 hover:brightness-110"
-                                      >
-                                        <IconPlay />
-                                      </button>
-                                    ) : (
-                                      <span className="text-xs text-slate-300">
-                                        Lúc này chỉ đánh được Nope
-                                      </span>
-                                    )}
-                                    {cancelButton}
-                                  </div>
-                                ) : picking ? (
-                                  <div className="flex items-center gap-2">
-                                    <span className="text-xs font-medium text-orange-300">
-                                      Chọn một đối thủ trên bàn
-                                    </span>
-                                    {cancelButton}
-                                  </div>
-                                ) : canPlay ? (
-                                  <>
-                                    {needsName && (
-                                      <select
-                                        value={named}
-                                        onChange={(event) =>
-                                          setNamed(event.target.value)
-                                        }
-                                        className="h-9 rounded-lg border border-white/15 bg-[#17211d] px-2 text-xs text-slate-100"
-                                        aria-label="Gọi tên lá muốn lấy"
-                                      >
-                                        <option value="">
-                                          Gọi tên 1 lá...
-                                        </option>
-                                        {NAMEABLE_TYPES.map((type) => (
-                                          <option key={type} value={type}>
-                                            {cardName(type)}
-                                          </option>
-                                        ))}
-                                      </select>
-                                    )}
-                                    <div className="flex items-center gap-2">
-                                      <button
-                                        type="button"
-                                        disabled={needsName && !named}
-                                        onClick={() => play()}
-                                        aria-label={
-                                          isCombo
-                                            ? sel.length === 3
-                                              ? "Đánh bộ ba"
-                                              : "Đánh đôi"
-                                            : `Đánh ${cardName(single ?? "")}`
-                                        }
-                                        title="Đánh"
-                                        className="grid h-9 w-9 place-items-center rounded-lg bg-orange-400 text-[#1a0f06] transition-[filter] duration-150 hover:brightness-110 disabled:opacity-40"
-                                      >
-                                        <IconPlay />
-                                      </button>
-                                      {cancelButton}
-                                    </div>
-                                  </>
-                                ) : (
-                                  <div className="flex items-center gap-2">
-                                    <span className="text-xs text-slate-300">
-                                      {sel.length > 1
-                                        ? "Chọn các lá giống nhau để đánh combo"
-                                        : "Lá này không đánh được lúc này"}
-                                    </span>
-                                    {cancelButton}
-                                  </div>
-                                )}
-                              </div>
-                            )}
+                          : index - (hand.length - 1) / 2;
+                        // Hệ số theo --c (độ rộng lá bài) để quạt bài co giãn theo màn hình.
+                        const overlap = fanOverlap;
+                        const isHover = hoverIndex === index;
+                        const isSel = sel.includes(id);
+                        // Lá đang trỏ vào bật lên, các lá hai bên dạt ra đúng bằng phần bị che.
+                        // Các lá kề bên dạt ra nhiều nhất rồi giảm dần theo khoảng cách (quạt không bị vỡ).
+                        const falloff =
+                          hoverIndex === null
+                            ? 0
+                            : ([0, 0.8, 0.45, 0.2][
+                                Math.abs(index - hoverIndex)
+                              ] ?? 0);
+                        const shift =
+                          hoverIndex === null || isHover
+                            ? 0
+                            : (index < hoverIndex ? -overlap : overlap) *
+                              falloff;
+                        const lift = isHover ? -0.32 : isSel ? -0.23 : 0;
+                        return (
+                          // Khung ngoài đứng yên để bắt chuột (không nhấp nháy khi lá bật lên);
+                          // hiệu ứng dịch chuyển nằm ở lớp trong.
                           <div
-                            className={`transition-transform duration-150 ${fresh.includes(id) ? "ek-card-new" : ""}`}
+                            key={id}
+                            data-card-id={id}
+                            className={
+                              fanOverflow
+                                ? "pointer-events-auto absolute bottom-[calc(var(--ch,96px)*0.3+var(--wb,0px))] left-1/2 phone:bottom-[calc(2px+var(--wb,0px))]"
+                                : "pointer-events-auto relative shrink-0"
+                            }
+                            onMouseEnter={() => setHoverIndex(index)}
+                            onMouseLeave={() => setHoverIndex(null)}
+                            onFocus={() => setHoverIndex(index)}
+                            onBlur={() => setHoverIndex(null)}
                             style={{
-                              transform: `translateX(calc(var(--ch, 96px) * ${shift})) translateY(calc(var(--ch, 96px) * ${
-                                lift +
-                                (isHover
-                                  ? 0
-                                  : Math.min(Math.abs(offset), 6) * 0.03)
-                              })) rotate(${isHover ? 0 : offset * 2.5}deg) scale(${isHover ? 1.12 : 1})`,
+                              ...(fanOverflow
+                                ? {
+                                    transform: `translateX(-50%) translate(calc(var(--ch, 96px) * ${(wheelR * Math.sin(theta)).toFixed(3)}), calc(var(--ch, 96px) * ${(wheelR * (1 - Math.cos(theta))).toFixed(3)})) rotate(${((theta * 180) / Math.PI).toFixed(2)}deg)`,
+                                    transformOrigin: "50% 100%",
+                                    // Quay quá nửa vòng thì đã chìm hẳn dưới mép dưới.
+                                    visibility:
+                                      Math.abs(theta) > 1.75
+                                        ? "hidden"
+                                        : undefined,
+                                    transition: fanDragging
+                                      ? "none"
+                                      : "transform 220ms cubic-bezier(0.22, 1, 0.36, 1)",
+                                  }
+                                : {
+                                    marginLeft:
+                                      index === 0
+                                        ? 0
+                                        : `calc(var(--ch, 96px) * ${-overlap})`,
+                                  }),
+                              // Lá đã chọn giữ thứ tự chồng tự nhiên (chỉ nhô lên) để không che lá nằm giữa.
+                              zIndex: isHover ? 50 : index,
                             }}
                           >
-                            <CardView
-                              cardId={id}
-                              size="fluid"
-                              className={hiding.includes(id) ? "opacity-0" : ""}
-                              selected={isSel}
-                              glow={
-                                (view.phase === "REACTION_WINDOW" &&
-                                  cardType(id) === "NOPE") ||
-                                (defusing && cardType(id) === "DEFUSE")
-                              }
-                              onClick={() => toggle(id)}
-                            />
+                            {(myTurn || reactionTurn) &&
+                              index === popoverIndex && (
+                                <div
+                                  className="absolute left-1/2 z-[60] flex -translate-x-1/2 flex-col items-center gap-2 whitespace-nowrap rounded-xl border border-white/10 bg-[#111916]/95 px-2 py-2 shadow-xl shadow-black/50"
+                                  style={{
+                                    bottom:
+                                      "calc(100% + var(--ch, 96px) * 0.4)",
+                                    // Vô lăng: xoay ngược để bảng nút luôn nằm ngang.
+                                    ...(fanOverflow && theta !== 0
+                                      ? {
+                                          transform: `translateX(-50%) rotate(${((-theta * 180) / Math.PI).toFixed(2)}deg)`,
+                                          transformOrigin: "50% 100%",
+                                        }
+                                      : {}),
+                                  }}
+                                  data-testid="ek-card-actions"
+                                >
+                                  {reactionTurn ? (
+                                    <div className="flex items-center gap-2">
+                                      {single === "NOPE" ? (
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            resetSelection();
+                                            react({
+                                              type: "PLAY_NOPE",
+                                              cardId: sel[0],
+                                              chainLength: chain.length,
+                                            });
+                                          }}
+                                          aria-label="Đánh Nope"
+                                          title="Đánh Nope"
+                                          className="grid h-9 w-9 place-items-center rounded-lg bg-[#e5484d] text-white transition-[filter] duration-150 hover:brightness-110"
+                                        >
+                                          <IconPlay />
+                                        </button>
+                                      ) : (
+                                        <span className="text-xs text-slate-300">
+                                          Lúc này chỉ đánh được Nope
+                                        </span>
+                                      )}
+                                      {cancelButton}
+                                    </div>
+                                  ) : picking ? (
+                                    <div className="flex items-center gap-2">
+                                      <span className="text-xs font-medium text-orange-300">
+                                        Chọn một đối thủ trên bàn
+                                      </span>
+                                      {cancelButton}
+                                    </div>
+                                  ) : canPlay ? (
+                                    <>
+                                      {needsName && (
+                                        <button
+                                          type="button"
+                                          onClick={() => setNaming(true)}
+                                          className={`ek-name-trigger ${named ? "is-set" : ""}`}
+                                          aria-label="Gọi tên lá muốn lấy"
+                                        >
+                                          {named
+                                            ? `Gọi: ${cardName(named)}`
+                                            : "Gọi tên 1 lá..."}
+                                        </button>
+                                      )}
+                                      {needsName && naming && (
+                                        <NamePicker
+                                          value={named}
+                                          onPick={(type) => {
+                                            setNamed(type);
+                                            setNaming(false);
+                                          }}
+                                          onClose={() => setNaming(false)}
+                                        />
+                                      )}
+                                      <div className="flex items-center gap-2">
+                                        <button
+                                          type="button"
+                                          disabled={needsName && !named}
+                                          onClick={() => play()}
+                                          aria-label={
+                                            isCombo
+                                              ? sel.length === 3
+                                                ? "Đánh bộ ba"
+                                                : "Đánh đôi"
+                                              : `Đánh ${cardName(single ?? "")}`
+                                          }
+                                          title="Đánh"
+                                          className="grid h-9 w-9 place-items-center rounded-lg bg-orange-400 text-[#1a0f06] transition-[filter] duration-150 hover:brightness-110 disabled:opacity-40"
+                                        >
+                                          <IconPlay />
+                                        </button>
+                                        {cancelButton}
+                                      </div>
+                                    </>
+                                  ) : (
+                                    <div className="flex items-center gap-2">
+                                      <span className="text-xs text-slate-300">
+                                        {sel.length > 1
+                                          ? "Chọn các lá giống nhau để đánh combo"
+                                          : "Lá này không đánh được lúc này"}
+                                      </span>
+                                      {cancelButton}
+                                    </div>
+                                  )}
+                                </div>
+                              )}
+                            <div
+                              className={`transition-transform duration-150 ${fresh.includes(id) ? "ek-card-new" : ""}`}
+                              style={{
+                                transform: `translateX(calc(var(--ch, 96px) * ${shift})) translateY(calc(var(--ch, 96px) * ${
+                                  lift +
+                                  (isHover
+                                    ? 0
+                                    : Math.min(Math.abs(offset), 6) * 0.03)
+                                })) rotate(${isHover ? 0 : offset * 2.5}deg) scale(${isHover ? 1.12 : 1})`,
+                              }}
+                            >
+                              <CardView
+                                cardId={id}
+                                size="fluid"
+                                className={
+                                  hiding.includes(id) ? "opacity-0" : ""
+                                }
+                                selected={isSel}
+                                glow={
+                                  (view.phase === "REACTION_WINDOW" &&
+                                    cardType(id) === "NOPE") ||
+                                  (defusing && cardType(id) === "DEFUSE")
+                                }
+                                onClick={() => toggle(id)}
+                              />
+                            </div>
                           </div>
+                        );
+                      });
+                      // Vô lăng: lớp cắt chạm đúng mép dưới bàn (lá chìm xuống bị cắt, không tạo
+                      // vùng cuộn); hai bên lá đi dưới chip tên / nút Rút bài.
+                      return fanOverflow ? (
+                        <div
+                          className="pointer-events-none absolute inset-x-0 z-0 overflow-hidden"
+                          style={
+                            {
+                              top: "-100vh",
+                              bottom: -wheelB,
+                              "--wb": `${wheelB}px`,
+                            } as React.CSSProperties
+                          }
+                        >
+                          {cards}
                         </div>
+                      ) : (
+                        cards
                       );
-                    })}
+                    })()}
                     {hand.length === 0 && (
                       <p className="text-sm text-slate-400">Bạn hết bài.</p>
                     )}
