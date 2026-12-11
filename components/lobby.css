@@ -549,3 +549,14 @@
     font-size: 12px;
   }
 }
+
+/* iOS mở PWA khi máy đã xoay ngang đôi khi chừa một dải trên cùng (chỗ thanh trạng thái):
+   tô nền trang cùng màu nền phòng để dải đó không thành vệt đen. */
+html:has(.room-background),
+html:has(.room-background) body {
+  background: #121f2b;
+}
+html:has(.room-background.lobby-theme-exploding-kittens),
+html:has(.room-background.lobby-theme-exploding-kittens) body {
+  background: #ec4f7d;
+}
