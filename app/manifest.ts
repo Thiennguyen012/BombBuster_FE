@@ -4,9 +4,10 @@ import type { MetadataRoute } from "next";
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/",
-    name: "Bomb Busters",
-    short_name: "Bomb Busters",
-    description: "Trò chơi gỡ bom hợp tác Bomb Busters",
+    name: "tBoardgameRoom",
+    short_name: "tBoardgameRoom",
+    description:
+      "Board game online cho nhóm bạn: không cần cài đặt",
     lang: "vi",
     start_url: "/",
     scope: "/",

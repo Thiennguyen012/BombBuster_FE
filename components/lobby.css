@@ -1,4 +1,4 @@
-﻿.lobby-page {
+.lobby-page {
   position: fixed;
   inset: 0;
   overflow-x: hidden;
@@ -248,6 +248,38 @@
   bottom: 7%;
   left: -34px;
 }
+/* Link về trang chủ tBoardgameRoom (danh sách game). */
+.lobby-back {
+  position: absolute;
+  z-index: 2;
+  top: max(16px, env(safe-area-inset-top));
+  left: max(16px, env(safe-area-inset-left));
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 12px 6px 8px;
+  border: 1px solid #ffffff26;
+  border-radius: 999px;
+  background: #0b1520b3;
+  color: #d5dee5;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background-color 150ms ease;
+}
+.lobby-back:hover {
+  background: #0b1520;
+  color: #fff;
+}
+.lobby-back svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
 .lobby-sr-only {
   position: absolute;
   width: 1px;
@@ -462,7 +494,7 @@
   }
   .lobby-create {
     height: 44px;
-    margin-top: 0;
+    margin-top: 8px;
     border-radius: 14px;
     font-size: 18px;
   }
@@ -507,5 +539,13 @@
   /* Dải trang trí xoay nghiêng: đẩy lên để góc của nó không lòi khỏi màn hình (gây cuộn). */
   .lobby-decoration-bottom {
     bottom: 56px;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 540px) {
+  .lobby-back {
+    top: max(10px, env(safe-area-inset-top));
+    padding: 4px 10px 4px 6px;
+    font-size: 12px;
   }
 }

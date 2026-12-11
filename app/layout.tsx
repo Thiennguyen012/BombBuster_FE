@@ -19,13 +19,14 @@ const baloo = localFont({
 });
 
 export const metadata: Metadata = {
-  title: "Bomb Busters",
-  description: "Trò chơi gỡ bom hợp tác Bomb Busters",
-  applicationName: "Bomb Busters",
+  title: "tBoardgameRoom",
+  description:
+    "Board game online cho nhóm bạn: không cần cài đặt.",
+  applicationName: "tBoardgameRoom",
   // iPhone/iPad: "Thêm vào màn hình chính" sẽ mở như app, không có thanh Safari.
   appleWebApp: {
     capable: true,
-    title: "Bomb Busters",
+    title: "tBoardgameRoom",
     statusBarStyle: "black",
   },
 };
@@ -57,7 +58,7 @@ export default function RootLayout({
             />
             <circle cx="32" cy="50" r="2.5" fill="#fbbf24" />
           </svg>
-          <p>Xoay ngang điện thoại để chơi</p>
+          <p>Vui lòng xoay ngang thiết bị</p>
         </div>
       </body>
     </html>

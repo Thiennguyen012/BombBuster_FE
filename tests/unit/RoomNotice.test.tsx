@@ -1,8 +1,12 @@
 import React from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import Home from "../../app/page";
+import GameApp from "../../components/GameApp";
 import { useGameStore } from "../../store/gameStore";
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
+}));
 
 vi.mock("../../components/Lobby", () => ({
   default: () => <div>Sảnh chính</div>,
@@ -22,7 +26,7 @@ describe("room closure notice", () => {
         message: "Phòng đã bị giải tán do không hoạt động trong một thời gian",
       },
     });
-    render(<Home />);
+    render(<GameApp gameSlug="bombbusters" />);
     const dialog = screen.getByRole("dialog", { name: "Phòng đã đóng" });
     expect(dialog).toHaveTextContent("ABCD12");
     expect(dialog).toHaveTextContent("không hoạt động");

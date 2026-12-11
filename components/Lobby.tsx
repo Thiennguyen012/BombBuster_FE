@@ -1,15 +1,21 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
+import Link from "next/link";
 import { useGameStore } from "../store/gameStore";
 import BombLogo from "./BombLogo";
 import CatLogo from "./CatLogo";
-import { DEFAULT_GAME, GAMES, getGame } from "../lib/games/registry";
+import { DEFAULT_GAME, getGame } from "../lib/games/registry";
 import "./lobby.css";
 
 const CODE_LENGTH = 6;
 
-export default function Lobby() {
+/** Sảnh của một game: nhập tên rồi tạo phòng game này, hoặc vào phòng bằng mã. */
+export default function Lobby({
+  gameSlug = DEFAULT_GAME.slug,
+}: {
+  gameSlug?: string;
+}) {
   const {
     nickname,
     setNickname,
@@ -19,12 +25,7 @@ export default function Lobby() {
     error,
     clearError,
   } = useGameStore();
-  const [gameSlug, setGameSlug] = useState(DEFAULT_GAME.slug);
   const game = getGame(gameSlug);
-  // Tên tab trình duyệt theo game đang chọn ở sảnh.
-  useEffect(() => {
-    document.title = game.title;
-  }, [game.title]);
   const [roomCodeInput, setRoomCodeInput] = useState("");
   const [codeFocused, setCodeFocused] = useState(false);
   const [codeCaret, setCodeCaret] = useState(0);
@@ -75,6 +76,12 @@ export default function Lobby() {
         className="lobby-decoration lobby-decoration-bottom"
         aria-hidden="true"
       />
+      <Link href="/" className="lobby-back">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M15 18l-6-6 6-6" />
+        </svg>
+        Tất cả game
+      </Link>
       <div className="lobby-content">
         <header className="lobby-header">
           {game.slug === DEFAULT_GAME.slug ? (
@@ -106,25 +113,6 @@ export default function Lobby() {
               maxLength={20}
             />
           </label>
-          <div
-            className="lobby-games"
-            role="radiogroup"
-            aria-label="Chọn trò chơi khi tạo phòng"
-          >
-            {GAMES.map((item) => (
-              <button
-                key={item.slug}
-                type="button"
-                role="radio"
-                aria-checked={item.slug === game.slug}
-                className={`lobby-game ${item.slug === game.slug ? "lobby-game-active" : ""}`}
-                onClick={() => setGameSlug(item.slug)}
-                title={item.tagline}
-              >
-                <span aria-hidden="true">{item.emoji}</span> {item.title}
-              </button>
-            ))}
-          </div>
           <form onSubmit={handleCreateRoom}>
             <button
               className="lobby-create"
