@@ -20,8 +20,7 @@ const baloo = localFont({
 
 export const metadata: Metadata = {
   title: "tBoardgameRoom",
-  description:
-    "Board game online cho nhóm bạn: không cần cài đặt.",
+  description: "Board game online cho nhóm bạn: không cần cài đặt.",
   applicationName: "tBoardgameRoom",
   // iPhone/iPad: "Thêm vào màn hình chính" sẽ mở như app, không có thanh Safari.
   appleWebApp: {
@@ -33,6 +32,10 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: "#020617",
+  width: "device-width",
+  // Giữ tỉ lệ 1:1 khi xoay máy (iOS không giữ lại mức zoom cũ sau khi xoay ngang).
+  initialScale: 1,
+  maximumScale: 1,
 };
 
 export default function RootLayout({

@@ -4,16 +4,32 @@
    Dưới: thanh nút rời phòng / sẵn sàng.
    Các thành phần thu nhỏ, lề rộng hơn cho thoáng. */
 @media (orientation: landscape) and (max-height: 540px) {
+  /* Khoá cuộn trang khi đang ở phòng chờ: chỉ danh sách bên trong mỗi cột được cuộn. */
+  html:has(.wr-root),
+  html:has(.wr-root) body {
+    height: 100%;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
   .wr-root {
+    position: fixed;
+    inset: 0;
     display: grid;
+    /* Một cột giãn hết bề ngang. Phải ghi đè justify-between (của bố cục flex bản máy tính),
+       nếu không cột lưới co theo nội dung và cả khối lệch sang trái/phải. */
+    grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr) auto;
+    justify-content: stretch;
     gap: 12px;
     height: 100dvh;
     min-height: 0;
     max-width: none;
-    padding: max(12px, env(safe-area-inset-top))
-      max(20px, env(safe-area-inset-right)) 10px
-      max(20px, env(safe-area-inset-left));
+    margin: 0;
+    padding: max(16px, env(safe-area-inset-top))
+      max(32px, env(safe-area-inset-right)) 14px
+      max(32px, env(safe-area-inset-left));
+    overflow: hidden;
+    overscroll-behavior: none;
   }
 
   /* Hàng trên */
@@ -22,7 +38,7 @@
     gap: 8px;
     min-height: 30px;
     /* Cụm nút thoại/chat/soundboard nằm cố định ở góc trên phải. */
-    padding-right: 130px;
+    padding-right: 150px;
   }
   .wr-code {
     padding: 3px 10px;
@@ -53,6 +69,10 @@
     color: #93a5b2;
     font-size: 10px;
     line-height: 1.3;
+  }
+  .comms-shell.comms-room {
+    top: max(12px, env(safe-area-inset-top));
+    right: max(28px, env(safe-area-inset-right));
   }
   .comms-shell.comms-room .comms-button {
     width: 30px;
@@ -319,5 +339,15 @@
     width: 16px;
     height: 16px;
     font-size: 9px;
+  }
+}
+
+/* iPhone/iPad: thanh vuốt (home indicator) nằm đè lên đáy màn hình; nâng thanh nút
+   Sẵn sàng lên trên nó. -webkit-touch-callout chỉ Safari iOS hỗ trợ. */
+@supports (-webkit-touch-callout: none) {
+  @media (orientation: landscape) and (max-height: 540px) {
+    .wr-root {
+      padding-bottom: max(24px, env(safe-area-inset-bottom));
+    }
   }
 }
