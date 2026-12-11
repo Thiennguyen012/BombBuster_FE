@@ -2792,6 +2792,28 @@
   left: calc(50% - var(--top-half));
   width: calc(var(--top-half) * 2);
 }
+/* 5 người: hai giá dây trên sát nhau ở giữa; nửa bề rộng tính như 2 người để giá bên phải
+   dừng trước cụm nút thoại góc phải (không che dây). */
+.game-stage-phone .seat-top-left,
+.game-stage-phone .seat-top-right {
+  --top-half: max(
+    200px,
+    min(
+      410px,
+      calc(
+        50% - (172px + env(safe-area-inset-right)) / var(--stage-scale, 0.6) -
+          18px
+      )
+    )
+  );
+  width: calc(var(--top-half) - 8px);
+}
+.game-stage-phone .seat-top-left {
+  left: calc(50% - var(--top-half));
+}
+.game-stage-phone .seat-top-right {
+  left: calc(50% + 8px);
+}
 /* Mốc Info token không rộng hơn ô dây (giá hẹp thì khỏi đè dây đã cắt bên cạnh). */
 .game-stage-phone .seat-top .flag-token {
   width: min(27px, 100%);
@@ -2805,10 +2827,13 @@
   left: -12px;
   transform: translateX(-100%);
 }
+/* Ghế trên-phải: tên nằm sau đầu phải giá dây, hạ xuống dưới hàng cụm nút thoại
+   (không đè mốc dây đã cắt bên dưới giá). */
 .game-stage-phone .seat-top-right .seat-chip {
-  left: auto;
-  right: -12px;
-  transform: translateX(100%);
+  top: calc(100% + 6px);
+  left: calc(100% + 10px);
+  right: auto;
+  transform: none;
 }
 .game-stage-phone .seat-left,
 .game-stage-phone .seat-right,
