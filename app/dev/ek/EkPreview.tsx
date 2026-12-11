@@ -103,6 +103,59 @@ function scenario(name: string): EKView {
           responder: "p1",
         },
       };
+    case "big":
+      return {
+        ...base,
+        hand: [
+          ...hand,
+          "SHUFFLE_01",
+          "SHUFFLE_02",
+          "SKIP_02",
+          "CAT_2_01",
+          "CAT_3_01",
+          "CAT_4_01",
+          "CAT_5_01",
+          "ATTACK_02",
+        ],
+      };
+    case "win":
+      return {
+        ...base,
+        phase: "GAME_OVER",
+        finished: true,
+        winnerId: "p1",
+        players: base.players.map((p) =>
+          p.id === "p1"
+            ? { ...p, placement: 1 }
+            : {
+                ...p,
+                status: "EXPLODED" as const,
+                handCount: 0,
+                placement: p.id === "p3" ? 2 : p.id === "p2" ? 3 : 4,
+              },
+        ),
+      };
+    case "favor":
+      return {
+        ...base,
+        phase: "REACTION_WINDOW",
+        phaseDeadline: now + 8000,
+        turn: { playerId: "p2", turnsRemaining: 1, underAttack: false },
+        pending: {
+          action: {
+            kind: "CARD",
+            card: "FAVOR",
+            by: "p2",
+            cardIds: ["FAVOR_02"],
+            target: "p4",
+            named: null,
+          },
+          nopeChain: [],
+          passes: [],
+          order: ["p1", "p3", "p4"],
+          responder: "p1",
+        },
+      };
     case "defuse":
       return {
         ...base,

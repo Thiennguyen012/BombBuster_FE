@@ -921,13 +921,48 @@ describe("Exploding Kittens board", () => {
   it("shows only my peek and the final ranking", () => {
     setup(makeView({ peek: ["SKIP_01", "SHUFFLE_02", "EXPLODING_KITTEN_02"] }));
     const { unmount } = render(<ExplodingKittensBoard />);
+    // Kết quả mới hiện ở giữa màn hình; OK để đóng, vẫn xem lại được ở ô See the Future.
+    const modal = screen.getByTestId("ek-peek-modal");
+    expect(modal).toHaveTextContent("Shuffle");
+    expect(modal).toHaveTextContent(/Có Mèo Nổ/);
+    fireEvent.click(screen.getByRole("button", { name: "OK" }));
+    expect(screen.queryByTestId("ek-peek-modal")).toBeNull();
     expect(screen.getByTestId("ek-peek")).toHaveTextContent("Shuffle");
     expect(screen.getByText(/Có Mèo Nổ/)).toBeVisible();
     unmount();
 
     setup(makeView({ finished: true, phase: "GAME_OVER", winnerId: "p1" }));
     render(<ExplodingKittensBoard />);
+    // Người thắng thấy màn "BẠN THẮNG!" trước, bấm OK mới tới bảng xếp hạng.
+    expect(screen.getByTestId("ek-win")).toHaveTextContent("BẠN THẮNG!");
+    expect(screen.queryByText("Về phòng chờ")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "OK" }));
+    expect(screen.queryByTestId("ek-win")).toBeNull();
     expect(screen.getByText(/Bạn là người sống sót cuối cùng/)).toBeVisible();
+  });
+
+  it("pauses about 3 seconds after the game ends before showing results", () => {
+    vi.useFakeTimers();
+    try {
+      setup(makeView());
+      render(<ExplodingKittensBoard />);
+      act(() => {
+        useGameStore.setState({
+          genericState: makeView({
+            finished: true,
+            phase: "GAME_OVER",
+            winnerId: "p2",
+          }),
+        });
+      });
+      expect(screen.queryByText("Về phòng chờ")).toBeNull();
+      act(() => {
+        vi.advanceTimersByTime(3000);
+      });
+      expect(screen.getByText("Về phòng chờ")).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

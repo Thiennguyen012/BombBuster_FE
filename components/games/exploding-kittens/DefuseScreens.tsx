@@ -128,7 +128,7 @@ export function KittenPlacement({
       aria-labelledby="ek-place-title"
       data-testid="ek-kitten-placement"
     >
-      <div className="flex w-full max-w-[860px] flex-wrap items-center justify-center gap-6 md:flex-nowrap phone:h-full phone:flex-nowrap phone:items-stretch">
+      <div className="ek-place-panel flex w-full max-w-[760px] flex-wrap items-center justify-center gap-8 rounded-[20px] border border-[#4cc38a]/25 bg-[#141a18] p-6 shadow-2xl shadow-black/60 md:flex-nowrap phone:h-full phone:max-w-none phone:flex-nowrap phone:items-stretch phone:rounded-none phone:border-0 phone:bg-transparent phone:p-0 phone:shadow-none">
         <div className="flex flex-col items-center gap-2 text-center phone:hidden">
           <div className="relative h-[170px] w-[190px]">
             <div className="absolute left-2 top-3 -rotate-12">
@@ -147,7 +147,7 @@ export function KittenPlacement({
           </p>
         </div>
 
-        <div className="ek-scroll w-full max-w-[420px] rounded-2xl border border-white/10 bg-[#111916]/95 p-4 shadow-2xl shadow-black/50 phone:max-w-none phone:overflow-y-auto phone:p-3 phone:pt-2">
+        <div className="ek-scroll w-full max-w-[420px] text-left phone:max-w-none phone:overflow-y-auto phone:rounded-2xl phone:border phone:border-white/10 phone:bg-[#111916]/95 phone:p-3 phone:pt-2 phone:shadow-2xl phone:shadow-black/50">
           <div className="flex items-center justify-between gap-3">
             {/* Điện thoại: phần minh hoạ bên trái bị ẩn, thay bằng tiêu đề gọn. */}
             <div
@@ -180,13 +180,17 @@ export function KittenPlacement({
 
           {/* Chồng rút nhìn ngang: mỗi vạch là một chỗ có thể nhét, bấm để chọn. */}
           <div className="relative mt-6 phone:mt-5" data-testid="ek-place-pile">
-            <div className="flex h-12 items-stretch gap-px rounded-md bg-black/40 p-1 phone:h-9">
+            <div
+              className="flex h-12 items-stretch gap-px rounded-md bg-black/40 p-1 phone:h-10"
+              role="group"
+              aria-label="Vị trí đặt Mèo Nổ"
+            >
               {Array.from({ length: slots }).map((_, index) => (
                 <button
                   key={index}
                   type="button"
-                  tabIndex={-1}
-                  aria-hidden="true"
+                  aria-label={`Vị trí ${index + 1}`}
+                  aria-pressed={index === position}
                   onClick={() => setPosition(index)}
                   className={`relative min-w-0 flex-1 rounded-[2px] ${
                     index === position
@@ -203,26 +207,11 @@ export function KittenPlacement({
               #{spot}
             </span>
           </div>
-          <div className="mt-1 flex justify-between text-xs text-slate-500">
+          <div className="mt-1 flex justify-between gap-2 text-xs text-slate-500">
             <span>Trên cùng, rút trước</span>
+            <span className="text-slate-400">Chạm vào thanh để chọn</span>
             <span>Dưới cùng</span>
           </div>
-
-          <label className="mt-3 block text-xs text-slate-400 phone:mt-1">
-            <span className="phone:sr-only">
-              Kéo để chọn vị trí. Vị trí 1 là trên cùng, vị trí {slots} là dưới
-              cùng.
-            </span>
-            <input
-              type="range"
-              min={0}
-              max={pileSize}
-              value={position}
-              onChange={(event) => setPosition(Number(event.target.value))}
-              className="mt-1 w-full accent-orange-400"
-              aria-label="Vị trí đặt Mèo Nổ"
-            />
-          </label>
 
           <div className="mt-3 grid grid-cols-3 gap-2 phone:mt-1.5 phone:gap-1.5">
             {quick.map((choice) => (

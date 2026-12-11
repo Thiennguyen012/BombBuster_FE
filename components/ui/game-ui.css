@@ -196,6 +196,11 @@
   .gu-actions button {
     padding: 8px 16px;
   }
+  .gu-alert {
+    padding: 8px 12px;
+    border-radius: 10px;
+    font-size: 12px;
+  }
   .audio-settings {
     top: max(6px, env(safe-area-inset-top));
     left: max(6px, env(safe-area-inset-left));

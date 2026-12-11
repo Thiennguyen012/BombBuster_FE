@@ -6,8 +6,7 @@ export default function manifest(): MetadataRoute.Manifest {
     id: "/",
     name: "tBoardgameRoom",
     short_name: "tBoardgameRoom",
-    description:
-      "Board game online cho nhóm bạn: không cần cài đặt",
+    description: "Board game online cho nhóm bạn: không cần cài đặt",
     lang: "vi",
     start_url: "/",
     scope: "/",

@@ -131,22 +131,22 @@ export default function GameApp({ gameSlug }: { gameSlug: string }) {
       )}
       {roomNotice && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#040b11]/85 p-5 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#040b11]/85 p-5 backdrop-blur-sm phone:p-3"
           role="dialog"
           aria-modal="true"
           aria-labelledby="closed-title"
           aria-describedby="closed-description"
         >
-          <div className="w-full max-w-lg rounded-[30px] border-[3px] border-[#293b46] bg-[#091722] px-8 py-9 text-center text-white shadow-2xl">
+          <div className="w-full max-w-lg rounded-[30px] border-[3px] border-[#293b46] bg-[#091722] px-8 py-9 text-center text-white shadow-2xl phone:max-w-sm phone:rounded-2xl phone:border-2 phone:px-6 phone:py-5">
             {roomNotice.code && (
-              <span className="rounded-full bg-[#122635] px-4 py-1 text-sm font-black tracking-[.3em] text-slate-400">
+              <span className="rounded-full bg-[#122635] px-4 py-1 text-sm font-black tracking-[.3em] text-slate-400 phone:px-3 phone:py-0.5 phone:text-xs">
                 {roomNotice.code}
               </span>
             )}
             <svg
               viewBox="0 0 120 130"
               aria-hidden="true"
-              className="mx-auto mt-5 h-32 w-32"
+              className="mx-auto mt-5 h-32 w-32 phone:mt-2 phone:h-16 phone:w-16"
             >
               <circle cx="55" cy="78" r="43" fill="#2b3c47" />
               <circle cx="40" cy="62" r="9" fill="#50616a" />
@@ -177,12 +177,15 @@ export default function GameApp({ gameSlug }: { gameSlug: string }) {
                 z
               </text>
             </svg>
-            <h1 id="closed-title" className="mt-4 text-3xl font-black">
+            <h1
+              id="closed-title"
+              className="mt-4 text-3xl font-black phone:mt-2 phone:text-xl"
+            >
               Phòng đã đóng
             </h1>
             <p
               id="closed-description"
-              className="mt-3 text-base font-bold text-slate-400"
+              className="mt-3 text-base font-bold text-slate-400 phone:mt-1 phone:text-sm"
             >
               {roomNotice.message}
             </p>
@@ -190,7 +193,7 @@ export default function GameApp({ gameSlug }: { gameSlug: string }) {
               type="button"
               autoFocus
               onClick={clearRoomNotice}
-              className="mt-8 rounded-full bg-gradient-to-r from-amber-400 to-orange-500 px-10 py-4 text-base font-black text-slate-950 hover:brightness-110"
+              className="mt-8 rounded-full bg-gradient-to-r from-amber-400 to-orange-500 px-10 py-4 text-base font-black text-slate-950 hover:brightness-110 phone:mt-4 phone:px-7 phone:py-2.5 phone:text-sm"
             >
               ⌂ &nbsp; VỀ TRANG CHỦ
             </button>

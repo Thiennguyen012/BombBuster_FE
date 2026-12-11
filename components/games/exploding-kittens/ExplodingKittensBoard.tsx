@@ -6,9 +6,7 @@ import React, {
   useMemo,
   useRef,
   useState,
-  useSyncExternalStore,
 } from "react";
-import { createPortal } from "react-dom";
 import { useGameStore } from "../../../store/gameStore";
 import type { DisconnectedPlayer } from "../../../types/game";
 import {
@@ -35,6 +33,24 @@ type Linger = {
 };
 /** Thời gian lá nằm lại ở ô hành động sau khi mọi người đã đồng ý. */
 const LINGER_MS = 3000;
+/** Hết ván: bàn đứng yên chừng này trước khi hiện màn thắng / bảng xếp hạng. */
+const END_PAUSE_MS = 3000;
+// Tay bài nhiều hơn số này thì xếp thành "vô lăng": các lá nằm cách đều trên một cung tròn,
+// kéo/vuốt ngang để xoay; lá quay quá phần trống giữa chip tên và nút Rút bài thì ẩn đi.
+const FAN_MAX = 12;
+// Bán kính vô lăng (đơn vị --ch) và góc giữa hai lá liền nhau (rad): phần lộ của mỗi lá ~0.45 --ch.
+const WHEEL_R = 8;
+const WHEEL_STEP = 0.45 / WHEEL_R;
+/** Số lá mỗi bên đỉnh còn nằm gọn trong nửa bề rộng `half` (px) với lá rộng `w` (px). */
+const wheelFit = (half: number, w: number) => {
+  let k = 0;
+  while (
+    k < 40 &&
+    (WHEEL_R * Math.sin((k + 1) * WHEEL_STEP) + 0.75) * w <= half
+  )
+    k++;
+  return k;
+};
 /** Lá Favor: thời gian nằm lại sau khi người bị chọn đã đưa bài. */
 const FAVOR_GIVEN_MS = 1200;
 import { CardBack, CardView, CardZoomLayer } from "./CardView";
@@ -45,7 +61,7 @@ import {
   GameModal,
 } from "../../ui/GameDialogs";
 import GameShell, { SidePanel } from "../../ui/GameShell";
-import ExplosionOverlay from "./ExplosionOverlay";
+import ExplosionOverlay, { WinOverlay } from "./ExplosionOverlay";
 import EkRules from "./EkRules";
 import DrawAnimation from "./DrawAnimation";
 import KittenAlert, {
@@ -55,6 +71,8 @@ import KittenAlert, {
 } from "./KittenAlert";
 import { DefusePrompt, KittenPlacement } from "./DefuseScreens";
 import { RingTimer } from "./Fuse";
+import { TargetArrows } from "./TargetArrows";
+import { PeekModal } from "./PeekModal";
 import { IconCards, IconCheck, IconDefuse, IconPlay, IconX } from "./icons";
 import "./ek.css";
 
@@ -194,23 +212,6 @@ function SlotCard({
  * (nằm ngang, chồng lên lá trước). Người đang được hỏi bấm Đồng ý hoặc đánh Nope; hết vòng
  * không ai Nope thì hiệu ứng được áp dụng.
  */
-const PHONE_QUERY = "(orientation: landscape) and (max-height: 540px)";
-/** Đang ở bố cục điện thoại xoay ngang (cùng điều kiện với biến thể `phone:` của Tailwind). */
-function usePhoneLayout() {
-  return useSyncExternalStore(
-    (onChange) => {
-      if (typeof window.matchMedia !== "function") return () => {};
-      const query = window.matchMedia(PHONE_QUERY);
-      query.addEventListener("change", onChange);
-      return () => query.removeEventListener("change", onChange);
-    },
-    () =>
-      typeof window.matchMedia === "function" &&
-      window.matchMedia(PHONE_QUERY).matches,
-    () => false,
-  );
-}
-
 function ActionSlot({
   view,
   nameOf,
@@ -249,7 +250,6 @@ function ActionSlot({
   const cancelled = chain.length % 2 === 1;
   const mine = action?.by === view.you;
   const myTurnToAct = !!live && responder === view.you;
-  const phone = usePhoneLayout();
   // Hết thời gian nằm lại: cả cụm lá bay xuống chồng bỏ rồi mới rời ô.
   const flyRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -283,15 +283,13 @@ function ActionSlot({
   }, [flying]);
   const cards = action?.cardIds ?? [];
   const mid = (cards.length - 1) / 2;
-  // Điện thoại: render ra body (portal) để `fixed` bám mép màn hình, không bị khung cha có
-  // translate giữ lại.
   const reaction = action ? (
     <div
-      // Điện thoại: thành bảng nổi sát cạnh phải, ngay trên nút Rút bài (không đè lên các chồng bài).
-      className="flex w-full flex-col items-center gap-1 text-center phone:fixed phone:bottom-[64px] phone:right-[max(10px,env(safe-area-inset-right))] phone:z-30 phone:w-[180px] phone:rounded-xl phone:border phone:border-white/10 phone:bg-[#111916]/95 phone:p-2 phone:shadow-xl"
+      // Điện thoại: nổi ngay dưới lá trong ô hành động (không đẩy hàng chồng bài xuống).
+      className="flex w-full flex-col items-center gap-1 text-center phone:absolute phone:left-1/2 phone:top-[calc(var(--c,96px)*1.68+4px)] phone:z-30 phone:w-max phone:max-w-[200px] phone:-translate-x-1/2"
       data-testid="ek-reaction"
     >
-      <p className="text-xs font-medium leading-snug text-slate-200">
+      <p className="text-xs font-medium leading-snug text-slate-200 phone:max-w-[200px] phone:truncate phone:text-[11px]">
         {mine ? "Bạn" : nameOf(action.by)} đánh{" "}
         <span className="font-semibold text-white">
           {action.kind === "COMBO"
@@ -323,7 +321,7 @@ function ActionSlot({
               onClick={onNope}
               aria-label="NOPE!"
               title="Nope"
-              className="grid h-11 w-11 place-items-center rounded-[10px] bg-[#e5484d] text-white transition-[filter] duration-150 hover:brightness-110"
+              className="grid h-11 w-11 place-items-center rounded-[10px] bg-[#e5484d] text-white transition-[filter] duration-150 hover:brightness-110 phone:h-[34px] phone:w-[34px]"
             >
               <IconX size={20} strokeWidth={2} />
             </button>
@@ -333,7 +331,7 @@ function ActionSlot({
             onClick={onPass}
             aria-label="Đồng ý"
             title="Đồng ý"
-            className="grid h-11 w-11 place-items-center rounded-[10px] bg-[#4cc38a] text-[#0b1a13] transition-[filter] duration-150 hover:brightness-110"
+            className="grid h-11 w-11 place-items-center rounded-[10px] bg-[#4cc38a] text-[#0b1a13] transition-[filter] duration-150 hover:brightness-110 phone:h-[34px] phone:w-[34px]"
           >
             <IconCheck size={20} strokeWidth={2} />
           </button>
@@ -402,11 +400,7 @@ function ActionSlot({
         </div>
       </div>
       {action ? (
-        phone ? (
-          createPortal(reaction, document.body)
-        ) : (
-          reaction
-        )
+        reaction
       ) : (
         <span className="text-xs font-medium text-slate-400 phone:hidden">
           Hành động hiện tại
@@ -528,6 +522,7 @@ function OpponentSeat({
     >
       {/* Viên thông tin kiểu UNO: avatar + tên + số lá, sáng viền khi tới lượt */}
       <span
+        data-ek-anchor={player.id}
         className={`flex max-w-[220px] items-center gap-2 rounded-full border bg-[#0d1512]/85 py-1 pl-1 pr-3 phone:max-w-[180px] phone:gap-1.5 phone:py-0.5 phone:pr-2 ${
           isTurn && !dead ? "border-orange-400/80" : "border-white/10"
         }`}
@@ -670,8 +665,82 @@ function Table({
   const [toasts, setToasts] = useState<{ id: number; text: string }[]>([]);
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
+  // Tay bài quá FAN_MAX lá: chỉ bày một "cửa sổ" FAN_MAX lá, kéo/vuốt ngang để xoay quạt.
+  const [fanFocus, setFanFocus] = useState<number | null>(null);
+  const [fanDragging, setFanDragging] = useState(false);
+  const fanDragged = useRef(false);
+  // Số lá mỗi bên đỉnh vô lăng hiển thị được (đo theo khoảng trống thật trên bàn).
+  const [wheelK, setWheelK] = useState(5);
+  const fanWheel = useRef(0);
+
   // Đã bấm ĐÁNH lá cần mục tiêu: chờ bấm vào đối thủ trên bàn.
   const [picking, setPicking] = useState(false);
+  const tableRef = useRef<HTMLElement>(null);
+  // Thông báo Mèo Nổ (position: fixed) canh giữa theo bàn chơi, không theo cả cửa sổ
+  // (trên desktop bàn bị lệch vì có cột bên cạnh).
+  useEffect(() => {
+    const table = tableRef.current;
+    if (!table) return;
+    const root = document.documentElement;
+    const sync = () => {
+      const r = table.getBoundingClientRect();
+      root.style.setProperty("--ek-table-cx", `${r.left + r.width / 2}px`);
+    };
+    sync();
+    window.addEventListener("resize", sync);
+    const ro =
+      typeof ResizeObserver === "function" ? new ResizeObserver(sync) : null;
+    ro?.observe(table);
+    return () => {
+      window.removeEventListener("resize", sync);
+      ro?.disconnect();
+      root.style.removeProperty("--ek-table-cx");
+    };
+  }, []);
+
+  const handOverflow = view.hand.length > FAN_MAX;
+  useEffect(() => {
+    const table = tableRef.current;
+    if (!table || !handOverflow) return;
+    let frame = 0;
+    const measure = () => {
+      const hand = table.querySelector<HTMLElement>('[data-ek="hand"]');
+      const card = hand?.querySelector<HTMLElement>("[data-card-id]");
+      if (!hand || !card) return;
+      const r = hand.getBoundingClientRect();
+      const cx = r.left + r.width / 2;
+      let half = r.width / 2;
+      // Chip tên của mình và cột nút Rút bài: chỉ tính khi nằm ngang hàng với tay bài.
+      const blockers = [
+        table.querySelector<HTMLElement>('[data-ek="self-chip"]'),
+        table.querySelector<HTMLElement>('[data-ek="hand-actions"]'),
+      ];
+      for (const el of blockers) {
+        const b = el?.getBoundingClientRect();
+        if (!b || b.width === 0 || b.bottom <= r.top || b.top >= r.bottom)
+          continue;
+        if (b.right <= cx) half = Math.min(half, cx - b.right);
+        else if (b.left >= cx) half = Math.min(half, b.left - cx);
+      }
+      setWheelK(Math.max(2, wheelFit(half - 10, card.offsetWidth)));
+    };
+    const schedule = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(measure);
+    };
+    schedule();
+    window.addEventListener("resize", schedule);
+    const ro =
+      typeof ResizeObserver === "function"
+        ? new ResizeObserver(schedule)
+        : null;
+    ro?.observe(table);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("resize", schedule);
+      ro?.disconnect();
+    };
+  }, [handOverflow]);
   const [showDiscard, setShowDiscard] = useState(false);
   const { remaining } = usePhaseClock(view, fetchGameState);
   // Phát hiệu ứng xáo khi có mục log SHUFFLED mới (không phát lại lúc mở trang).
@@ -845,7 +914,67 @@ function Table({
     // boomClosed: đọc lại sau khi vừa đóng.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [boomKey, boomClosed]);
-  const showResults = view.finished && (!exploded || boomClosed || boomSeen);
+  // Hết ván: bàn đứng yên END_PAUSE_MS cho mọi người thấy cú nổ cuối, rồi người thắng thấy màn
+  // "BẠN THẮNG!" (bấm OK), người nổ cuối thấy màn "BÙM!"; xong mới tới bảng xếp hạng.
+  // Vào lại trang khi ván đã xong: không chờ lại.
+  const finishedAtMount = useRef(view.finished);
+  const [endReady, setEndReady] = useState(view.finished);
+  useEffect(() => {
+    if (!view.finished || endReady) return;
+    const timer = setTimeout(
+      () => setEndReady(true),
+      finishedAtMount.current ? 0 : END_PAUSE_MS,
+    );
+    return () => clearTimeout(timer);
+  }, [view.finished, endReady]);
+  const won = view.finished && view.winnerId === view.you;
+  const winKey = `ek-win-seen:${gameId ?? roomCode}:${view.you}`;
+  const [winClosed, setWinClosed] = useState(() => {
+    try {
+      return !!sessionStorage.getItem(winKey);
+    } catch {
+      return false;
+    }
+  });
+  const closeWin = () => {
+    try {
+      sessionStorage.setItem(winKey, "1");
+    } catch {
+      // bỏ qua
+    }
+    setWinClosed(true);
+  };
+  const showWin = won && endReady && !winClosed;
+
+  // See the Future: kết quả mới hiện ở giữa màn hình, OK để đóng (nhớ theo tab để tải lại
+  // trang không bật lại). Xem lại ở ô See the Future trong cột bên / ngăn kéo.
+  const peekId = view.peek?.length
+    ? `ek-peek-seen:${gameId ?? roomCode}:${view.peek.join(",")}`
+    : null;
+  const [closedPeek, setClosedPeek] = useState<string | null>(null);
+  const peekSeen = useMemo(() => {
+    if (!peekId) return true;
+    if (closedPeek === peekId) return true;
+    try {
+      return !!sessionStorage.getItem(peekId);
+    } catch {
+      return false;
+    }
+  }, [peekId, closedPeek]);
+  const closePeek = () => {
+    if (!peekId) return;
+    try {
+      sessionStorage.setItem(peekId, "1");
+    } catch {
+      // bỏ qua
+    }
+    setClosedPeek(peekId);
+  };
+  const showResults =
+    view.finished &&
+    endReady &&
+    (!won || winClosed) &&
+    (!exploded || boomClosed || boomSeen);
 
   // Hành động vừa xong (mọi người đã đồng ý / bị Nope): lá nằm lại ở ô hành động LINGER_MS
   // rồi bay xuống chồng bỏ. Chỉ là hiển thị: ván vẫn chạy tiếp bình thường.
@@ -974,6 +1103,68 @@ function Table({
     ? selIdx[Math.floor((selIdx.length - 1) / 2)]
     : -1;
 
+  const fanOverflow = hand.length > FAN_MAX;
+  const fanLast = Math.max(0, hand.length - 1);
+  // Giới hạn xoay: kịch trái/phải thì cung vẫn đầy lá, hai bên cân đối.
+  const fanLo = Math.min(wheelK, fanLast / 2);
+  const fanHi = Math.max(fanLast - wheelK, fanLast / 2);
+  const clampFan = (n: number) => Math.min(fanHi, Math.max(fanLo, n));
+  // Lá đang ở đỉnh vô lăng (có thể lẻ khi đang kéo). Mặc định là giữa tay bài.
+  const fanAt = fanOverflow ? clampFan(fanFocus ?? fanLast / 2) : 0;
+  const fanOverlap = hand.length > 8 ? 0.55 : hand.length > 5 ? 0.43 : 0.29;
+  const shiftFan = (delta: number) =>
+    setFanFocus(clampFan(Math.round(fanAt) + delta));
+
+  // Kéo ngang để xoay vô lăng: mỗi bước bằng phần lộ ra của một lá. Nghe trên window
+  // để thao tác không đứt khi con trỏ rời khỏi lá đang giữ.
+  const startFanDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+    fanDragged.current = false;
+    if (!fanOverflow || e.button !== 0) return;
+    const card = e.currentTarget.querySelector<HTMLElement>("[data-card-id]");
+    const step = Math.max(16, (card?.offsetWidth ?? 60) * WHEEL_STEP * WHEEL_R);
+    const x0 = e.clientX;
+    const from = fanAt;
+    const lo = fanLo;
+    const hi = fanHi;
+    const pointerId = e.pointerId;
+    let at = from;
+    let moved = false;
+    const move = (ev: PointerEvent) => {
+      if (ev.pointerId !== pointerId) return;
+      const dx = ev.clientX - x0;
+      if (!moved && Math.abs(dx) < 8) return;
+      if (!moved) {
+        moved = true;
+        fanDragged.current = true;
+        setFanDragging(true);
+        setHoverIndex(null);
+      }
+      at = Math.min(hi, Math.max(lo, from - dx / step));
+      setFanFocus(at);
+    };
+    const end = (ev: PointerEvent) => {
+      if (ev.pointerId !== pointerId) return;
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", end);
+      window.removeEventListener("pointercancel", end);
+      if (moved) {
+        setFanDragging(false);
+        setFanFocus(Math.round(at));
+      }
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", end);
+    window.addEventListener("pointercancel", end);
+  };
+  const wheelFan = (e: React.WheelEvent) => {
+    if (!fanOverflow) return;
+    const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+    fanWheel.current += d;
+    if (Math.abs(fanWheel.current) < 40) return;
+    shiftFan(fanWheel.current > 0 ? 1 : -1);
+    fanWheel.current = 0;
+  };
+
   const toggle = (id: string) => {
     clearError();
     if (defusing) {
@@ -1035,6 +1226,19 @@ function Table({
   };
 
   const turnPlayer = view.players.find((p) => p.id === view.turn.playerId);
+  // Mũi tên nhắm: đang chọn đối thủ (tới mọi người chọn được) hoặc lá có mục tiêu vừa đánh.
+  const shownAction =
+    view.phase === "REACTION_WINDOW"
+      ? (pending?.action ?? null)
+      : (linger?.action ?? null);
+  const pickTargets =
+    myTurn && picking
+      ? view.players
+          .filter(
+            (p) => p.id !== view.you && p.status === "ALIVE" && p.handCount > 0,
+          )
+          .map((p) => p.id)
+      : [];
   const banner = view.finished
     ? "Ván đấu kết thúc"
     : ownsTurn
@@ -1133,7 +1337,6 @@ function Table({
       rules={<EkRules />}
       onLeave={view.finished ? undefined : () => setConfirmLeave(true)}
       sidebarLabel="See the Future & nhật ký ván"
-      revealSidebar={view.peek?.join(",") ?? ""}
       sidebar={
         <>
           {/* Ô See the Future cố định chiều cao (kể cả khi trống) để bố cục không nhảy. */}
@@ -1227,9 +1430,26 @@ function Table({
           (1.85u+96) + tay bài (2.21u+64) + lề/khoảng cách (~56px) = 4.9u + 292px. */}
       <div className="flex min-h-0 flex-1 flex-col [container-type:size]">
         <section
+          ref={tableRef}
           className="ek-table relative flex min-h-0 flex-1 flex-col justify-between gap-3 overflow-y-auto rounded-3xl [scrollbar-width:none] [&::-webkit-scrollbar]:hidden border border-white/5 bg-[#0f2a20] p-4 phone:touch-none phone:overflow-hidden phone:overscroll-none phone:gap-1 phone:rounded-2xl phone:p-1.5"
           aria-label="Bàn chơi"
         >
+          {pickTargets.length > 0 ? (
+            <TargetArrows
+              table={tableRef}
+              from={view.you}
+              to={pickTargets}
+              tentative
+            />
+          ) : (
+            shownAction?.target && (
+              <TargetArrows
+                table={tableRef}
+                from={shownAction.by}
+                to={[shownAction.target]}
+              />
+            )
+          )}
           {/* Lượt của ai + đếm ngược: góc trên phải (điện thoại: ngay dưới cụm nút thoại/chat). */}
           <div
             className={`absolute right-3 top-3 z-20 flex max-w-[min(260px,60%)] items-center gap-2.5 rounded-xl border bg-[#0d1512]/90 py-1.5 pl-3 pr-1.5 phone:right-1.5 phone:top-[44px] phone:py-0.5 phone:pl-2.5 phone:max-w-[min(240px,40%)] phone:gap-2 phone:py-1 phone:pr-1 ${
@@ -1421,6 +1641,8 @@ function Table({
                 <div
                   className="flex items-center gap-2 self-start rounded-full border border-white/10 bg-[#0d1512]/85 py-1 pl-1 pr-3 sm:absolute sm:bottom-3 sm:left-2 sm:z-20 phone:bottom-1 phone:left-0.5 phone:flex-nowrap phone:gap-1.5 phone:whitespace-nowrap phone:py-0.5 phone:pr-2.5"
                   data-testid="ek-self"
+                  data-ek-anchor={view.you}
+                  data-ek="self-chip"
                 >
                   <Avatar
                     name={nameOf(view.you)}
@@ -1430,14 +1652,6 @@ function Table({
                   <span className="max-w-[120px] truncate text-sm font-semibold phone:max-w-[80px] phone:text-xs">
                     {nameOf(view.you)}
                   </span>
-                  {thinkingId === view.you && thinkingSecs !== null && (
-                    <span
-                      className="rounded-full bg-orange-400/15 px-2 py-0.5 text-xs font-medium tabular-nums text-orange-300"
-                      data-testid="ek-thinking"
-                    >
-                      Đang suy nghĩ… {thinkingSecs}s
-                    </span>
-                  )}
                   <span
                     className="flex items-center gap-1 text-sm font-medium tabular-nums text-slate-200 phone:gap-0.5 phone:text-xs"
                     title={`${hand.length} lá trên tay`}
@@ -1462,14 +1676,47 @@ function Table({
                     className="pointer-events-none flex min-h-[calc(var(--ch,96px)*1.7+64px)] items-end justify-center px-4 pb-[calc(var(--ch,96px)*0.3)] pt-16 phone:min-h-[calc(var(--ch,96px)*1.5)] phone:px-[calc(var(--ch,96px)*2)] phone:pb-0.5 phone:pt-1"
                     data-testid="ek-hand"
                     data-ek="hand"
-                    style={{ "--c": "var(--ch)" } as React.CSSProperties}
+                    style={
+                      {
+                        "--c": "var(--ch)",
+                        touchAction: fanOverflow ? "pan-y" : undefined,
+                      } as React.CSSProperties
+                    }
+                    data-fan-focus={fanOverflow ? fanAt : undefined}
+                    onKeyDown={(e) => {
+                      if (!fanOverflow) return;
+                      if (e.key === "ArrowLeft") shiftFan(-1);
+                      else if (e.key === "ArrowRight") shiftFan(1);
+                    }}
+                    onPointerDown={startFanDrag}
+                    onWheel={wheelFan}
+                    onClickCapture={(e) => {
+                      // Vừa kéo xoay quạt thì không tính là chạm chọn lá.
+                      if (fanDragged.current) {
+                        fanDragged.current = false;
+                        e.stopPropagation();
+                        e.preventDefault();
+                      }
+                    }}
                   >
                     {hand.map((id, index) => {
-                      const mid = (hand.length - 1) / 2;
-                      const offset = index - mid;
+                      // Vô lăng: góc của lá so với đỉnh; quạt thường: độ lệch so với giữa tay.
+                      const theta = (index - fanAt) * WHEEL_STEP;
+                      // Lá quay ra ngoài phần trống thì mờ dần rồi ẩn (như quay khuất vô lăng).
+                      const wheelVis = fanOverflow
+                        ? Math.min(
+                            1,
+                            Math.max(
+                              0,
+                              (wheelK + 0.5 - Math.abs(index - fanAt)) * 2,
+                            ),
+                          )
+                        : 1;
+                      const offset = fanOverflow
+                        ? 0
+                        : index - (hand.length - 1) / 2;
                       // Hệ số theo --c (độ rộng lá bài) để quạt bài co giãn theo màn hình.
-                      const overlap =
-                        hand.length > 8 ? 0.55 : hand.length > 5 ? 0.43 : 0.29;
+                      const overlap = fanOverlap;
                       const isHover = hoverIndex === index;
                       const isSel = sel.includes(id);
                       // Lá đang trỏ vào bật lên, các lá hai bên dạt ra đúng bằng phần bị che.
@@ -1491,16 +1738,33 @@ function Table({
                         <div
                           key={id}
                           data-card-id={id}
-                          className="pointer-events-auto relative shrink-0"
+                          className={
+                            fanOverflow
+                              ? "pointer-events-auto absolute bottom-[calc(var(--ch,96px)*0.3)] left-1/2 phone:bottom-0.5"
+                              : "pointer-events-auto relative shrink-0"
+                          }
                           onMouseEnter={() => setHoverIndex(index)}
                           onMouseLeave={() => setHoverIndex(null)}
                           onFocus={() => setHoverIndex(index)}
                           onBlur={() => setHoverIndex(null)}
                           style={{
-                            marginLeft:
-                              index === 0
-                                ? 0
-                                : `calc(var(--ch, 96px) * ${-overlap})`,
+                            ...(fanOverflow
+                              ? {
+                                  transform: `translateX(-50%) translate(calc(var(--ch, 96px) * ${(WHEEL_R * Math.sin(theta)).toFixed(3)}), calc(var(--ch, 96px) * ${(WHEEL_R * (1 - Math.cos(theta))).toFixed(3)})) rotate(${((theta * 180) / Math.PI).toFixed(2)}deg)`,
+                                  transformOrigin: "50% 100%",
+                                  opacity: wheelVis,
+                                  pointerEvents:
+                                    wheelVis < 0.5 ? "none" : undefined,
+                                  transition: fanDragging
+                                    ? "none"
+                                    : "transform 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms",
+                                }
+                              : {
+                                  marginLeft:
+                                    index === 0
+                                      ? 0
+                                      : `calc(var(--ch, 96px) * ${-overlap})`,
+                                }),
                             // Lá đã chọn giữ thứ tự chồng tự nhiên (chỉ nhô lên) để không che lá nằm giữa.
                             zIndex: isHover ? 50 : index,
                           }}
@@ -1614,14 +1878,7 @@ function Table({
                             <CardView
                               cardId={id}
                               size="fluid"
-                              className={
-                                hiding.includes(id)
-                                  ? "opacity-0"
-                                  : placing ||
-                                      (defusing && cardType(id) !== "DEFUSE")
-                                    ? "opacity-40 saturate-50"
-                                    : ""
-                              }
+                              className={hiding.includes(id) ? "opacity-0" : ""}
                               selected={isSel}
                               glow={
                                 (view.phase === "REACTION_WINDOW" &&
@@ -1640,7 +1897,10 @@ function Table({
                   </div>
                 </div>
 
-                <div className="flex w-full flex-col gap-2 sm:absolute sm:bottom-3 sm:right-2 sm:w-[180px] phone:bottom-1 phone:right-0.5 phone:w-[calc(var(--ch,96px)*1.9)] phone:gap-1">
+                <div
+                  data-ek="hand-actions"
+                  className="flex w-full flex-col gap-2 sm:absolute sm:bottom-3 sm:right-2 sm:w-[180px] phone:bottom-1 phone:right-0.5 phone:w-[calc(var(--ch,96px)*1.9)] phone:gap-1"
+                >
                   {/* Toast nhận/mất bài: nằm ngay trên nút Rút bài, cột neo đáy nên mọc lên trên. */}
                   {toasts.length > 0 && (
                     <div
@@ -1763,6 +2023,18 @@ function Table({
         </div>
       )}
 
+      {showWin && (
+        <WinOverlay
+          lastOut={(() => {
+            const last = view.players.find((p) => p.placement === 2);
+            return last
+              ? { name: nameOf(last.id), left: last.status === "LEFT" }
+              : null;
+          })()}
+          onContinue={closeWin}
+        />
+      )}
+
       {boom && me?.killedBy && (
         <ExplosionOverlay
           kittenId={me.killedBy}
@@ -1785,6 +2057,10 @@ function Table({
         remaining={remaining}
         total={phaseTotal}
       />
+
+      {view.peek && !peekSeen && !view.finished && (
+        <PeekModal cards={view.peek} onClose={closePeek} />
+      )}
 
       <CardZoomLayer />
 
