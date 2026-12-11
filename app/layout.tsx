@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
+import ViewportSync from "../components/ViewportSync";
 import "./globals.css";
 
 const baloo = localFont({
@@ -49,6 +50,7 @@ export default function RootLayout({
   return (
     <html lang="vi" className={`${baloo.variable} h-full antialiased dark`}>
       <body className="min-h-full flex flex-col bg-slate-950 text-slate-100 selection:bg-amber-500 selection:text-black">
+        <ViewportSync />
         {children}
         <div className="rotate-hint" role="alert">
           <svg viewBox="0 0 64 64" aria-hidden="true">

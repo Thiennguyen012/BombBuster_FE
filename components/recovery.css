@@ -1,9 +1,9 @@
 .recovery-screen {
   --recovery-accent: #ffb11c;
   display: grid;
-  min-height: 100dvh;
+  height: var(--app-h, 100dvh);
   place-items: center;
-  padding: 24px;
+  padding: 16px;
   overflow: hidden;
   color: #f6f9fb;
   font-family: var(--font-baloo), system-ui, sans-serif;
@@ -21,12 +21,13 @@
 
 .recovery-card {
   display: flex;
-  width: min(100%, 440px);
+  width: min(100%, 340px);
+  max-height: 100%;
   flex-direction: column;
   align-items: center;
-  padding: 52px 24px 48px;
-  border: 2px solid #2b3e4a;
-  border-radius: 28px;
+  padding: clamp(18px, 6dvh, 36px) 20px;
+  border: 1px solid #2b3e4a;
+  border-radius: 20px;
   background: #0a1924;
   box-shadow: 0 22px 55px #0005;
   text-align: center;
@@ -35,16 +36,16 @@
 .recovery-animation {
   position: relative;
   display: grid;
-  width: 156px;
-  height: 156px;
+  width: clamp(72px, 24dvh, 112px);
+  height: clamp(72px, 24dvh, 112px);
   place-items: center;
-  margin-bottom: 30px;
+  margin-bottom: clamp(12px, 4dvh, 22px);
 }
 
 .recovery-ring {
   position: absolute;
   inset: 0;
-  border: 5px solid #263e4d;
+  border: 4px solid #263e4d;
   border-top-color: var(--recovery-accent);
   border-right-color: var(--recovery-accent);
   border-radius: 50%;
@@ -52,15 +53,24 @@
 }
 
 .recovery-bomb {
-  width: 92px;
-  height: 98px;
+  width: 58%;
+  height: 62%;
   filter: drop-shadow(0 4px 10px #0006);
   animation: recovery-bob 1.8s ease-in-out infinite;
 }
 
+.recovery-cat {
+  display: grid;
+  place-items: center;
+  font-family:
+    "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif;
+  font-size: clamp(40px, 13dvh, 60px);
+  line-height: 1;
+}
+
 .recovery-card h1 {
   margin: 0;
-  font-size: clamp(21px, 5vw, 26px);
+  font-size: clamp(17px, 5dvh, 21px);
   font-weight: 900;
   line-height: 1.2;
 }
@@ -68,9 +78,9 @@
 .recovery-card p {
   display: flex;
   align-items: center;
-  margin: 14px 0 0;
+  margin: clamp(6px, 2dvh, 10px) 0 0;
   color: #9aacb8;
-  font-size: 15px;
+  font-size: 13px;
   font-weight: 700;
 }
 

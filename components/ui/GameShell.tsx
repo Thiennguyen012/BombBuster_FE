@@ -48,7 +48,7 @@ export default function GameShell({
   }, []);
   return (
     <div
-      className="relative mx-auto flex w-full max-w-[2000px] flex-1 flex-col gap-3 px-3 py-1 text-white md:h-[calc(100dvh-3.5rem)] md:max-h-[calc(100dvh-3.5rem)] md:min-h-0 md:flex-none md:overflow-hidden phone:h-dvh phone:max-h-dvh phone:min-h-0 phone:flex-none phone:gap-0 phone:overflow-hidden phone:py-1 phone:pr-[max(4px,env(safe-area-inset-right))] phone:pl-[max(4px,env(safe-area-inset-left))]"
+      className="relative mx-auto flex w-full max-w-[2000px] flex-1 flex-col gap-3 px-3 py-1 text-white md:h-[calc(100dvh-3.5rem)] md:max-h-[calc(100dvh-3.5rem)] md:min-h-0 md:flex-none md:overflow-hidden phone:h-[var(--app-h,100dvh)] phone:max-h-[var(--app-h,100dvh)] phone:min-h-0 phone:flex-none phone:gap-0 phone:overflow-hidden phone:py-1 phone:pr-[max(4px,env(safe-area-inset-right))] phone:pl-[max(4px,env(safe-area-inset-left))]"
       data-testid={testId}
     >
       <h1 className="sr-only">{title}</h1>
