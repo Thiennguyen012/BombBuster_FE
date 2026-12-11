@@ -3,7 +3,7 @@
 import React, { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useGameStore } from "../store/gameStore";
-import { readSessions, STORAGE_KEY } from "../lib/savedSessions";
+import { readSessions, savedGameType, STORAGE_KEY } from "../lib/savedSessions";
 import { useRoomActivity } from "../lib/useRoomActivity";
 import Lobby from "./Lobby";
 import WaitingRoom from "./WaitingRoom";
@@ -57,7 +57,12 @@ export default function GameApp({ gameSlug }: { gameSlug: string }) {
   }, [token, resetRoom, restoreSession]);
 
   if (recoveryStatus === "checking" || recoveryStatus === "connecting") {
-    return <RecoveryLoading connecting={recoveryStatus === "connecting"} />;
+    return (
+      <RecoveryLoading
+        connecting={recoveryStatus === "connecting"}
+        game={savedGameType() ?? gameSlug}
+      />
+    );
   }
   if (recoveryStatus !== "ready") {
     return (

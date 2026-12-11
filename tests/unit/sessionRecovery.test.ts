@@ -285,7 +285,7 @@ describe("guest session recovery", () => {
     vi.mocked(api.getRoom).mockResolvedValue(room);
     await useGameStore.getState().restoreSession();
     expect(api.leaveRoom).toHaveBeenCalledWith("OLD123", "old-token");
-    expect(readSessions()).toEqual([latest]);
+    expect(readSessions()).toEqual([{ ...latest, gameType: "bombbusters" }]);
     expect(useGameStore.getState().screen).toBe("room");
   });
 

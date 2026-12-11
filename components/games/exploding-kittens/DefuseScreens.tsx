@@ -8,8 +8,8 @@ const secondsOf = (remaining: number | null) =>
   remaining === null ? null : Math.max(0, Math.ceil(remaining / 1000));
 
 /**
- * Mình vừa rút trúng Exploding Kitten và còn Defuse: phủ lên khu giữa bàn (tay bài vẫn thấy
- * bên dưới), hỏi dùng Defuse hay chấp nhận nổ.
+ * Mình vừa rút trúng Exploding Kitten và còn Defuse: phủ tối cả bàn, hộp thoại ở giữa
+ * (lá Mèo Nổ bên trái, câu hỏi + nút + đồng hồ bên phải) hỏi dùng Defuse hay chấp nhận nổ.
  */
 export function DefusePrompt({
   kittenId,
@@ -35,42 +35,50 @@ export function DefusePrompt({
       aria-labelledby="ek-defuse-title"
       data-testid="ek-defuse-prompt"
     >
-      <div className="ek-defuse-kitten">
-        <CardView cardId={kittenId} size="xl" zoomable={false} />
-      </div>
-      <h2 id="ek-defuse-title" className="ek-defuse-title">
-        Bạn rút trúng Mèo Nổ
-      </h2>
-      <p className="text-sm text-slate-200">
-        Bạn đang có{" "}
-        <b className="font-semibold text-[#4cc38a]">{defuseCount} Defuse</b>.
-        Dùng nó để gỡ bom?
-      </p>
-      <div className="mt-1 flex flex-wrap justify-center gap-3 phone:justify-start phone:gap-2">
-        <button
-          type="button"
-          autoFocus
-          onClick={onDefuse}
-          className="h-12 min-w-[180px] rounded-[10px] bg-[#4cc38a] px-6 font-semibold text-[#0b1a13] transition-[filter] duration-150 hover:brightness-110 phone:h-10 phone:min-w-[150px]"
-        >
-          Có · dùng Defuse
-        </button>
-        <button
-          type="button"
-          onClick={onExplode}
-          className="h-12 min-w-[180px] rounded-[10px] border border-[#e5484d]/50 bg-transparent px-6 font-medium text-[#f2a5a6] transition-colors duration-150 hover:bg-[#e5484d]/10 phone:h-10 phone:min-w-[150px]"
-        >
-          Không · chấp nhận nổ
-        </button>
-      </div>
-      {secs !== null && (
-        <div className="flex w-[min(320px,100%)] flex-col gap-1">
-          <FuseTimer remaining={remaining} total={total} showSeconds={false} />
-          <p className="text-xs text-slate-400">
-            Còn {secs}s. Hết giờ sẽ tự dùng Defuse.
-          </p>
+      <div className="ek-defuse-panel">
+        <div className="ek-defuse-kitten">
+          <CardView cardId={kittenId} size="xl" zoomable={false} />
         </div>
-      )}
+        <div className="ek-defuse-body">
+          <div>
+            <h2 id="ek-defuse-title" className="ek-defuse-title">
+              Bạn rút trúng Mèo Nổ
+            </h2>
+            <p className="mt-1.5 text-sm text-slate-300 phone:mt-1 phone:text-xs">
+              Bạn đang có{" "}
+              <b className="font-semibold text-[#4cc38a]">
+                {defuseCount} Defuse
+              </b>
+              . Dùng nó để gỡ bom?
+            </p>
+          </div>
+          <div className="grid grid-cols-2 gap-2.5 phone:gap-2">
+            <button
+              type="button"
+              autoFocus
+              onClick={onDefuse}
+              className="h-11 rounded-[10px] bg-[#4cc38a] px-4 font-semibold text-[#0b1a13] transition-[filter] duration-150 hover:brightness-110 phone:h-9 phone:text-sm"
+            >
+              Dùng Defuse
+            </button>
+            <button
+              type="button"
+              onClick={onExplode}
+              className="h-11 rounded-[10px] border border-[#e5484d]/50 bg-transparent px-4 font-medium text-[#f2a5a6] transition-colors duration-150 hover:bg-[#e5484d]/10 phone:h-9 phone:text-sm"
+            >
+              Chấp nhận nổ
+            </button>
+          </div>
+          {secs !== null && (
+            <div className="flex flex-col gap-1">
+              <FuseTimer remaining={remaining} total={total} />
+              <p className="text-xs text-slate-500 phone:text-[11px]">
+                Hết giờ sẽ tự dùng Defuse.
+              </p>
+            </div>
+          )}
+        </div>
+      </div>
     </div>
   );
 }

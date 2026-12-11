@@ -18,7 +18,10 @@ export async function generateMetadata({
   const { game } = await params;
   const info = gameByPath(game);
   return info
-    ? { title: `${info.name} · tBoardgameRoom`, description: info.description }
+    ? {
+        title: `${info.englishName} · tBoardgameRoom`,
+        description: info.description,
+      }
     : {};
 }
 

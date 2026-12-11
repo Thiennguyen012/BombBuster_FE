@@ -1086,8 +1086,23 @@ export default function GameStage(props: StageProps) {
     return () => document.removeEventListener("keydown", onEscape);
   }, [confirmLeave, leaving]);
   useEffect(() => {
-    const resize = () =>
-      setSize({ width: window.innerWidth, height: window.innerHeight });
+    // Trừ lề an toàn (tai thỏ / camera khi xoay ngang, viewport-fit=cover) mà .stage-viewport
+    // đặt làm padding: bàn chơi chỉ nằm trong vùng không bị che.
+    const resize = () => {
+      const viewport = viewportRef.current;
+      const style = viewport ? getComputedStyle(viewport) : null;
+      const inset = (value?: string) => parseFloat(value ?? "") || 0;
+      setSize({
+        width:
+          window.innerWidth -
+          inset(style?.paddingLeft) -
+          inset(style?.paddingRight),
+        height:
+          window.innerHeight -
+          inset(style?.paddingTop) -
+          inset(style?.paddingBottom),
+      });
+    };
     resize();
     window.addEventListener("resize", resize);
     return () => window.removeEventListener("resize", resize);

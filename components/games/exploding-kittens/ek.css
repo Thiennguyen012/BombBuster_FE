@@ -535,7 +535,44 @@
   animation: ek-boom-fade 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .ek-defuse-stage.is-danger {
-  background: #1a0e0ef2;
+  inset: 0;
+  padding: 16px;
+  background: #060908b8;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+/* Hộp thoại rút trúng Mèo Nổ: lá bên trái, chữ + nút + đồng hồ bên phải. */
+.ek-defuse-panel {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  width: min(600px, 100%);
+  padding: 24px 28px;
+  border: 1px solid #e5484d4d;
+  border-radius: 20px;
+  background: #141a18;
+  box-shadow: 0 24px 60px #000a;
+  text-align: left;
+  animation: ek-boom-pop 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.ek-defuse-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.ek-defuse-panel .ek-defuse-kitten {
+  flex: none;
+  transform: rotate(-4deg);
+  box-shadow:
+    0 0 0 1px #e5484d,
+    0 14px 30px #0008;
+}
+.ek-defuse-panel .ek-defuse-title {
+  margin: 0;
+  font-size: 28px;
+  animation: none;
 }
 .ek-defuse-stage.is-safe {
   background: #0c1813f0;
@@ -561,6 +598,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .ek-defuse-stage,
+  .ek-defuse-panel,
   .ek-defuse-kitten,
   .ek-defuse-title {
     animation: none;
@@ -603,21 +641,24 @@
     padding: 8px;
   }
   .ek-defuse-stage.is-danger {
-    display: grid;
-    grid-template-columns: auto minmax(0, 400px);
-    justify-content: center;
-    align-content: center;
-    column-gap: 22px;
-    row-gap: 6px;
-    text-align: left;
+    inset: 0;
+    padding: 10px;
   }
-  .ek-defuse-stage.is-danger .ek-defuse-kitten {
-    grid-row: 1 / span 4;
-    align-self: center;
+  .ek-defuse-panel {
+    gap: 18px;
+    width: min(460px, 100%);
+    padding: 14px 18px;
+    border-radius: 16px;
+  }
+  .ek-defuse-body {
+    gap: 10px;
+  }
+  .ek-defuse-panel .ek-defuse-title {
+    font-size: 20px;
   }
   .ek-defuse-kitten > * {
-    width: calc(var(--cp, 64px) * 1.2) !important;
-    height: calc(var(--cp, 64px) * 1.68) !important;
+    width: max(84px, calc(var(--cp, 64px) * 1.2)) !important;
+    height: max(118px, calc(var(--cp, 64px) * 1.68)) !important;
   }
   .ek-defuse-title {
     margin: 0;
@@ -767,6 +808,64 @@
   }
   .ek-fuse-rope,
   .ek-fuse-spark {
+    transition: none;
+  }
+}
+
+/* Vòng đếm ngược trong khối "Lượt của …": số giây ở giữa, viền vòng ngắn dần. */
+.ek-ring {
+  position: relative;
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+}
+.ek-ring svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+.ek-ring circle {
+  fill: none;
+  stroke-width: 3;
+}
+.ek-ring-track {
+  stroke: #ffffff14;
+}
+.ek-ring-bar {
+  stroke: #fb923c;
+  stroke-linecap: round;
+  transition:
+    stroke-dashoffset 250ms linear,
+    stroke 200ms;
+}
+.ek-ring-low .ek-ring-bar {
+  stroke: #e5484d;
+}
+.ek-ring-secs {
+  position: relative;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: #e7ece9;
+}
+.ek-ring-low .ek-ring-secs {
+  color: #ff9592;
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  .ek-ring {
+    width: 26px;
+    height: 26px;
+  }
+  .ek-ring-secs {
+    font-size: 10px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ek-ring-bar {
     transition: none;
   }
 }

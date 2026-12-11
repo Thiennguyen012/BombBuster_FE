@@ -767,7 +767,7 @@ describe("Exploding Kittens board", () => {
     expect(prompt).toHaveTextContent("Bạn rút trúng Mèo Nổ");
     expect(prompt).toHaveTextContent("Bạn đang có 1 Defuse");
     expect(screen.getByTestId("ek-hand-locked")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Có · dùng Defuse" }));
+    fireEvent.click(screen.getByRole("button", { name: "Dùng Defuse" }));
     expect(perform).toHaveBeenCalledWith({
       type: "USE_DEFUSE",
       cardId: "DEFUSE_01",
@@ -782,9 +782,7 @@ describe("Exploding Kittens board", () => {
       cardId: "DEFUSE_01",
     });
     perform.mockClear();
-    fireEvent.click(
-      screen.getByRole("button", { name: "Không · chấp nhận nổ" }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: "Chấp nhận nổ" }));
     expect(perform).toHaveBeenCalledWith({ type: "USE_DEFUSE" });
   });
 

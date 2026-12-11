@@ -5,6 +5,12 @@
   background: radial-gradient(ellipse at center, #25384a, #121b24 78%);
   color: #fff;
 }
+/* Điện thoại xoay ngang (app trải kín màn hình): chừa tai thỏ / camera hai bên. */
+@media (orientation: landscape) and (max-height: 540px) {
+  .stage-viewport {
+    padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
+  }
+}
 .stage-viewport-mobile {
   overflow: auto;
   overscroll-behavior: contain;

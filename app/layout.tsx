@@ -26,7 +26,7 @@ export const metadata: Metadata = {
   appleWebApp: {
     capable: true,
     title: "tBoardgameRoom",
-    statusBarStyle: "black",
+    statusBarStyle: "black-translucent",
   },
 };
 
@@ -36,6 +36,9 @@ export const viewport: Viewport = {
   // Giữ tỉ lệ 1:1 khi xoay máy (iOS không giữ lại mức zoom cũ sau khi xoay ngang).
   initialScale: 1,
   maximumScale: 1,
+  // Trải kín màn hình iPhone (không còn dải đen hai bên khi xoay ngang); các màn tự chừa
+  // tai thỏ / thanh vuốt bằng env(safe-area-inset-*).
+  viewportFit: "cover",
 };
 
 export default function RootLayout({

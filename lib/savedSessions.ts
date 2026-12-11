@@ -5,6 +5,8 @@ export type SavedSession = {
   nickname: string;
   roomId: number;
   roomCode: string;
+  /** Game của phòng (để màn khôi phục hiện đúng icon trước khi tải xong phòng). */
+  gameType?: string;
 };
 
 export const STORAGE_KEY = "bombbusters:sessions:v1";
@@ -80,4 +82,26 @@ export function removeSession(id: string): void {
   } catch {
     /* Browser storage may be unavailable. */
   }
+}
+
+/** Ghi nhớ game của phòng vào phiên đang dùng (phiên tạo bằng mã phòng chưa biết game lúc lưu). */
+export function rememberGameType(gameType: string): void {
+  try {
+    const id = activeSessionId();
+    const sessions = readSessions();
+    if (!sessions.some((s) => s.id === id && s.gameType !== gameType)) return;
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify(
+        sessions.map((s) => (s.id === id ? { ...s, gameType } : s)),
+      ),
+    );
+  } catch {
+    /* Browser storage may be unavailable. */
+  }
+}
+
+/** Game của phiên lưu gần nhất (nếu đã biết). */
+export function savedGameType(): string | undefined {
+  return readSessions().at(-1)?.gameType;
 }

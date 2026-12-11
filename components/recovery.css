@@ -1,4 +1,5 @@
 .recovery-screen {
+  --recovery-accent: #ffb11c;
   display: grid;
   min-height: 100dvh;
   place-items: center;
@@ -12,6 +13,10 @@
     #101d27 50%,
     #0a151e 100%
   );
+}
+
+.recovery-screen[data-game="exploding-kittens"] {
+  --recovery-accent: #fb923c;
 }
 
 .recovery-card {
@@ -40,8 +45,8 @@
   position: absolute;
   inset: 0;
   border: 5px solid #263e4d;
-  border-top-color: #ffb11c;
-  border-right-color: #ffb11c;
+  border-top-color: var(--recovery-accent);
+  border-right-color: var(--recovery-accent);
   border-radius: 50%;
   animation: recovery-spin 1.15s linear infinite;
 }
@@ -78,7 +83,7 @@
   width: 5px;
   height: 5px;
   border-radius: 50%;
-  background: #ffb11c;
+  background: var(--recovery-accent);
   animation: recovery-dot 1.2s ease-in-out infinite;
 }
 .recovery-dots i:nth-child(2) {

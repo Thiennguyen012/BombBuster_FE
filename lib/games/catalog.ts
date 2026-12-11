@@ -10,6 +10,8 @@ export type GameInfo = {
   path: string;
   /** Tên hiện trên thẻ game. */
   name: string;
+  /** Tên tiếng Anh (gốc) của game, dùng cho tiêu đề tab trình duyệt. */
+  englishName: string;
   /** Chữ lớn trên ảnh bìa thẻ. */
   banner: string;
   description: string;
@@ -34,6 +36,7 @@ export const CATALOG: GameInfo[] = [
     slug: "bombbusters",
     path: "bomb-buster",
     name: "Bomb Buster",
+    englishName: "Bomb Busters",
     banner: "BOMB BUSTER",
     description: "Cùng đồng đội cắt đúng dây để gỡ bom. Nói ít, đoán nhiều.",
     categories: ["coop"],
@@ -44,6 +47,7 @@ export const CATALOG: GameInfo[] = [
     slug: "exploding-kittens",
     path: "exploding-kitten",
     name: "Mèo Nổ",
+    englishName: "Exploding Kittens",
     banner: "MÈO NỔ",
     description:
       "Rút bài, né Mèo Nổ, chơi xấu bạn bè. Người cuối cùng còn sống thắng.",

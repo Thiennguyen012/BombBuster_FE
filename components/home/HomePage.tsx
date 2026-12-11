@@ -13,6 +13,7 @@ import {
   type GameInfo,
 } from "../../lib/games/catalog";
 import RecoveryLoading from "../RecoveryLoading";
+import { savedGameType } from "../../lib/savedSessions";
 import EkRules from "../games/exploding-kittens/EkRules";
 import "./home.css";
 
@@ -121,7 +122,12 @@ export default function HomePage() {
     recoveryStatus === "connecting" ||
     screen !== "lobby"
   ) {
-    return <RecoveryLoading connecting={recoveryStatus === "connecting"} />;
+    return (
+      <RecoveryLoading
+        connecting={recoveryStatus === "connecting"}
+        game={screen !== "lobby" ? gameType : savedGameType()}
+      />
+    );
   }
 
   const validCode = code.length === CODE_LENGTH;

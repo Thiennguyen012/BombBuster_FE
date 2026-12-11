@@ -52,7 +52,7 @@ import KittenAlert, {
   EXPLODE_FX_MS,
 } from "./KittenAlert";
 import { DefusePrompt, KittenPlacement } from "./DefuseScreens";
-import { FuseTimer } from "./Fuse";
+import { FuseTimer, RingTimer } from "./Fuse";
 import { IconCards, IconCheck, IconDefuse, IconPlay, IconX } from "./icons";
 import "./ek.css";
 
@@ -1197,22 +1197,22 @@ function Table({
           className="ek-table relative flex min-h-0 flex-1 flex-col justify-between gap-3 overflow-y-auto rounded-3xl [scrollbar-width:none] [&::-webkit-scrollbar]:hidden border border-white/5 bg-[#0f2a20] p-4 phone:gap-1 phone:rounded-2xl phone:p-1.5"
           aria-label="Bàn chơi"
         >
-          {/* Lượt của ai + đếm ngược, góc trên phải như Bomb Buster */}
+          {/* Lượt của ai + đếm ngược: góc trên phải (điện thoại: ngay dưới cụm nút thoại/chat). */}
           <div
-            className={`absolute right-3 top-3 z-20 flex w-[min(240px,60%)] flex-col gap-1.5 rounded-xl border bg-[#0d1512]/90 px-3 py-2 phone:bottom-[calc(var(--ch,96px)*1.42+4px)] phone:left-1/2 phone:right-auto phone:top-auto phone:w-[min(240px,46%)] phone:-translate-x-1/2 phone:gap-1 phone:py-1.5 ${
+            className={`absolute right-3 top-3 z-20 flex max-w-[min(260px,60%)] items-center gap-2.5 rounded-xl border bg-[#0d1512]/90 py-1.5 pl-3 pr-1.5 phone:right-1.5 phone:top-[44px] phone:py-0.5 phone:pl-2.5 phone:max-w-[min(240px,40%)] phone:gap-2 phone:py-1 phone:pr-1 ${
               myTurn ? "border-orange-400/70" : "border-white/10"
             }`}
             title={turnHint}
             aria-live="polite"
           >
             <p
-              className={`min-w-0 truncate text-sm font-semibold ${ownsTurn ? "text-orange-300" : "text-slate-100"}`}
+              className={`min-w-0 truncate text-sm font-semibold phone:text-xs ${ownsTurn ? "text-orange-300" : "text-slate-100"}`}
               data-testid="ek-banner"
             >
               {banner}
             </p>
             {!view.finished && view.phase === "TURN_ACTION" && (
-              <FuseTimer remaining={remaining} total={phaseTotal} />
+              <RingTimer remaining={remaining} total={phaseTotal} />
             )}
           </div>
           {seats.top.length > 0 ? (
@@ -1234,7 +1234,7 @@ function Table({
 
           {/* Hàng duy nhất cao đúng bằng khu giữa: cột đối thủ hai bên dài ra/ngắn lại theo số lá
             cũng không đổi kích thước khu này, nên 3 ô ở giữa luôn đứng yên. */}
-          <div className="grid min-h-0 flex-1 content-center items-center gap-4 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:grid-rows-[minmax(0,1fr)] phone:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] phone:grid-rows-[minmax(0,1fr)] phone:content-start phone:items-start phone:gap-2">
+          <div className="grid min-h-0 flex-1 content-center items-center gap-4 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:grid-rows-[minmax(0,1fr)] phone:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] phone:grid-rows-[minmax(0,1fr)] phone:content-start phone:items-center phone:gap-2">
             <div className="flex flex-wrap justify-center gap-3 md:flex-col md:items-start md:self-center phone:flex-col phone:items-start phone:self-start">
               {seats.left.map((p) => renderSeat(p, "left"))}
             </div>
@@ -1381,7 +1381,7 @@ function Table({
             {alive ? (
               <div className="relative flex flex-col items-center gap-3 phone:gap-0">
                 <div
-                  className="flex items-center gap-2 self-start rounded-full border border-white/10 bg-[#0d1512]/85 py-1 pl-1 pr-3 sm:absolute sm:bottom-3 sm:left-2 sm:z-20 phone:bottom-1 phone:left-0.5 phone:max-w-[calc(var(--ch,96px)*1.9)] phone:flex-wrap phone:gap-x-1.5 phone:gap-y-0 phone:rounded-2xl phone:py-0.5 phone:pr-2"
+                  className="flex items-center gap-2 self-start rounded-full border border-white/10 bg-[#0d1512]/85 py-1 pl-1 pr-3 sm:absolute sm:bottom-3 sm:left-2 sm:z-20 phone:bottom-1 phone:left-0.5 phone:flex-nowrap phone:gap-1.5 phone:whitespace-nowrap phone:py-0.5 phone:pr-2.5"
                   data-testid="ek-self"
                 >
                   <Avatar
@@ -1401,7 +1401,7 @@ function Table({
                     </span>
                   )}
                   <span
-                    className="flex items-center gap-1 text-sm font-medium tabular-nums text-slate-200"
+                    className="flex items-center gap-1 text-sm font-medium tabular-nums text-slate-200 phone:gap-0.5 phone:text-xs"
                     title={`${hand.length} lá trên tay`}
                     aria-label={`${hand.length} lá trên tay`}
                   >
@@ -1409,7 +1409,7 @@ function Table({
                     {hand.length}
                   </span>
                   <span
-                    className={`flex items-center gap-1 text-sm font-medium tabular-nums ${defuseCount > 0 ? "text-[#4cc38a]" : "text-slate-500"}`}
+                    className={`flex items-center gap-1 text-sm font-medium tabular-nums phone:gap-0.5 phone:text-xs ${defuseCount > 0 ? "text-[#4cc38a]" : "text-slate-500"}`}
                     title={`${defuseCount} Defuse`}
                     aria-label={`${defuseCount} Defuse`}
                   >

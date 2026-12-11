@@ -18,6 +18,7 @@ import {
   readSessions,
   removeSession,
   saveSession,
+  rememberGameType,
   selectSession,
 } from "../lib/savedSessions";
 
@@ -149,7 +150,9 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
   roomId: null,
   roomCode: null,
   screen: "lobby",
-  recoveryStatus: "checking",
+  // "ready" khi chưa biết có phiên lưu hay không: HTML prerender hiện trang thật thay vì
+  // màn "Đang khôi phục phòng"; restoreSession chỉ chuyển sang "checking" khi có phiên lưu.
+  recoveryStatus: "ready",
   roomNotice: null,
 
   gameType: DEFAULT_GAME_TYPE,
@@ -232,6 +235,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
           nickname,
           roomId: created.roomId,
           roomCode: created.code,
+          gameType,
         });
         return created;
       }, get().restoreSession);
@@ -312,6 +316,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       const room = await api.getRoom(roomCode, token);
       if (get().token !== token || get().roomCode !== roomCode) return;
       const isHost = room.hostId === playerId;
+      rememberGameType(room.gameType ?? DEFAULT_GAME_TYPE);
       set({
         room,
         isHost,
@@ -920,6 +925,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
             /* Storage may be unavailable. */
           }
         }
+        rememberGameType(room.gameType ?? DEFAULT_GAME_TYPE);
         const generic = !!game && isGenericGame(game.gameType);
         const genericView = generic
           ? (game!.state as unknown as GenericGameView)
