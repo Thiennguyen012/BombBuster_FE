@@ -90,6 +90,85 @@ describe("guest session recovery", () => {
     useGameStore.getState().stopPolling();
   });
 
+  it("shows the result instead of kicking out when the room reports the game just finished", async () => {
+    useGameStore.setState({
+      token: "guest-token",
+      playerId: "p1",
+      roomId: 7,
+      roomCode: "ABCD12",
+      gameId: 9,
+      version: 10,
+      screen: "game",
+      error: null,
+    });
+    vi.mocked(api.getRoom).mockResolvedValue({
+      ...room,
+      gameType: "exploding-kittens",
+      gameId: null,
+    } as RoomDetails);
+    vi.mocked(api.getGameState).mockResolvedValue({
+      gameId: 9,
+      gameType: "exploding-kittens",
+      version: 11,
+      state: { finished: true, winnerId: "p1" },
+    } as never);
+    await useGameStore.getState().fetchRoom();
+    expect(useGameStore.getState()).toMatchObject({
+      screen: "result",
+      gameId: 9,
+      error: null,
+    });
+  });
+
+  it("shows the Bomb Busters loss when a poll sees the room before the final state", async () => {
+    useGameStore.setState({
+      token: "guest-token",
+      playerId: "p1",
+      roomId: 7,
+      roomCode: "ABCD12",
+      gameId: 9,
+      gameType: "bombbusters",
+      version: 10,
+      gameState: state,
+      screen: "game",
+      error: null,
+    });
+    vi.mocked(api.getRoom).mockResolvedValue(room);
+    vi.mocked(api.getGameState).mockResolvedValue({
+      gameId: 9,
+      version: 11,
+      state: { ...state, status: "lost" },
+    });
+    // Polling gọi song song: getRoom (gameId rỗng) về trước state cuối.
+    await Promise.all([
+      useGameStore.getState().fetchRoom(),
+      useGameStore.getState().fetchGameState(),
+    ]);
+    expect(useGameStore.getState()).toMatchObject({
+      screen: "result",
+      gameId: 9,
+      error: null,
+      actionOutcome: "exploded",
+    });
+  });
+
+  it("still returns to the room when the game was really cancelled", async () => {
+    useGameStore.setState({
+      token: "guest-token",
+      playerId: "p1",
+      roomId: 7,
+      roomCode: "ABCD12",
+      gameId: 9,
+      screen: "game",
+    });
+    vi.mocked(api.getRoom).mockResolvedValue(room);
+    vi.mocked(api.getGameState).mockRejectedValue(
+      new api.ApiError("GAME_NOT_FOUND", "GAME_NOT_FOUND", 404),
+    );
+    await useGameStore.getState().fetchRoom();
+    expect(useGameStore.getState().screen).toBe("room");
+  });
+
   it("restores a waiting room using the saved guest identity", async () => {
     saveSession(session);
     vi.mocked(api.getRoom).mockResolvedValue(room);

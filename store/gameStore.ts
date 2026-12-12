@@ -337,6 +337,11 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       }
 
       if (!room.gameId && get().screen === "game") {
+        // Phòng không còn ván đang chạy: có thể ván vừa KẾT THÚC (người thắng chưa kịp nhận
+        // state cuối) chứ không phải bị huỷ. Tải state trước: ván xong thì sang màn kết quả
+        // (thắng / xếp hạng); chỉ khi vẫn ở màn chơi (ván thật sự bị huỷ) mới đưa về phòng.
+        await get().fetchGameState();
+        if (get().screen !== "game" || get().roomCode !== roomCode) return;
         get().returnToRoom(
           "Ván đấu đã bị hủy do có người chơi rời phòng hoặc mất kết nối.",
         );
