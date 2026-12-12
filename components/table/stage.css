@@ -2878,6 +2878,15 @@
   right: auto;
   transform: none;
 }
+/* Ghế hai bên: tên người chơi (top -42px) nằm dưới cụm nút media / nút cài đặt ở hai góc
+   trên (cao ~48px màn hình, không co theo sân khấu) nên đỉnh ghế tính theo --stage-scale;
+   đáy cố định 456px (ngay trên làn dây đã cắt của giá mình). */
+.game-stage-phone {
+  --side-top: max(
+    106px,
+    calc((54px + env(safe-area-inset-top)) / var(--stage-scale, 0.6) + 42px)
+  );
+}
 .game-stage-phone .seat-left,
 .game-stage-phone .seat-right,
 .game-stage-phone .seat-left .seat-stands,
@@ -2886,11 +2895,11 @@
 .game-stage-phone:has(.seat-bottom.seat-double) .seat-right,
 .game-stage-phone:has(.seat-bottom.seat-double) .seat-left .seat-stands,
 .game-stage-phone:has(.seat-bottom.seat-double) .seat-right .seat-stands {
-  height: 350px;
+  height: calc(456px - var(--side-top));
 }
 .game-stage-phone .seat-left,
 .game-stage-phone .seat-right {
-  top: 106px;
+  top: var(--side-top);
   width: 80px;
 }
 .game-stage-phone .seat-left {
