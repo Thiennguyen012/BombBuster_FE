@@ -894,7 +894,7 @@ export function ClaimPopover({
 }
 
 /** Chiều cao khung thiết kế khi chơi trên điện thoại xoay ngang (màn thường: 900). */
-export const PHONE_STAGE_HEIGHT = 620;
+export const PHONE_STAGE_HEIGHT = 650;
 
 export function ActionBar({
   model,

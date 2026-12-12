@@ -694,6 +694,68 @@ function Table({
     };
   }, []);
 
+  // 3 chồng bài nằm đúng tâm dọc của bàn: đo vị trí tự nhiên rồi dịch cả cụm (biến
+  // --ek-mid-dy), chặn để phần chữ dưới chồng không chạm tay bài / hàng đối thủ trên.
+  const midRef = useRef<HTMLDivElement>(null);
+  const midDy = useRef(0);
+  const centerKey = `${view.hand.length}|${view.players.length}`;
+  useLayoutEffect(() => {
+    const table = tableRef.current;
+    const mid = midRef.current;
+    if (!table || !mid) return;
+    let frame = 0;
+    const measure = () => {
+      const pile = mid.querySelector<HTMLElement>('[data-ek="pile-top"]');
+      const grid = pile?.closest<HTMLElement>("[data-ek-mid-grid]");
+      if (!pile || !grid) return;
+      const cur = midDy.current;
+      const tr = table.getBoundingClientRect();
+      const p = pile.getBoundingClientRect();
+      const targetCy = tr.top + table.clientTop + table.clientHeight / 2;
+      let dy = targetCy - (p.top + p.height / 2 - cur);
+      const cells = [...grid.children].map((el) => el.getBoundingClientRect());
+      const top = Math.min(...cells.map((r) => r.top)) - cur;
+      const bottom = Math.max(...cells.map((r) => r.bottom)) - cur;
+      const cards = [
+        ...table.querySelectorAll<HTMLElement>(
+          '[data-ek="hand"] [data-card-id]',
+        ),
+      ].map((el) => el.getBoundingClientRect().top);
+      const hand = table.querySelector<HTMLElement>(
+        '[aria-label="Bài trên tay"]',
+      );
+      const handTop = cards.length
+        ? Math.min(...cards)
+        : (hand?.getBoundingClientRect().top ?? tr.bottom);
+      dy = Math.min(dy, handTop - 6 - bottom);
+      const row = table.querySelector<HTMLElement>('[data-ek="top-row"]');
+      if (row) dy = Math.max(dy, row.getBoundingClientRect().bottom + 4 - top);
+      dy = Math.round(dy);
+      if (dy !== cur) {
+        midDy.current = dy;
+        mid.style.setProperty("--ek-mid-dy", `${dy}px`);
+      }
+    };
+    measure();
+    const schedule = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(measure);
+    };
+    window.addEventListener("resize", schedule);
+    const ro =
+      typeof ResizeObserver === "function"
+        ? new ResizeObserver(schedule)
+        : null;
+    ro?.observe(table);
+    const hand = table.querySelector('[aria-label="Bài trên tay"]');
+    if (hand) ro?.observe(hand);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("resize", schedule);
+      ro?.disconnect();
+    };
+  }, [centerKey]);
+
   const handOverflow = view.hand.length > FAN_MAX;
   useEffect(() => {
     const table = tableRef.current;
@@ -1321,6 +1383,13 @@ function Table({
     .reverse()
     .find((entry) => entry.type === "PLAY_CARD" || entry.type === "PLAY_COMBO");
   const seats = seatLayout(others);
+  // Điện thoại: không ai ngồi phía trên (2–3 người) thì đối thủ hai bên nằm giữa cạnh
+  // trái/phải của cả bàn: lớp bọc absolute căn theo .ek-table (hàng giữa ngắn hơn bàn),
+  // phương ngang giữ vị trí tĩnh của cột. Có ghế trên thì sát lên để khỏi đè tay bài.
+  const sideMid =
+    seats.top.length === 0
+      ? " phone:absolute phone:top-1/2 phone:z-20 phone:flex phone:-translate-y-1/2 phone:flex-col phone:gap-2"
+      : "";
   const defuseCount = view.hand.filter(
     (id) => cardType(id) === "DEFUSE",
   ).length;
@@ -1494,38 +1563,38 @@ function Table({
               <RingTimer remaining={remaining} total={phaseTotal} />
             )}
           </div>
-          {seats.top.length > 0 ? (
-            // Cao cố định (viên tên + bài úp): đối thủ hết bài / nổ không làm khu giữa xê dịch.
-            <div
-              className="flex h-[calc(var(--co,120px)*0.92+76px)] shrink-0 flex-wrap items-start justify-center gap-3 phone:h-[calc(var(--co,120px)*0.92+34px)] phone:gap-2"
-              aria-label="Đối thủ phía trên"
-            >
-              {seats.top.map((p) => renderSeat(p, "top"))}
-            </div>
-          ) : (
-            // Không ai ngồi phía trên: đệm bằng chiều cao tay bài để khu giữa nằm đúng tâm bàn
-            // (co lại trước tiên khi màn hình thấp).
-            <div
-              aria-hidden="true"
-              className="min-h-0 shrink basis-[calc(var(--ch,96px)*1.7+64px)] phone:basis-0"
-            />
-          )}
+          {/* Cạnh trên luôn giữ chỗ (cao cố định: viên tên + bài úp) kể cả khi không ai ngồi:
+            bố cục bàn giống nhau với mọi số người, đối thủ hết bài / nổ cũng không xê dịch. */}
+          <div
+            className="flex h-[calc(var(--co,120px)*0.92+76px)] shrink-0 flex-wrap items-start justify-center gap-3 phone:h-[calc(var(--co,120px)*0.92+34px)] phone:gap-2"
+            aria-label={seats.top.length > 0 ? "Đối thủ phía trên" : undefined}
+            aria-hidden={seats.top.length > 0 ? undefined : true}
+            data-ek="top-row"
+          >
+            {seats.top.map((p) => renderSeat(p, "top"))}
+          </div>
 
           {/* Hàng duy nhất cao đúng bằng khu giữa: cột đối thủ hai bên dài ra/ngắn lại theo số lá
             cũng không đổi kích thước khu này, nên 3 ô ở giữa luôn đứng yên. */}
           <div className="grid min-h-0 flex-1 content-center items-center gap-4 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:grid-rows-[minmax(0,1fr)] phone:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] phone:grid-rows-[minmax(0,1fr)] phone:content-start phone:items-center phone:gap-2">
-            <div className="flex flex-wrap justify-center gap-3 md:flex-col md:items-start md:self-center phone:flex-col phone:items-start phone:self-start">
-              {seats.left.map((p) => renderSeat(p, "left"))}
+            <div
+              className={`flex flex-wrap justify-center gap-3 md:flex-col md:items-start md:self-center phone:flex-col phone:items-start phone:self-start`}
+            >
+              <div className={`contents phone:items-start${sideMid}`}>
+                {seats.left.map((p) => renderSeat(p, "left"))}
+              </div>
             </div>
 
             <div
-              // Hạ cả cụm 3 ô xuống một chút (theo cỡ lá): phần chữ/nút chừa sẵn bên dưới
-              // làm các lá trông lệch lên trên. Chỉ dịch hình, không đổi bố cục xung quanh.
-              className="relative z-10 flex translate-y-[calc(var(--cp,96px)*0.4)] flex-col items-center gap-6 phone:translate-y-0 phone:gap-1"
+              ref={midRef}
+              // Dịch cả cụm 3 ô cho các lá nằm đúng tâm dọc bàn (đo trong effect phía trên).
+              // Chỉ dịch hình, không đổi bố cục xung quanh.
+              className="relative z-10 flex translate-y-[var(--ek-mid-dy,0px)] flex-col items-center gap-6 phone:gap-1"
             >
               {/* Chiều cao cố định (lá + phần chữ/nút cao nhất bên dưới): chữ dưới các ô
                 xuất hiện/biến mất khi đánh bài không làm cả hàng (đang căn giữa) nhảy lên xuống. */}
               <div
+                data-ek-mid-grid
                 className="grid h-[calc(var(--c,96px)*1.68+96px)] grid-cols-3 items-start justify-items-center gap-2 lg:gap-4 phone:h-[calc(var(--c,96px)*1.68+20px)] phone:gap-1"
                 style={{ "--c": "var(--cp)" } as React.CSSProperties}
               >
@@ -1627,8 +1696,12 @@ function Table({
               </div>
             </div>
 
-            <div className="flex flex-wrap justify-center gap-3 md:flex-col md:items-end md:self-center phone:flex-col phone:items-end phone:self-start">
-              {seats.right.map((p) => renderSeat(p, "right"))}
+            <div
+              className={`flex flex-wrap justify-center gap-3 md:flex-col md:items-end md:self-center phone:flex-col phone:items-end phone:self-start`}
+            >
+              <div className={`contents phone:items-end${sideMid}`}>
+                {seats.right.map((p) => renderSeat(p, "right"))}
+              </div>
             </div>
           </div>
 

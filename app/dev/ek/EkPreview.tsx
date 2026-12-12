@@ -229,13 +229,18 @@ function scenario(name: string): EKView {
 export default function EkPreview() {
   const [ready, setReady] = useState(false);
   useEffect(() => {
-    const name = new URLSearchParams(window.location.search).get("s") ?? "turn";
+    const params = new URLSearchParams(window.location.search);
+    const name = params.get("s") ?? "turn";
+    // ?n=2|3: bớt người chơi để xem bố cục ghế ít người.
+    const count = Math.min(4, Math.max(2, Number(params.get("n")) || 4));
+    const state = scenario(name);
+    state.players = state.players.slice(0, count);
     sessionStorage.clear();
     useGameStore.setState({
       playerId: "p1",
       gameType: "exploding-kittens",
       screen: "game",
-      genericState: scenario(name),
+      genericState: state,
       version: 5,
       error: null,
       room: {
@@ -243,7 +248,7 @@ export default function EkPreview() {
         code: "A3F9",
         hostId: "p1",
         gameType: "exploding-kittens",
-        players: ids.map((id, i) => ({
+        players: ids.slice(0, count).map((id, i) => ({
           id,
           nickname: names[i],
           ready: true,

@@ -2769,7 +2769,7 @@
   right: calc(100% + 50px);
 }
 
-/* ===== Điện thoại xoay ngang: khung 620px cao, rộng theo màn hình (xem GameStage) =====
+/* ===== Điện thoại xoay ngang: khung 650px cao, rộng theo màn hình (xem GameStage) =====
    Hàng trên: đồng đội phía trên (tên bên trái giá dây). Hai bên: giá dây dọc.
    Giữa: bàn chơi thu nhỏ. Hàng dưới: thẻ nhân vật trái · giá dây của mình · nút hành động phải. */
 /* Ô "Lượt của …" nằm ngay trên cụm nút hành động; tới lượt mình đã có tab "LƯỢT BẠN". */
@@ -2898,6 +2898,33 @@
 }
 .game-stage-phone .seat-right {
   right: 30px;
+}
+/* Đồng đội cầm 2 máng ở trái/phải: rộng hơn ghế 1 máng (quy tắc 80px ở trên vốn đè lên
+   256px của .seat-double, làm mỗi máng chỉ còn vài px). Mỗi máng 64px, giữa 2 máng là
+   làn dây đã cắt của máng trong. */
+.game-stage-phone .seat-left.seat-double,
+.game-stage-phone .seat-right.seat-double {
+  width: 194px;
+}
+.game-stage-phone .seat-left.seat-double {
+  left: 24px;
+}
+.game-stage-phone .seat-right.seat-double {
+  right: 24px;
+}
+.game-stage-phone .seat-left.seat-double .seat-stands,
+.game-stage-phone .seat-right.seat-double .seat-stands {
+  gap: 66px;
+}
+.game-stage-phone .seat-left.seat-double .stand-rail,
+.game-stage-phone .seat-right.seat-double .stand-rail {
+  padding: 10px 6px;
+}
+.game-stage-phone .seat-left.seat-double .cut-position {
+  left: calc(100% + 4px);
+}
+.game-stage-phone .seat-right.seat-double .cut-position {
+  right: calc(100% + 4px);
 }
 .game-stage-phone .center-board {
   top: 140px;
