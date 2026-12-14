@@ -2922,29 +2922,108 @@ button.ct-card:focus-visible {
 .ct-costs-modal {
   position: relative;
   display: flex;
-  align-items: center;
-  justify-content: center;
-  max-width: calc(100vw - 24px);
+  width: min(860px, calc(100vw - 24px));
   max-height: calc(100dvh - 28px);
+  align-items: center;
+  gap: 22px;
+  overflow-y: auto;
+  padding: 20px;
+  border: 1px solid #22364a;
+  border-radius: 18px;
+  background: #0f1a25;
+  color: #e6edf2;
+  box-shadow: 0 24px 60px #000d;
 }
 .ct-costs-close {
   position: absolute;
-  top: 10px;
-  right: 10px;
+  top: 14px;
+  right: 14px;
   z-index: 2;
-  background: #0d1a26e6;
-  box-shadow: 0 4px 12px #000a;
 }
 .ct-costs-img {
   display: block;
-  max-width: min(440px, calc(100vw - 28px));
-  max-height: calc(100dvh - 36px);
-  width: auto;
+  width: min(350px, 44%);
+  max-height: calc(100dvh - 76px);
   height: auto;
+  flex: none;
   border: 2px solid #2b4459;
   border-radius: 14px;
-  box-shadow: 0 24px 60px #000d;
+  box-shadow: 0 16px 40px #000a;
   object-fit: contain;
+}
+.ct-costs-info {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+}
+.ct-costs-info > small {
+  color: #f2c14e;
+  font-size: 12px;
+  font-weight: 700;
+}
+.ct-costs-info > h2 {
+  font-size: 20px;
+  font-weight: 800;
+  color: #f4f7fa;
+  line-height: 1.2;
+}
+.ct-costs-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 4px;
+}
+.ct-costs-list li {
+  padding: 9px 12px;
+  border: 1px solid #1e3345;
+  border-radius: 12px;
+  background: #102030;
+}
+.ct-costs-row-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ct-costs-row-head b {
+  font-size: 13px;
+  font-weight: 800;
+  color: #f2f6fa;
+}
+.ct-costs-row-head span {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #1a2f42;
+  color: #f2c14e;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.ct-costs-req {
+  margin-top: 2px;
+  color: #93c5fd;
+  font-size: 12px;
+  font-weight: 700;
+}
+.ct-costs-list li p:last-child {
+  margin-top: 3px;
+  color: #a9bccb;
+  font-size: 12px;
+  line-height: 1.4;
+}
+@media (max-width: 720px) {
+  .ct-costs-modal {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 14px;
+    padding: 16px;
+  }
+  .ct-costs-img {
+    width: min(300px, 100%);
+    margin: 0 auto;
+  }
 }
 
 /* ---------- Thanh cuộn: cùng kiểu với chat / soundboard (voice.css) ---------- */

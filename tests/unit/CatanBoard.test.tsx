@@ -171,9 +171,11 @@ describe("Catan board", () => {
       },
     ];
     act(() => useGameStore.setState({ genericState: next, version: 4 }));
-    // Xúc xắc lăn giữa màn hình trước; "+n" chờ tới khi xong (ở đây nhấn để bỏ qua).
+    // Xúc xắc lăn giữa màn hình trước; số bài và "+n" chờ tới khi xong (ở đây nhấn để bỏ qua).
     expect(screen.getByTestId("ct-dice-roll-total")).toHaveTextContent("8");
     expect(screen.queryByTestId(/^ct-gain-/)).toBeNull();
+    expect(screen.getByTestId("ct-res-BRICK")).toHaveTextContent("1");
+    expect(screen.getByTestId("ct-res-WHEAT")).toHaveTextContent("0");
     // Khung xúc xắc bên phải chưa lộ kết quả khi đang lăn.
     expect(screen.getByTestId("ct-dice")).toHaveAttribute(
       "aria-label",
@@ -185,6 +187,8 @@ describe("Catan board", () => {
       "aria-label",
       "Xúc xắc: 8",
     );
+    expect(screen.getByTestId("ct-res-BRICK")).toHaveTextContent("3");
+    expect(screen.getByTestId("ct-res-WHEAT")).toHaveTextContent("1");
     expect(screen.getByTestId("ct-gain-BRICK")).toHaveTextContent("+2");
     expect(screen.getByTestId("ct-gain-WHEAT")).toHaveTextContent("+1");
     expect(screen.queryByTestId("ct-gain-ORE")).toBeNull();

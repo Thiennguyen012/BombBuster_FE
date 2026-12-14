@@ -485,25 +485,32 @@ function Table({
       <section className="ct-table" data-testid="ct-table">
         {/* Cột trái: người chơi */}
         <ul className="ct-col-players" aria-label="Người chơi">
-          {seated.map((p) => (
-            <PlayerCard
-              key={p.id}
-              player={p}
-              name={nameOf(p.id)}
-              color={colorOf(p.id)}
-              isYou={p.id === view.you}
-              isTurn={view.turn.playerId === p.id && !view.finished}
-              discarding={view.pendingDiscards[p.id] ?? 0}
-              longestRoute={view.awards.longestRoute === p.id}
-              largestArmy={view.awards.largestArmy === p.id}
-              gain={produce?.[p.id]}
-              onTrade={
-                tradeWith.includes(p.id) && !paused && !view.finished
-                  ? () => act({ type: "TRADE_REQUEST", to: p.id })
-                  : undefined
-              }
-            />
-          ))}
+          {seated.map((p) => {
+            const pendingGain = rolling ? cardTotal(produceGains[p.id]) : 0;
+            const shownPlayer =
+              pendingGain > 0
+                ? { ...p, handCount: Math.max(0, p.handCount - pendingGain) }
+                : p;
+            return (
+              <PlayerCard
+                key={p.id}
+                player={shownPlayer}
+                name={nameOf(p.id)}
+                color={colorOf(p.id)}
+                isYou={p.id === view.you}
+                isTurn={view.turn.playerId === p.id && !view.finished}
+                discarding={view.pendingDiscards[p.id] ?? 0}
+                longestRoute={view.awards.longestRoute === p.id}
+                largestArmy={view.awards.largestArmy === p.id}
+                gain={produce?.[p.id]}
+                onTrade={
+                  tradeWith.includes(p.id) && !paused && !view.finished
+                    ? () => act({ type: "TRADE_REQUEST", to: p.id })
+                    : undefined
+                }
+              />
+            );
+          })}
         </ul>
 
         {/* Giữa: bản đồ */}
@@ -690,8 +697,8 @@ function Table({
                   strokeLinejoin="round"
                   aria-hidden="true"
                 >
-                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-                  <path d="M14 2v6h6M8 13h8M8 17h6M8 9h2" />
+                  <path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z" />
+                  <path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z" />
                 </svg>
                 Bảng công thức
               </button>
@@ -885,6 +892,57 @@ function Table({
               alt="Bảng công thức xây dựng Catan"
               className="ct-costs-img"
             />
+            <div className="ct-costs-info">
+              <small>Chi phí &amp; quy tắc xây dựng</small>
+              <h2>Bảng công thức</h2>
+              <ul className="ct-costs-list">
+                <li>
+                  <div className="ct-costs-row-head">
+                    <b>Đường (Road)</b>
+                    <span>0 điểm</span>
+                  </div>
+                  <p className="ct-costs-req">1 Gạch · 1 Gỗ</p>
+                  <p>
+                    Nối tiếp đường hoặc công trình của bạn (tối đa 15). Đạt từ 5
+                    đoạn liên tiếp dài nhất nhận danh hiệu Đường dài nhất (+2
+                    điểm).
+                  </p>
+                </li>
+                <li>
+                  <div className="ct-costs-row-head">
+                    <b>Làng (Settlement)</b>
+                    <span>+1 điểm</span>
+                  </div>
+                  <p className="ct-costs-req">1 Gạch · 1 Gỗ · 1 Len · 1 Lúa</p>
+                  <p>
+                    Đặt ở góc nối với đường của bạn, cách công trình khác ít
+                    nhất 2 cạnh; nhận 1 tài nguyên khi ô kề ra số (tối đa 5).
+                  </p>
+                </li>
+                <li>
+                  <div className="ct-costs-row-head">
+                    <b>Thành phố (City)</b>
+                    <span>+2 điểm</span>
+                  </div>
+                  <p className="ct-costs-req">2 Lúa · 3 Quặng</p>
+                  <p>
+                    Nâng cấp trực tiếp từ một làng đã có (trả quân làng về kho);
+                    nhận 2 tài nguyên mỗi khi ô kề ra số (tối đa 4).
+                  </p>
+                </li>
+                <li>
+                  <div className="ct-costs-row-head">
+                    <b>Lá phát triển (Dev Card)</b>
+                    <span>? điểm</span>
+                  </div>
+                  <p className="ct-costs-req">1 Len · 1 Lúa · 1 Quặng</p>
+                  <p>
+                    Mua trong mục Trao đổi ngân hàng. Mỗi lượt chơi tối đa 1 lá
+                    và không chơi lá vừa mua trong lượt đó (trừ lá Điểm thắng).
+                  </p>
+                </li>
+              </ul>
+            </div>
           </div>
         </div>
       )}

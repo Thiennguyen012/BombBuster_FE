@@ -493,13 +493,13 @@ export function HandPanel({
   /** Nhóm thêm bên phải (danh hiệu). */
   children?: React.ReactNode;
 }) {
-  const total = RESOURCES.reduce((s, r) => s + (hand?.[r] ?? 0), 0);
-
   // Mỗi khi số lượng tài nguyên thay đổi (tung xúc xắc, xây, đổi, bỏ bài, cướp...):
   // hiện "+n" (xanh) hoặc "-n" (đỏ) bay lên trên thẻ tài nguyên tương ứng.
+  // Khi đến từ lần tung xúc xắc, giữ nguyên số bài cũ cho đến khi xúc xắc lăn xong.
   const [delta, setDelta] = useState<{
     id: number;
     waitRoll: string | null;
+    prevHand: Record<Resource, number> | null;
     cards: Partial<Record<Resource, number>>;
   } | null>(null);
   // So với lần render trước ngay trong lúc render (không setState trong effect).
@@ -518,6 +518,7 @@ export function HandPanel({
         setDelta((prev) => ({
           id: (prev?.id ?? 0) + 1,
           waitRoll: rollChanged ? rollKey : null,
+          prevHand: rollChanged ? prevHand : null,
           cards,
         }));
       }
@@ -533,6 +534,8 @@ export function HandPanel({
     const timer = setTimeout(() => setDelta(null), 3000);
     return () => clearTimeout(timer);
   }, [delta, waiting]);
+  const displayHand = waiting && delta?.prevHand ? delta.prevHand : hand;
+  const total = RESOURCES.reduce((s, r) => s + (displayHand?.[r] ?? 0), 0);
   const shown = delta && !waiting ? delta : null;
   const [zoom, setZoom] = useState<ZoomTarget | null>(null);
   const closeZoom = useCallback(() => setZoom(null), []);
@@ -553,7 +556,7 @@ export function HandPanel({
         </h2>
         <div className="ct-hand-row">
           {RESOURCES.map((r) => {
-            const n = hand?.[r] ?? 0;
+            const n = displayHand?.[r] ?? 0;
             const diff = shown?.cards[r] ?? 0;
             return (
               <button
