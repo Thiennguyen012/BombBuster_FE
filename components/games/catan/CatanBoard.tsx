@@ -367,7 +367,12 @@ function Table({
 
   // Lần tung mới (cả tung chọn người đi trước và tung trong lượt): chiếu hiệu ứng xúc xắc 3D giữa màn hình.
   // Lần tung đã có sẵn khi mở bàn (tải lại trang) thì coi như đã xem.
-  const orderRollEvent = view.lastOrderRoll ?? null;
+  // Chỉ dùng `lastOrderRoll` trong giai đoạn chuẩn bị (ROLL_ORDER / SETUP_*) để không lặp lại khi sang lượt mới.
+  const inSetupOrOrder =
+    view.phase === "ROLL_ORDER" ||
+    view.phase === "SETUP_SETTLEMENT" ||
+    view.phase === "SETUP_ROAD";
+  const orderRollEvent = inSetupOrOrder ? (view.lastOrderRoll ?? null) : null;
   const isOrderRoll = !view.turn.dice && !!orderRollEvent;
   const activeDice = view.turn.dice ?? orderRollEvent?.dice ?? null;
   const activeRoller = view.turn.dice
@@ -872,6 +877,7 @@ function Table({
           rollKey={diceKey}
           dice={activeDice}
           roller={activeRoller === view.you ? "Bạn" : nameOf(activeRoller)}
+          robberOnSeven={!isOrderRoll}
           onDone={finishRoll}
         />
       )}

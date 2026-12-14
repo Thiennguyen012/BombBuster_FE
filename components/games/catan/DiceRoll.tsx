@@ -104,11 +104,14 @@ export function DiceRollOverlay({
   dice,
   roller,
   onDone,
+  robberOnSeven = true,
 }: {
   rollKey: string;
   dice: [number, number];
   roller: string;
   onDone: () => void;
+  /** Tắt cảnh báo Kẻ cướp khi tung chọn người đi trước (ROLL_ORDER). */
+  robberOnSeven?: boolean;
 }) {
   const [leaving, setLeaving] = useState(false);
   // Giữ onDone mới nhất mà không khởi động lại bộ hẹn giờ mỗi lần bàn render lại.
@@ -125,6 +128,7 @@ export function DiceRollOverlay({
     };
   }, []);
   const total = dice[0] + dice[1];
+  const isRobber = robberOnSeven && total === 7;
   // Gắn thẳng vào body để không bị phần tử cha có transform/filter giam `position: fixed`.
   return createPortal(
     <div
@@ -139,10 +143,10 @@ export function DiceRollOverlay({
         <Die3D value={dice[0]} rollKey={rollKey} index={0} />
         <Die3D value={dice[1]} rollKey={rollKey} index={1} />
       </div>
-      <div className={`ct-roll-total ${total === 7 ? "is-seven" : ""}`}>
+      <div className={`ct-roll-total ${isRobber ? "is-seven" : ""}`}>
         <small>{roller} tung</small>
         <b data-testid="ct-dice-roll-total">{total}</b>
-        {total === 7 && <span>Kẻ cướp xuất hiện!</span>}
+        {isRobber && <span>Kẻ cướp xuất hiện!</span>}
       </div>
     </div>,
     document.body,

@@ -1763,7 +1763,7 @@ button.ct-shop-row:disabled {
 }
 .ct-roll-die {
   --size: 96px;
-  --half: calc(var(--size) / 2);
+  --half: calc(var(--size) / 2 - 0.5px);
   position: relative;
   display: block;
   width: var(--size);
