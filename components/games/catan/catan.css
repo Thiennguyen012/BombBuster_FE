@@ -2427,13 +2427,14 @@ button.ct-card:focus-visible {
 .ct-trade-cards {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
+  align-items: start;
   gap: 10px;
 }
 .ct-trade-card {
   position: relative;
   display: flex;
+  width: 100%;
   aspect-ratio: 2 / 3;
-  min-height: 122px;
   flex-direction: column;
   align-items: center;
   justify-content: flex-end;
@@ -2590,7 +2591,7 @@ button.ct-card:focus-visible {
 .ct-shop-go.is-cancel:hover:not(:disabled) {
   background: #385168;
 }
-@media (max-width: 820px) {
+@media (max-width: 720px) and (orientation: portrait) {
   .ct-trade-body {
     grid-template-columns: 1fr;
     overflow-y: auto;
@@ -2600,9 +2601,6 @@ button.ct-card:focus-visible {
   }
   .ct-trade-cards {
     gap: 6px;
-  }
-  .ct-trade-card {
-    min-height: 96px;
   }
   .ct-trade-card-step {
     top: 4px;
@@ -2619,6 +2617,84 @@ button.ct-card:focus-visible {
   .ct-trade-chat-list {
     min-height: 130px;
     max-height: 190px;
+  }
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  .ct-trade-modal,
+  .ct-discard-modal {
+    max-height: calc(100dvh - 16px);
+  }
+  .ct-trade-body {
+    grid-template-columns: minmax(0, 1.55fr) minmax(200px, 0.9fr);
+    gap: 10px;
+    padding: 8px 12px;
+  }
+  .ct-trade-left {
+    gap: 8px;
+  }
+  .ct-trade-section,
+  .ct-trade-right {
+    gap: 6px;
+    padding: 8px 10px;
+    border-radius: 12px;
+  }
+  .ct-trade-side-head h3 {
+    font-size: 12px;
+  }
+  .ct-discard-body {
+    padding: 10px 14px;
+  }
+  .ct-discard-body .ct-trade-cards {
+    grid-template-columns: repeat(5, minmax(0, 84px));
+    justify-content: center;
+    gap: 8px;
+  }
+  .ct-trade-left .ct-trade-cards {
+    grid-template-columns: repeat(5, minmax(0, 68px));
+    justify-content: center;
+    gap: 6px;
+  }
+  .ct-trade-card {
+    border-radius: 9px;
+  }
+  .ct-trade-card .ct-shop-tile-info {
+    padding: 10px 3px 4px;
+  }
+  .ct-trade-card b {
+    font-size: 10px;
+  }
+  .ct-trade-card small {
+    font-size: 9px;
+  }
+  .ct-trade-card-step {
+    top: 4px;
+    width: 22px;
+    height: 22px;
+    font-size: 13px;
+  }
+  .ct-trade-card-step.is-minus {
+    left: 4px;
+  }
+  .ct-trade-card-step.is-plus {
+    right: 4px;
+  }
+  .ct-trade-card-qty {
+    top: 4px;
+    right: 4px;
+    padding: 1px 6px;
+    font-size: 11px;
+  }
+  .ct-trade-card.is-pick .ct-trade-card-qty {
+    top: 38%;
+    padding: 1px 7px;
+    font-size: 12px;
+  }
+  .ct-trade-chat-list {
+    min-height: 0;
+  }
+  .ct-trade-chat-form input {
+    padding: 4px 8px;
+    font-size: 12px;
   }
 }
 
@@ -2998,6 +3074,8 @@ button.ct-card:focus-visible {
   box-shadow: 0 24px 60px #000c;
 }
 .ct-discard-body {
+  min-height: 0;
+  flex: 1;
   padding: 16px 20px;
   overflow-y: auto;
 }
