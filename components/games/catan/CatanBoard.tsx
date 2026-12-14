@@ -430,7 +430,11 @@ function Table({
     : 0;
   const tradeWith = legal?.tradeWith ?? [];
   const canTradeWithPlayer =
-    view.phase === "MAIN" && !view.finished && !paused && tradeWith.length > 0;
+    view.phase === "MAIN" &&
+    myTurn &&
+    !view.finished &&
+    !paused &&
+    tradeWith.length > 0;
   const openTradeSession =
     view.trade &&
     view.trade.status === "OPEN" &&
@@ -676,9 +680,7 @@ function Table({
                 }}
                 data-testid="ct-trade"
               >
-                {tradeWith.length === 1 && !myTurn
-                  ? `Mời ${nameOf(tradeWith[0])} đổi`
-                  : "Giao dịch người chơi"}
+                Giao dịch người chơi
               </button>
             </div>
             {view.phase === "ROAD_BUILDING" && myTurn ? (

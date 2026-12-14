@@ -1557,9 +1557,12 @@ button.ct-shop-row:disabled {
   }
 }
 
-/* ---------- "+n" khi nhận sản lượng từ xúc xắc ---------- */
+/* ---------- "+n" / "-n" khi số lượng tài nguyên thay đổi ---------- */
 .ct-card.is-gain {
   animation: ct-gain-pulse 0.9s ease-out;
+}
+.ct-card.is-loss {
+  animation: ct-loss-pulse 0.9s ease-out;
 }
 .ct-gain {
   position: absolute;
@@ -1580,6 +1583,9 @@ button.ct-shop-row:disabled {
   pointer-events: none;
   transform: translate(-50%, -50%);
   animation: ct-gain-float 3s ease-out forwards;
+}
+.ct-gain.is-loss {
+  background: #d9443f;
 }
 @keyframes ct-gain-float {
   0% {
@@ -1614,6 +1620,19 @@ button.ct-shop-row:disabled {
     transform: translateY(0);
   }
 }
+@keyframes ct-loss-pulse {
+  0% {
+    box-shadow: 0 0 0 0 #f06560cc;
+    transform: translateY(0);
+  }
+  25% {
+    transform: translateY(4px);
+  }
+  100% {
+    box-shadow: 0 0 0 10px #f0656000;
+    transform: translateY(0);
+  }
+}
 @media (orientation: landscape) and (max-height: 540px) {
   .ct-gain {
     padding: 1px 6px;
@@ -1621,7 +1640,8 @@ button.ct-shop-row:disabled {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ct-card.is-gain {
+  .ct-card.is-gain,
+  .ct-card.is-loss {
     animation: none;
   }
   .ct-gain {

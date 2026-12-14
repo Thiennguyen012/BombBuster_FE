@@ -393,31 +393,45 @@ export function HandPanel({
 }) {
   const total = RESOURCES.reduce((s, r) => s + (hand?.[r] ?? 0), 0);
 
-  // Vừa tung xúc xắc mà bài tăng = nhận sản lượng: hiện "+n" bay lên trên chồng bài.
-  const [gain, setGain] = useState<{
-    key: string;
+  // Mỗi khi số lượng tài nguyên thay đổi (tung xúc xắc, xây, đổi, bỏ bài, cướp...):
+  // hiện "+n" (xanh) hoặc "-n" (đỏ) bay lên trên thẻ tài nguyên tương ứng.
+  const [delta, setDelta] = useState<{
+    id: number;
+    waitRoll: string | null;
     cards: Partial<Record<Resource, number>>;
   } | null>(null);
   // So với lần render trước ngay trong lúc render (không setState trong effect).
   const [seen, setSeen] = useState({ roll: rollKey, hand });
   if (seen.roll !== rollKey || seen.hand !== hand) {
+    const rollChanged = seen.roll !== rollKey && !!rollKey;
+    const prevHand = seen.hand;
     setSeen({ roll: rollKey, hand });
-    if (seen.roll !== rollKey && rollKey && seen.hand && hand) {
+    if (prevHand && hand) {
       const cards: Partial<Record<Resource, number>> = {};
       for (const r of RESOURCES) {
-        const d = (hand[r] ?? 0) - (seen.hand[r] ?? 0);
-        if (d > 0) cards[r] = d;
+        const d = (hand[r] ?? 0) - (prevHand[r] ?? 0);
+        if (d !== 0) cards[r] = d;
       }
-      if (Object.keys(cards).length > 0) setGain({ key: rollKey, cards });
+      if (Object.keys(cards).length > 0) {
+        setDelta((prev) => ({
+          id: (prev?.id ?? 0) + 1,
+          waitRoll: rollChanged ? rollKey : null,
+          cards,
+        }));
+      }
     }
   }
+  const waiting =
+    delta !== null &&
+    delta.waitRoll !== null &&
+    revealKey !== undefined &&
+    delta.waitRoll !== revealKey;
   useEffect(() => {
-    if (!gain || (revealKey !== undefined && gain.key !== revealKey)) return;
-    const timer = setTimeout(() => setGain(null), 3000);
+    if (!delta || waiting) return;
+    const timer = setTimeout(() => setDelta(null), 3000);
     return () => clearTimeout(timer);
-  }, [gain, revealKey]);
-  const shown =
-    gain && (revealKey === undefined || gain.key === revealKey) ? gain : null;
+  }, [delta, waiting]);
+  const shown = delta && !waiting ? delta : null;
   const [zoom, setZoom] = useState<ZoomTarget | null>(null);
   const closeZoom = useCallback(() => setZoom(null), []);
   const groups = DEV_ORDER.map((card) => ({
@@ -438,12 +452,12 @@ export function HandPanel({
         <div className="ct-hand-row">
           {RESOURCES.map((r) => {
             const n = hand?.[r] ?? 0;
-            const plus = shown?.cards[r] ?? 0;
+            const diff = shown?.cards[r] ?? 0;
             return (
               <button
                 type="button"
                 key={r}
-                className={`ct-card ${n === 0 ? "is-empty" : ""} ${n > 1 ? "is-stack" : ""} ${plus > 0 ? "is-gain" : ""}`}
+                className={`ct-card ${n === 0 ? "is-empty" : ""} ${n > 1 ? "is-stack" : ""} ${diff > 0 ? "is-gain" : diff < 0 ? "is-loss" : ""}`}
                 style={{ "--card": RESOURCE_COLOR[r] } as React.CSSProperties}
                 aria-label={`${n} ${RESOURCE_NAME[r]}`}
                 title={`${RESOURCE_NAME[r]} · nhấn để xem`}
@@ -459,14 +473,14 @@ export function HandPanel({
                 />
                 <span className="ct-card-name">{RESOURCE_NAME[r]}</span>
                 <b className="ct-card-count">{n}</b>
-                {plus > 0 && (
+                {diff !== 0 && (
                   <b
-                    key={shown?.key}
-                    className="ct-gain"
+                    key={shown?.id}
+                    className={`ct-gain ${diff < 0 ? "is-loss" : ""}`}
                     aria-hidden="true"
                     data-testid={`ct-gain-${r}`}
                   >
-                    +{plus}
+                    {diff > 0 ? `+${diff}` : diff}
                   </b>
                 )}
               </button>

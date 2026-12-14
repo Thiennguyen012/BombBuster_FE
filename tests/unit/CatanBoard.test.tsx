@@ -183,6 +183,23 @@ describe("Catan board", () => {
     expect(screen.queryByTestId("ct-pgain-p3")).toBeNull();
   });
 
+  it("pops +n and -n over resource cards whenever hand counts change", () => {
+    const view = makeView();
+    view.me!.hand = { BRICK: 2, WOOD: 1, WOOL: 0, WHEAT: 3, ORE: 0 };
+    setup(view);
+    render(<CatanBoard />);
+    expect(screen.queryByTestId(/^ct-gain-/)).toBeNull();
+
+    const next = structuredClone(view);
+    next.me!.hand = { BRICK: 0, WOOD: 1, WOOL: 2, WHEAT: 2, ORE: 0 };
+    act(() => useGameStore.setState({ genericState: next, version: 5 }));
+    expect(screen.getByTestId("ct-gain-BRICK")).toHaveTextContent("-2");
+    expect(screen.getByTestId("ct-gain-WHEAT")).toHaveTextContent("-1");
+    expect(screen.getByTestId("ct-gain-WOOL")).toHaveTextContent("+2");
+    expect(screen.queryByTestId("ct-gain-WOOD")).toBeNull();
+    expect(screen.queryByTestId("ct-gain-ORE")).toBeNull();
+  });
+
   it("opens the bank at the port rate when tapping an owned port", () => {
     const view = makeView();
     const port = view.board.ports.find((p) => p.type !== "GENERIC_3_1")!;

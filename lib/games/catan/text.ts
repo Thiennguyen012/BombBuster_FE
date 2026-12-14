@@ -144,7 +144,7 @@ export const CATAN_ERRORS: Record<string, string> = {
   BANK_EMPTY: "Ngân hàng không còn đủ lá đó.",
   TRADE_GONE: "Phiên giao dịch đã hết hạn hoặc bị đóng.",
   NOT_YOUR_TRADE: "Phiên giao dịch này không dành cho bạn.",
-  TRADE_NOT_ALLOWED: "Chỉ được giao dịch với người đang đến lượt.",
+  TRADE_NOT_ALLOWED: "Chỉ người đang đến lượt mới được mời giao dịch.",
   TRADE_BUSY: "Đang có phiên giao dịch khác trên bàn.",
   TRADE_CHANGED: "Đề nghị vừa thay đổi, hãy xem lại rồi bấm đồng ý.",
   TRADE_NOT_OPEN: "Phiên giao dịch chưa được mở.",
