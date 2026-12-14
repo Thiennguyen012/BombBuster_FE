@@ -235,6 +235,12 @@ describe("Catan board", () => {
       "aria-pressed",
       "true",
     );
+    // Cảng 2:1 chỉ nhận đúng loại của nó: các loại khác không có trong cột "đưa",
+    // và không chọn nhận chính loại đó.
+    expect(
+      document.querySelectorAll("[data-testid^='ct-bank-give-']"),
+    ).toHaveLength(1);
+    expect(screen.getByTestId(`ct-bank-want-${resource}`)).toBeDisabled();
     fireEvent.click(screen.getByTestId(`ct-bank-want-${other}`));
     fireEvent.click(screen.getByTestId("ct-bank-trade"));
     expect(perform).toHaveBeenCalledWith({

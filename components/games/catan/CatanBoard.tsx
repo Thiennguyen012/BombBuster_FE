@@ -169,6 +169,8 @@ function Table({
   const [shop, setShop] = useState<{
     give: Resource | null;
     port?: string;
+    /** Cảng 2:1 một loại: chỉ đưa được loại đó. */
+    only?: boolean;
   } | null>(null);
   const closeShop = useCallback(() => setShop(null), []);
   const [devPick, setDevPick] = useState<"INVENTION" | "MONOPOLY" | null>(null);
@@ -327,6 +329,7 @@ function Table({
           ? null
           : (port.type.replace("_2_1", "") as Resource),
       port: label,
+      only: port.type !== "GENERIC_3_1",
     });
   };
 
@@ -858,6 +861,7 @@ function Table({
           onClose={closeShop}
           initialGive={shop.give}
           portLabel={shop.port}
+          onlyGive={shop.only ? shop.give : null}
         />
       )}
 

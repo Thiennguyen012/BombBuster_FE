@@ -44,6 +44,7 @@ export function BankShop({
   onClose,
   initialGive = null,
   portLabel,
+  onlyGive = null,
 }: {
   view: CatanView;
   perform: Perform;
@@ -54,12 +55,14 @@ export function BankShop({
   initialGive?: Resource | null;
   /** Mở từ một cảng: tên cảng hiện ở đầu hộp. */
   portLabel?: string;
+  /** Mở từ cảng 2:1 của một loại: chỉ được đưa đúng loại đó (cảng đó không đổi loại khác). */
+  onlyGive?: Resource | null;
 }) {
   const hand = view.me?.hand;
   const rates = view.legal?.bankRates;
   const bank = view.bank;
   const [want, setWant] = useState<Pick | null>(null);
-  const [give, setGive] = useState<Resource | null>(initialGive);
+  const [give, setGive] = useState<Resource | null>(onlyGive ?? initialGive);
   const [lots, setLots] = useState(1);
   const [busy, setBusy] = useState(false);
 
@@ -78,7 +81,9 @@ export function BankShop({
   const rateOf = (r: Resource) => rates?.[r] ?? 4;
 
   const wantRes = want && want !== "DEV" ? want : null;
-  const giveOk = (r: Resource) => r !== wantRes && have(r) >= rateOf(r);
+  const giveOk = (r: Resource) =>
+    (!onlyGive || r === onlyGive) && r !== wantRes && have(r) >= rateOf(r);
+  const giveRows = onlyGive ? [onlyGive] : RESOURCES;
   const stock = wantRes ? stockOf(wantRes) : null;
   const max =
     wantRes && give && giveOk(give)
@@ -110,7 +115,7 @@ export function BankShop({
       give: { [give]: rateOf(give) * n },
       want: { [wantRes]: n },
     }).then(() => {
-      setGive(null);
+      setGive(onlyGive);
       setLots(1);
     });
   };
@@ -166,7 +171,7 @@ export function BankShop({
                     key={r}
                     type="button"
                     className={`ct-shop-tile ${want === r ? "is-on" : ""}`}
-                    disabled={s === 0}
+                    disabled={s === 0 || r === onlyGive}
                     onClick={() => pickWant(r)}
                     aria-pressed={want === r}
                     data-testid={`ct-bank-want-${r}`}
@@ -175,7 +180,13 @@ export function BankShop({
                     <span className="ct-shop-tile-info">
                       <b>{RESOURCE_NAME[r]}</b>
                       <small>
-                        {s === 0 ? "hết" : s === null ? "kho ?" : `kho ${s}`}
+                        {r === onlyGive
+                          ? "đang đưa"
+                          : s === 0
+                            ? "hết"
+                            : s === null
+                              ? "kho ?"
+                              : `kho ${s}`}
                       </small>
                     </span>
                   </button>
@@ -240,9 +251,13 @@ export function BankShop({
             </section>
           ) : (
             <section className="ct-shop-col">
-              <h3>Tài nguyên của bạn · chọn lá đưa</h3>
+              <h3>
+                {onlyGive
+                  ? `Cảng này chỉ nhận ${RESOURCE_NAME[onlyGive]}`
+                  : "Tài nguyên của bạn · chọn lá đưa"}
+              </h3>
               <ul className="ct-shop-rows">
-                {RESOURCES.map((r) => {
+                {giveRows.map((r) => {
                   const rate = rateOf(r);
                   const ok = giveOk(r);
                   return (
