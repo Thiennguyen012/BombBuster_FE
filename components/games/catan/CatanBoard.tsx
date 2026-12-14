@@ -451,9 +451,9 @@ function Table({
       ? view.trade
       : null;
   const canAct = view.phase === "MAIN" && myTurn && !!build;
-  const diceTotal = view.turn.dice
-    ? view.turn.dice[0] + view.turn.dice[1]
-    : null;
+  // Khung xúc xắc ở cột phải chỉ hiện kết quả khi hiệu ứng tung giữa màn hình đã xong.
+  const shownDice = rolling ? null : view.turn.dice;
+  const diceTotal = shownDice ? shownDice[0] + shownDice[1] : null;
 
   return (
     <GameShell
@@ -544,8 +544,8 @@ function Table({
                 }
                 data-testid="ct-dice"
               >
-                <Die value={view.turn.dice?.[0] ?? 0} />
-                <Die value={view.turn.dice?.[1] ?? 0} />
+                <Die value={shownDice?.[0] ?? 0} />
+                <Die value={shownDice?.[1] ?? 0} />
               </div>
               <div className="ct-dice-total">
                 <small>Tổng</small>

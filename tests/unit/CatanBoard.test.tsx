@@ -172,8 +172,17 @@ describe("Catan board", () => {
     // Xúc xắc lăn giữa màn hình trước; "+n" chờ tới khi xong (ở đây nhấn để bỏ qua).
     expect(screen.getByTestId("ct-dice-roll-total")).toHaveTextContent("8");
     expect(screen.queryByTestId(/^ct-gain-/)).toBeNull();
+    // Khung xúc xắc bên phải chưa lộ kết quả khi đang lăn.
+    expect(screen.getByTestId("ct-dice")).toHaveAttribute(
+      "aria-label",
+      "Chưa tung",
+    );
     fireEvent.click(screen.getByTestId("ct-dice-roll"));
     expect(screen.queryByTestId("ct-dice-roll")).toBeNull();
+    expect(screen.getByTestId("ct-dice")).toHaveAttribute(
+      "aria-label",
+      "Xúc xắc: 8",
+    );
     expect(screen.getByTestId("ct-gain-BRICK")).toHaveTextContent("+2");
     expect(screen.getByTestId("ct-gain-WHEAT")).toHaveTextContent("+1");
     expect(screen.queryByTestId("ct-gain-ORE")).toBeNull();
