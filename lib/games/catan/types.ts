@@ -174,6 +174,11 @@ export type CatanView = {
   trade: TradeSession | null;
   setup: { index: number; total: number; lastVertex: string | null };
   orderRoll?: OrderRollState | null;
+  lastOrderRoll?: {
+    seq: number;
+    player: string;
+    dice: [number, number];
+  } | null;
   me: {
     hand: Record<Resource, number>;
     devCards: DevCard[];

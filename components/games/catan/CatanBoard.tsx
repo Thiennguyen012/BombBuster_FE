@@ -365,11 +365,21 @@ function Table({
   };
   const onHex = (hex: string) => act({ type: "MOVE_ROBBER", hex });
 
-  // Lần tung mới: chiếu hiệu ứng xúc xắc giữa màn hình; xong mới sáng ô trùng số và hiện "+n".
+  // Lần tung mới (cả tung chọn người đi trước và tung trong lượt): chiếu hiệu ứng xúc xắc 3D giữa màn hình.
   // Lần tung đã có sẵn khi mở bàn (tải lại trang) thì coi như đã xem.
-  const diceKey = view.turn.dice ? `${view.turn.number}:${view.turn.dice}` : "";
+  const orderRollEvent = view.lastOrderRoll ?? null;
+  const isOrderRoll = !view.turn.dice && !!orderRollEvent;
+  const activeDice = view.turn.dice ?? orderRollEvent?.dice ?? null;
+  const activeRoller = view.turn.dice
+    ? view.turn.playerId
+    : (orderRollEvent?.player ?? view.turn.playerId);
+  const diceKey = view.turn.dice
+    ? `${view.turn.number}:${view.turn.dice}`
+    : orderRollEvent
+      ? `o:${orderRollEvent.seq}:${orderRollEvent.dice}`
+      : "";
   const [rollSeen, setRollSeen] = useState(diceKey);
-  const rolling = !!diceKey && diceKey !== rollSeen && !!view.turn.dice;
+  const rolling = !!diceKey && diceKey !== rollSeen && !!activeDice;
   const [lit, setLit] = useState<number | null>(null);
   const diceTotalNow = (view.turn.dice ?? [0, 0]).reduce((a, b) => a + b, 0);
   // Sản lượng của lần tung này: dòng PRODUCE ngay sau dòng ROLL cuối trong log công khai.
@@ -385,9 +395,26 @@ function Table({
   const [produce, setProduce] = useState<Record<string, Cards> | null>(null);
   const finishRoll = useCallback(() => {
     setRollSeen(diceKey);
-    setLit(diceTotalNow);
-    setProduce(produceGains);
-  }, [diceKey, diceTotalNow, produceGains]);
+    if (!isOrderRoll) {
+      setLit(diceTotalNow);
+      setProduce(produceGains);
+    }
+  }, [diceKey, isOrderRoll, diceTotalNow, produceGains]);
+
+  // Thông báo ngắn khi mới vào pha tung xúc xắc chọn người đi trước (hoặc vòng hoà).
+  const orderRound =
+    view.phase === "ROLL_ORDER" ? (view.orderRoll?.round ?? 1) : 0;
+  const [orderNotice, setOrderNotice] = useState(orderRound > 0);
+  const [seenOrderRound, setSeenOrderRound] = useState(orderRound);
+  if (orderRound !== seenOrderRound) {
+    setSeenOrderRound(orderRound);
+    setOrderNotice(orderRound > 0);
+  }
+  useEffect(() => {
+    if (!orderNotice) return;
+    const timer = setTimeout(() => setOrderNotice(false), 2600);
+    return () => clearTimeout(timer);
+  }, [orderNotice, orderRound]);
   useEffect(() => {
     if (lit === null && produce === null) return;
     const timer = setTimeout(() => {
@@ -400,16 +427,14 @@ function Table({
   const current = nameOf(view.turn.playerId);
   const hint = (() => {
     if (view.finished) return "Ván đã kết thúc.";
-    if (view.phase === "ROLL_ORDER")
-      return legal?.rollOrder
-        ? "Tung xúc xắc để chọn người đi đầu tiên!"
-        : "Đang chờ mọi người tung xúc xắc chọn người đi đầu.";
     if (view.phase === "DISCARD")
       return (legal?.discard ?? 0) > 0
         ? `Ra 7! Bạn phải bỏ ${legal?.discard} lá.`
         : "Ra 7! Đang chờ mọi người bỏ bớt bài.";
     if (!myTurn) return `${current}: ${PHASE_LABEL[view.phase]}.`;
     switch (view.phase) {
+      case "ROLL_ORDER":
+        return "Tung xúc xắc để quyết định người đi trước.";
       case "SETUP_SETTLEMENT":
         return "Chọn một góc sáng để đặt làng khởi đầu.";
       case "SETUP_ROAD":
@@ -465,7 +490,10 @@ function Table({
       : null;
   const canAct = view.phase === "MAIN" && myTurn && !!build;
   // Khung xúc xắc ở cột phải chỉ hiện kết quả khi hiệu ứng tung giữa màn hình đã xong.
-  const shownDice = rolling ? null : view.turn.dice;
+  const shownDice = rolling
+    ? null
+    : (view.turn.dice ??
+      (view.phase === "ROLL_ORDER" ? (orderRollEvent?.dice ?? null) : null));
   const diceTotal = shownDice ? shownDice[0] + shownDice[1] : null;
 
   return (
@@ -534,7 +562,34 @@ function Table({
             onPort={view.me ? onPort : undefined}
             litNumber={lit}
           />
-          {view.phase === "SETUP_SETTLEMENT" || view.phase === "SETUP_ROAD" ? (
+          {view.phase === "ROLL_ORDER" && view.orderRoll ? (
+            <div
+              className="ct-setup-progress ct-order-strip"
+              data-testid="ct-order-strip"
+            >
+              <span>
+                {view.orderRoll.round > 1
+                  ? `Tung lại (vòng ${view.orderRoll.round})`
+                  : "Chọn người đi trước"}
+              </span>
+              {view.orderRoll.contenders.map((id) => {
+                const r = view.orderRoll!.rolls[id];
+                const total = r ? r[0] + r[1] : null;
+                return (
+                  <span
+                    key={id}
+                    className={`ct-order-chip ${id === view.turn.playerId ? "is-turn" : ""}`}
+                    data-testid={`ct-order-chip-${id}`}
+                  >
+                    <i style={{ backgroundColor: colorOf(id) }} />
+                    {id === view.you ? "Bạn" : nameOf(id)}:{" "}
+                    <b>{total ?? "…"}</b>
+                  </span>
+                );
+              })}
+            </div>
+          ) : view.phase === "SETUP_SETTLEMENT" ||
+            view.phase === "SETUP_ROAD" ? (
             <div className="ct-setup-progress">
               Đặt quân khởi đầu{" "}
               {Math.min(view.setup.index + 1, view.setup.total)}/
@@ -567,12 +622,14 @@ function Table({
                 <Die value={shownDice?.[0] ?? 0} />
                 <Die value={shownDice?.[1] ?? 0} />
               </div>
-              {legal?.roll ? (
+              {legal?.roll || legal?.rollOrder ? (
                 <button
                   type="button"
                   className="ct-btn ct-btn-go ct-roll-inline"
-                  onClick={() => act({ type: "ROLL_DICE" })}
-                  disabled={paused}
+                  onClick={() =>
+                    act({ type: legal?.rollOrder ? "ROLL_ORDER" : "ROLL_DICE" })
+                  }
+                  disabled={paused || rolling}
                   data-testid="ct-roll"
                 >
                   Tung xúc xắc
@@ -809,19 +866,34 @@ function Table({
         )}
       </section>
 
-      {rolling && (
+      {rolling && activeDice && (
         <DiceRollOverlay
           key={diceKey}
           rollKey={diceKey}
-          dice={view.turn.dice as [number, number]}
-          roller={
-            view.turn.playerId === view.you ? "Bạn" : nameOf(view.turn.playerId)
-          }
+          dice={activeDice}
+          roller={activeRoller === view.you ? "Bạn" : nameOf(activeRoller)}
           onDone={finishRoll}
         />
       )}
 
-      {turnBanner && (
+      {orderNotice && !rolling && (
+        <div
+          className="ct-turn-overlay"
+          role="status"
+          data-testid="ct-order-banner"
+          onClick={() => setOrderNotice(false)}
+        >
+          <div className="ct-turn-banner ct-order-banner">
+            <strong>
+              {orderRound > 1
+                ? "Hoà điểm cao nhất — tung lại!"
+                : "Tung xúc xắc quyết định người đi trước"}
+            </strong>
+          </div>
+        </div>
+      )}
+
+      {turnBanner && !orderNotice && (
         <div
           className="ct-turn-overlay"
           role="status"
@@ -850,18 +922,6 @@ function Table({
         >
           {tip.text}
         </div>
-      )}
-
-      {/* Tung xúc xắc chọn người đi trước (§4.1) */}
-      {view.phase === "ROLL_ORDER" && view.orderRoll && !view.finished && (
-        <OrderRollModal
-          view={view}
-          nameOf={nameOf}
-          colorOf={colorOf}
-          canRoll={!!legal?.rollOrder && !paused}
-          remainingMs={remaining}
-          onRoll={() => act({ type: "ROLL_ORDER" })}
-        />
       )}
 
       {/* Bỏ bài khi ra 7 (chờ xúc xắc lăn xong mới hiện) */}
@@ -1111,147 +1171,6 @@ function Table({
         </button>
       )}
     </GameShell>
-  );
-}
-
-function OrderRollModal({
-  view,
-  nameOf,
-  colorOf,
-  canRoll,
-  remainingMs,
-  onRoll,
-}: {
-  view: CatanView;
-  nameOf: (id: string) => string;
-  colorOf: (id: string) => string;
-  canRoll: boolean;
-  remainingMs: number | null;
-  onRoll: () => void;
-}) {
-  const orderRoll = view.orderRoll!;
-  const myRoll = orderRoll.rolls[view.you];
-  const inContenders = orderRoll.contenders.includes(view.you);
-  const rolledTotals = Object.values(orderRoll.rolls).map(([a, b]) => a + b);
-  const best = rolledTotals.length > 0 ? Math.max(...rolledTotals) : null;
-  const secs = remainingMs === null ? null : Math.ceil(remainingMs / 1000);
-  const prevRound =
-    orderRoll.history.length > 0
-      ? orderRoll.history[orderRoll.history.length - 1]
-      : null;
-
-  return (
-    <div
-      className="gu-overlay"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Tung xúc xắc chọn người đi trước"
-    >
-      <div className="ct-order-modal" data-testid="ct-order-roll-modal">
-        <header className="ct-shop-head">
-          <div>
-            <h2>
-              Tung xúc xắc chọn người đi trước
-              {orderRoll.round > 1 && (
-                <span className="ct-shop-port">
-                  Vòng hoà #{orderRoll.round}
-                </span>
-              )}
-            </h2>
-            <p>
-              {orderRoll.round > 1
-                ? "Có người bằng điểm cao nhất — những người bằng điểm tung lại để phân thắng bại."
-                : "Ai tung được tổng cao nhất sẽ đặt làng đầu tiên, sau đó đi theo chiều kim đồng hồ."}
-            </p>
-          </div>
-          {secs !== null && (
-            <span className="ct-trade-pill" data-testid="ct-order-roll-timer">
-              {secs}s
-            </span>
-          )}
-        </header>
-
-        <ul className="ct-order-list">
-          {view.players
-            .filter((p) => p.status === "ACTIVE")
-            .map((p) => {
-              const active = orderRoll.contenders.includes(p.id);
-              const roll = orderRoll.rolls[p.id];
-              const total = roll ? roll[0] + roll[1] : null;
-              const isBest =
-                active && total !== null && best !== null && total === best;
-              const isMe = p.id === view.you;
-              const prev = prevRound?.[p.id];
-              return (
-                <li
-                  key={p.id}
-                  className={`ct-order-row ${isBest ? "is-best" : ""} ${!active ? "is-out" : ""} ${isMe ? "is-me" : ""}`}
-                  data-testid={`ct-order-row-${p.id}`}
-                >
-                  <span
-                    className="ct-avatar"
-                    style={{ "--pc": colorOf(p.id) } as React.CSSProperties}
-                    aria-hidden="true"
-                  >
-                    {nameOf(p.id).trim().charAt(0).toUpperCase() || "?"}
-                  </span>
-                  <span className="ct-order-who">
-                    <b>
-                      {nameOf(p.id)}
-                      {isMe ? " (bạn)" : ""}
-                    </b>
-                    <small>
-                      {!active
-                        ? prev
-                          ? `Vòng trước: ${prev[0] + prev[1]}`
-                          : "Đã dừng ở vòng trước"
-                        : roll
-                          ? "Đã tung"
-                          : isMe
-                            ? "Đến lượt bạn tung"
-                            : "Đang chờ tung…"}
-                    </small>
-                  </span>
-                  <span className="ct-order-result">
-                    {roll ? (
-                      <>
-                        <Die value={roll[0]} />
-                        <Die value={roll[1]} />
-                        <b className="ct-order-total">{total}</b>
-                      </>
-                    ) : (
-                      <span className="ct-order-wait">
-                        {active ? "…" : "—"}
-                      </span>
-                    )}
-                  </span>
-                </li>
-              );
-            })}
-        </ul>
-
-        <footer className="ct-shop-foot">
-          <p>
-            {canRoll
-              ? "Nhấn Tung xúc xắc để quyết định thứ tự đặt làng."
-              : myRoll
-                ? `Bạn đã tung được ${myRoll[0] + myRoll[1]} — đang chờ người chơi khác…`
-                : !inContenders
-                  ? "Đang chờ các người chơi hoà điểm tung lại…"
-                  : "Đang tạm dừng…"}
-          </p>
-          <button
-            type="button"
-            className="ct-shop-go"
-            disabled={!canRoll}
-            onClick={onRoll}
-            data-testid="ct-order-roll-btn"
-          >
-            {myRoll ? `Đã tung (${myRoll[0] + myRoll[1]})` : "Tung xúc xắc"}
-          </button>
-        </footer>
-      </div>
-    </div>
   );
 }
 

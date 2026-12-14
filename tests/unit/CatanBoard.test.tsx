@@ -374,25 +374,44 @@ describe("Catan board", () => {
     expect(perform).toHaveBeenCalledWith({ type: "END_TURN" });
   });
 
-  it("renders the roll-for-order modal and lets the player roll to decide turn order", () => {
+  it("shows the roll-for-order banner, rolls via the dice button, and plays the 3D dice overlay", () => {
     const view = makeView({
       phase: "ROLL_ORDER",
-      turn: { ...base.turn, dice: null },
+      turn: { ...base.turn, playerId: "p1", dice: null },
       orderRoll: {
         round: 1,
         contenders: ["p1", "p2", "p3"],
-        rolls: { p2: [4, 5] },
+        rolls: {},
         history: [],
       },
+      lastOrderRoll: null,
       legal: { discard: 0, tradeWith: [], rollOrder: true },
     });
     setup(view);
     render(<CatanBoard />);
-    const modal = screen.getByTestId("ct-order-roll-modal");
-    expect(modal).toHaveTextContent("Tung xúc xắc chọn người đi trước");
-    expect(screen.getByTestId("ct-order-row-p2")).toHaveTextContent("9");
-    fireEvent.click(screen.getByTestId("ct-order-roll-btn"));
+    expect(screen.getByTestId("ct-order-banner")).toHaveTextContent(
+      "Tung xúc xắc quyết định người đi trước",
+    );
+    expect(screen.getByTestId("ct-order-strip")).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("ct-roll"));
     expect(perform).toHaveBeenCalledWith({ type: "ROLL_ORDER" });
+
+    // Khi server trả kết quả tung của p1, hiệu ứng xúc xắc 3D của game chạy lên.
+    const afterRoll = makeView({
+      phase: "ROLL_ORDER",
+      turn: { ...base.turn, playerId: "p2", dice: null },
+      orderRoll: {
+        round: 1,
+        contenders: ["p1", "p2", "p3"],
+        rolls: { p1: [5, 4] },
+        history: [],
+      },
+      lastOrderRoll: { seq: 1, player: "p1", dice: [5, 4] },
+      legal: { discard: 0, tradeWith: [], rollOrder: false },
+    });
+    act(() => useGameStore.setState({ genericState: afterRoll, version: 2 }));
+    expect(screen.getByTestId("ct-dice-roll-total")).toHaveTextContent("9");
+    expect(screen.getByTestId("ct-order-chip-p1")).toHaveTextContent("9");
   });
 
   it("places a setup settlement on a legal corner", () => {

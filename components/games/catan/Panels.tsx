@@ -431,21 +431,22 @@ export function AwardsGroup({
             ? view.players.find((x) => x.id === it.holder)
             : undefined;
           const mine = !!p && p.id === view.you;
+          const sub = p
+            ? `${mine ? "Bạn" : nameOf(p.id)} · ${it.detail(p)}`
+            : it.empty;
           return (
             <div
               key={it.kind}
               className={`ct-award-badge ${p ? "is-held" : ""} ${mine ? "is-mine" : ""}`}
               data-testid={`ct-award-${it.kind}`}
-              title={`${it.title} · +2 điểm`}
+              title={`${it.title} (+2 điểm) · ${sub}`}
+              aria-label={`${it.title} (+2 điểm) · ${sub}`}
+              tabIndex={0}
             >
-              <AwardBadge kind={it.kind} />
-              <span>
-                <b>{it.title}</b>
-                <small>
-                  {p
-                    ? `${mine ? "Bạn" : nameOf(p.id)} · ${it.detail(p)}`
-                    : it.empty}
-                </small>
+              <AwardBadge kind={it.kind} size={64} />
+              <span className="ct-award-tip" role="tooltip">
+                <b>{it.title} (+2 điểm)</b>
+                <small>{sub}</small>
               </span>
             </div>
           );

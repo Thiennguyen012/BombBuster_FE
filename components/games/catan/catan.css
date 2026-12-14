@@ -326,45 +326,59 @@
   border-left: 1px solid var(--ct-line);
 }
 .ct-award-badge {
-  display: flex;
-  width: 190px;
+  position: relative;
+  display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 4px 10px 4px 4px;
-  border: 1px solid var(--ct-line);
-  border-radius: 14px;
-  background: #0c151e;
-  opacity: 0.8;
-  filter: grayscale(0.35);
+  justify-content: center;
+  padding: 2px;
+  border-radius: 12px;
+  cursor: default;
+  transition: transform 0.14s ease;
 }
-.ct-award-badge.is-held {
-  opacity: 1;
-  filter: none;
-  border-color: #8a6d24;
-  background: #1f1a0c;
-}
-.ct-award-badge.is-mine {
-  border-color: var(--ct-accent);
-  box-shadow: 0 0 0 1px var(--ct-accent);
+.ct-award-badge:hover,
+.ct-award-badge:focus-visible {
+  transform: translateY(-2px);
+  outline: none;
 }
 .ct-award-badge svg {
+  display: block;
   flex: none;
+  filter: drop-shadow(0 4px 10px #0009);
 }
-.ct-award-badge > span {
+.ct-award-tip {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  z-index: 40;
   display: flex;
-  min-width: 0;
   flex-direction: column;
-  line-height: 1.3;
+  gap: 2px;
+  padding: 6px 10px;
+  border: 1px solid #355068;
+  border-radius: 10px;
+  background: #0b1622f5;
+  box-shadow: 0 10px 24px #000b;
+  color: #f2f6fa;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-50%, 4px);
+  transition:
+    opacity 0.14s ease,
+    transform 0.14s ease;
 }
-.ct-award-badge b {
+.ct-award-badge:hover .ct-award-tip,
+.ct-award-badge:focus-visible .ct-award-tip {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+.ct-award-tip b {
   font-size: 12px;
+  font-weight: 800;
 }
-.ct-award-badge small {
-  color: #9fb3c2;
-  font-size: 11px;
-}
-.ct-award-badge.is-held small {
+.ct-award-tip small {
   color: var(--ct-accent);
+  font-size: 11px;
 }
 .ct-hand-group h2 {
   font-size: 13px;
@@ -2927,97 +2941,47 @@ button.ct-card:focus-visible {
   }
 }
 
-/* ---------- hộp tung xúc xắc chọn người đi trước ---------- */
-.ct-order-modal {
+/* ---------- dải điểm & thông báo chọn người đi trước ---------- */
+.ct-order-strip {
   display: flex;
-  width: min(560px, calc(100vw - 24px));
-  max-height: calc(100dvh - 28px);
-  flex-direction: column;
-  overflow: hidden;
-  border: 1px solid #22364a;
-  border-radius: 18px;
-  background: #0f1a25;
-  color: #e6edf2;
-  box-shadow: 0 24px 60px #000c;
-}
-.ct-order-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 16px 20px;
-  overflow-y: auto;
-}
-.ct-order-row {
-  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
-  padding: 10px 14px;
-  border: 1.5px solid #22384c;
-  border-radius: 12px;
-  background: #102030;
-  transition:
-    border-color 0.15s ease,
-    background 0.15s ease;
+  gap: 8px;
 }
-.ct-order-row.is-me {
-  border-color: #385873;
-}
-.ct-order-row.is-best {
-  border-color: #f2c14e;
-  background: #1f2214;
-}
-.ct-order-row.is-out {
-  opacity: 0.48;
-}
-.ct-order-who {
-  display: flex;
-  min-width: 0;
-  flex: 1;
-  flex-direction: column;
-  line-height: 1.25;
-}
-.ct-order-who b {
-  overflow: hidden;
-  font-size: 14px;
-  font-weight: 800;
-  color: #f2f6fa;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.ct-order-who small {
-  color: #8ea5b8;
+.ct-order-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border: 1px solid #22384c;
+  border-radius: 999px;
+  background: #0f1e2c;
+  color: #cbd8e3;
   font-size: 12px;
 }
-.ct-order-result {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 6px;
+.ct-order-chip.is-turn {
+  border-color: #f2c14e;
+  color: #fff;
 }
-.ct-order-result .ct-die {
-  width: 32px;
-  height: 32px;
-}
-.ct-order-total {
-  min-width: 30px;
-  padding: 3px 8px;
+.ct-order-chip i {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
   border-radius: 999px;
-  background: #1a2d3f;
-  color: #f2f6fa;
-  font-size: 15px;
+}
+.ct-order-chip b {
+  color: #f2c14e;
   font-variant-numeric: tabular-nums;
-  font-weight: 900;
+}
+.ct-order-banner {
+  flex-direction: column;
+  gap: 4px;
   text-align: center;
 }
-.ct-order-row.is-best .ct-order-total {
-  background: #f2c14e;
-  color: #1a1405;
-}
-.ct-order-wait {
-  color: #6b8294;
-  font-size: 15px;
-  font-weight: 700;
-  padding: 0 10px;
+.ct-order-banner small {
+  color: #b8c8d4;
+  font-size: 13px;
+  font-weight: 600;
 }
 
 /* ---------- hộp bỏ bài khi ra 7 ---------- */
