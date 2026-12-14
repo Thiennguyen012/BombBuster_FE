@@ -479,6 +479,11 @@ function Table({
               longestRoute={view.awards.longestRoute === p.id}
               largestArmy={view.awards.largestArmy === p.id}
               gain={produce?.[p.id]}
+              onTrade={
+                tradeWith.includes(p.id) && !paused && !view.finished
+                  ? () => act({ type: "TRADE_REQUEST", to: p.id })
+                  : undefined
+              }
             />
           ))}
         </ul>

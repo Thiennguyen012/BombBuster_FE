@@ -97,6 +97,7 @@ export function PlayerCard({
   longestRoute,
   largestArmy,
   gain,
+  onTrade,
 }: {
   player: CatanPlayer;
   name: string;
@@ -108,7 +109,11 @@ export function PlayerCard({
   largestArmy: boolean;
   /** Tài nguyên vừa nhận từ lần tung (hiện "+n" trong lúc chia tài nguyên). */
   gain?: Cards;
+  /** Có thì nhấn vào thẻ sẽ hiện menu "Trao đổi" để mời người này giao dịch. */
+  onTrade?: () => void;
 }) {
+  const [menu, setMenu] = useState(false);
+  const menuOpen = menu && !!onTrade;
   const left = player.status === "LEFT";
   const status = left
     ? "Đã rời bàn"
@@ -125,10 +130,47 @@ export function PlayerCard({
   ];
   return (
     <li
-      className={`ct-pcard ${isTurn ? "is-turn" : ""} ${left ? "is-left" : ""}`}
+      className={`ct-pcard ${isTurn ? "is-turn" : ""} ${left ? "is-left" : ""} ${onTrade ? "is-tradable" : ""}`}
       style={{ "--pc": color } as React.CSSProperties}
       data-testid={`ct-player-${player.id}`}
+      onClick={onTrade ? () => setMenu((v) => !v) : undefined}
+      onMouseLeave={() => setMenu(false)}
+      onKeyDown={(e) => {
+        if (!onTrade) return;
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          setMenu((v) => !v);
+        } else if (e.key === "Escape") setMenu(false);
+      }}
+      tabIndex={onTrade ? 0 : undefined}
+      title={onTrade ? "Nhấn để mời giao dịch" : undefined}
     >
+      {menuOpen && (
+        <div className="ct-pcard-menu" role="menu">
+          <button
+            type="button"
+            role="menuitem"
+            onClick={(e) => {
+              e.stopPropagation();
+              setMenu(false);
+              onTrade?.();
+            }}
+            data-testid={`ct-player-trade-${player.id}`}
+          >
+            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+              <path
+                d="M4 8h13l-3.5-3.5M20 16H7l3.5 3.5"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+            Trao đổi
+          </button>
+        </div>
+      )}
       <div className="ct-pcard-head">
         <span className="ct-avatar" aria-hidden="true">
           {name.trim().charAt(0).toUpperCase() || "?"}

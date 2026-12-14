@@ -992,10 +992,7 @@
   },
   "legal": {
     "discard": 0,
-    "tradeWith": [
-      "p2",
-      "p3"
-    ],
+    "tradeWith": ["p2", "p3"],
     "endTurn": true,
     "trade": true,
     "bankRates": {

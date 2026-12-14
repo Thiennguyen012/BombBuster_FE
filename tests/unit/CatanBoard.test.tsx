@@ -7,7 +7,7 @@ import { useGameStore } from "../../store/gameStore";
 import { getGame } from "../../lib/games/registry";
 import { CATALOG, gameByPath } from "../../lib/games/catalog";
 import { describeLog, pips } from "../../lib/games/catan/text";
-import type { CatanView, Resource } from "../../lib/games/catan/types";
+import type { Cards, CatanView, Resource } from "../../lib/games/catan/types";
 import fixture from "./fixtures/catanView.json";
 
 /** View thật sinh từ PlayerView (be) — xem tests/unit/fixtures/catanView.json. */
@@ -478,8 +478,8 @@ describe("Catan board", () => {
     });
     unmountInvite();
 
-    // 3. Phiên đang mở: chỉnh bài đưa ra, nhắn chat riêng và bấm Đồng ý theo rev
-    setup(
+    // 3. Phiên đang mở: chat riêng, đồng ý theo rev, chọn lá rồi bấm Trao đổi
+    const openViewWith = (FROM: Cards) =>
       makeView({
         you: "p2",
         trade: {
@@ -488,7 +488,7 @@ describe("Catan board", () => {
           to: "p2",
           status: "OPEN",
           expiresAt: null,
-          fromCards: { BRICK: 1 },
+          fromCards: FROM,
           toCards: { WOOL: 1 },
           fromReady: true,
           toReady: false,
@@ -498,7 +498,7 @@ describe("Catan board", () => {
               seq: 1,
               player: "p1",
               text: "Đổi 1 Gạch lấy 1 Len nhé",
-              at: Date.now() - 2000,
+              at: 1000,
             },
           ],
         },
@@ -509,27 +509,13 @@ describe("Catan board", () => {
           ports: [],
         },
         legal: { discard: 0, tradeWith: [] },
-      }),
-      "p2",
-    );
-    render(<CatanBoard />);
+      });
+    setup(openViewWith({ BRICK: 1 }), "p2");
+    const { rerender } = render(<CatanBoard />);
     const session = screen.getByTestId("ct-trade-session");
     expect(within(session).getByTestId("ct-trade-chat")).toHaveTextContent(
       "Đổi 1 Gạch lấy 1 Len nhé",
     );
-    // Đặt thêm 1 Len
-    await act(async () => {
-      fireEvent.click(
-        within(
-          within(session).getByTestId("ct-trade-my-picker"),
-        ).getByLabelText("Thêm Len"),
-      );
-    });
-    expect(perform).toHaveBeenLastCalledWith({
-      type: "TRADE_SET",
-      tradeId: "T1",
-      cards: { WOOL: 2 },
-    });
     // Gửi tin nhắn riêng
     fireEvent.change(within(session).getByTestId("ct-trade-chat-input"), {
       target: { value: "Ok chốt luôn!" },
@@ -552,6 +538,42 @@ describe("Catan board", () => {
       ready: true,
       rev: 4,
     });
+    // Chọn thêm 1 Len: chưa gửi cho tới khi bấm "Trao đổi"; trong lúc đó không đồng ý được
+    perform.mockClear();
+    fireEvent.click(within(session).getByTestId("ct-trade-plus-WOOL"));
+    expect(perform).not.toHaveBeenCalled();
+    expect(within(session).getByTestId("ct-trade-ready")).toBeDisabled();
+    await act(async () => {
+      fireEvent.click(within(session).getByTestId("ct-trade-offer"));
+    });
+    expect(perform).toHaveBeenLastCalledWith({
+      type: "TRADE_SET",
+      tradeId: "T1",
+      cards: { WOOL: 2 },
+    });
+
+    // Bên kia đổi số lá đưa ra: hiện +n / −n trên từng loại
+    const FROM2 = { BRICK: 2, ORE: 0 };
+    useGameStore.setState({ genericState: openViewWith(FROM2) });
+    rerender(<CatanBoard />);
+    expect(screen.getByTestId("ct-trade-other-BRICK")).toHaveTextContent("+1");
+    useGameStore.setState({ genericState: openViewWith({ ORE: 1 }) });
+    rerender(<CatanBoard />);
+    expect(screen.getByTestId("ct-trade-other-BRICK")).toHaveTextContent("−2");
+    expect(screen.getByTestId("ct-trade-other-ORE")).toHaveTextContent("+1");
+  });
+
+  it("opens a trade invite from the player card menu", async () => {
+    setup(makeView());
+    render(<CatanBoard />);
+    fireEvent.click(screen.getByTestId("ct-player-p3"));
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("ct-player-trade-p3"));
+    });
+    expect(perform).toHaveBeenCalledWith({ type: "TRADE_REQUEST", to: "p3" });
+    // Thẻ của chính mình không có menu giao dịch
+    fireEvent.click(screen.getByTestId("ct-player-p1"));
+    expect(screen.queryByTestId("ct-player-trade-p1")).toBeNull();
   });
 
   it("shows the ranking when the game ends", () => {

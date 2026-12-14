@@ -2565,3 +2565,175 @@ button.ct-card:focus-visible {
     max-height: 190px;
   }
 }
+
+/* ---------- Thẻ người chơi: nhấn để mời giao dịch ---------- */
+.ct-pcard.is-tradable {
+  cursor: pointer;
+  transition: border-color 150ms ease;
+}
+.ct-pcard.is-tradable:hover,
+.ct-pcard.is-tradable:focus-visible {
+  border-color: #f2c14e;
+  outline: none;
+}
+.ct-pcard-menu {
+  position: absolute;
+  inset: auto 8px 8px;
+  z-index: 20;
+  display: flex;
+  justify-content: center;
+  padding: 4px;
+  border: 1px solid #3a5b72;
+  border-radius: 12px;
+  background: #13212df2;
+  box-shadow: 0 8px 22px #0009;
+  animation: ct-pmenu-in 140ms ease-out;
+}
+@keyframes ct-pmenu-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+.ct-pcard-menu button {
+  position: relative;
+  display: flex;
+  width: 100%;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 9px;
+  color: #f4f1e8;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.ct-pcard-menu button:hover {
+  background: #f2c14e;
+  color: #1b1408;
+}
+
+/* ---------- Phiên giao dịch: +n / −n khi số lá thay đổi, nút gửi ---------- */
+.ct-trade-delta {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  z-index: 3;
+  padding: 2px 8px;
+  border: 2px solid #fff;
+  border-radius: 999px;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+  animation: ct-trade-delta 2.6s ease-out forwards;
+}
+.ct-trade-delta.is-up {
+  background: #2e9d55;
+}
+.ct-trade-delta.is-down {
+  background: #d4504a;
+}
+@keyframes ct-trade-delta {
+  0% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.6);
+  }
+  12% {
+    opacity: 1;
+    transform: translateY(0) scale(1.15);
+  }
+  22% {
+    transform: scale(1);
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+}
+.ct-trade-send {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 10px;
+}
+.ct-trade-send .ct-btn-go {
+  min-width: 120px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ct-trade-delta {
+    animation: none;
+  }
+}
+
+/* Phiên giao dịch trên điện thoại xoay ngang: hai hàng lá thấp lại, chat co theo chiều cao. */
+@media (orientation: landscape) and (max-height: 540px) {
+  .ct-trade-modal {
+    max-height: calc(100dvh - 12px);
+    border-radius: 14px;
+  }
+  .ct-trade-modal .ct-shop-head {
+    padding: 6px 14px;
+  }
+  .ct-trade-modal .ct-shop-head p {
+    display: none;
+  }
+  .ct-trade-body {
+    grid-template-columns: minmax(0, 1.6fr) minmax(200px, 0.9fr);
+    gap: 10px;
+    overflow: hidden;
+    padding: 8px 12px;
+  }
+  .ct-trade-left {
+    gap: 8px;
+    overflow-y: auto;
+  }
+  .ct-trade-section,
+  .ct-trade-right {
+    gap: 6px;
+    padding: 8px 10px;
+  }
+  .ct-trade-side-head h3 {
+    font-size: 12px;
+  }
+  .ct-trade-cards {
+    gap: 6px;
+  }
+  .ct-trade-card {
+    height: 66px;
+    min-height: 0;
+    aspect-ratio: auto;
+    border-radius: 9px;
+  }
+  .ct-trade-card .ct-shop-tile-info b {
+    font-size: 11px;
+  }
+  .ct-trade-card .ct-shop-tile-info small {
+    font-size: 10px;
+  }
+  .ct-trade-card-qty,
+  .ct-trade-delta {
+    padding: 0 6px;
+    font-size: 11px;
+  }
+  .ct-trade-card.is-pick .ct-trade-card-qty {
+    top: 6px;
+    transform: translateX(-50%);
+  }
+  .ct-trade-send {
+    margin-top: 2px;
+  }
+  .ct-trade-send .ct-btn {
+    padding-block: 4px;
+  }
+  .ct-trade-chat-list {
+    min-height: 0;
+  }
+  .ct-trade-modal .ct-shop-foot {
+    padding: 6px 12px;
+  }
+}

@@ -25,6 +25,31 @@ const clean = (cards: Cards): Cards =>
     Object.entries(cards).filter(([, n]) => (n ?? 0) > 0),
   ) as Cards;
 
+/** Chữ ký so sánh 2 bộ lá không phụ thuộc thứ tự key. */
+const sig = (cards: Cards) => RESOURCES.map((r) => cards[r] ?? 0).join(",");
+
+/** Chênh lệch từng loại giữa 2 bộ lá (chỉ giữ loại có thay đổi). */
+const diff = (before: Cards, after: Cards): Cards =>
+  Object.fromEntries(
+    RESOURCES.map((r) => [r, (after[r] ?? 0) - (before[r] ?? 0)]).filter(
+      ([, n]) => n !== 0,
+    ),
+  ) as Cards;
+
+/** Huy hiệu "+n" / "−n" nổi trên lá khi số lượng vừa đổi. */
+function DeltaBadge({ n, flashKey }: { n: number; flashKey: number }) {
+  if (!n) return null;
+  return (
+    <span
+      key={flashKey}
+      className={`ct-trade-delta ${n > 0 ? "is-up" : "is-down"}`}
+      aria-hidden="true"
+    >
+      {n > 0 ? `+${n}` : `−${-n}`}
+    </span>
+  );
+}
+
 const overlaps = (a: Cards, b: Cards) =>
   RESOURCES.some((r) => (a[r] ?? 0) > 0 && (b[r] ?? 0) > 0);
 
@@ -248,6 +273,43 @@ export function TradeSessionModal({
 
   const [busy, setBusy] = useState(false);
   const [draft, setDraft] = useState("");
+
+  // Số lá mình đang chọn (chưa gửi). Bấm "Trao đổi" mới gửi cho bên kia (TRADE_SET).
+  const myKey = sig(myCards);
+  const [pick, setPick] = useState<Cards>(myCards);
+  const [pickBase, setPickBase] = useState(myKey);
+  if (pickBase !== myKey) {
+    setPickBase(myKey);
+    setPick(myCards);
+  }
+  const dirty = sig(pick) !== myKey;
+
+  // +n / −n: mỗi khi số lá đưa ra của một bên đổi trên server.
+  const serverKey = `${myKey}|${sig(otherCards)}`;
+  const [seen, setSeen] = useState({
+    key: serverKey,
+    mine: myCards,
+    other: otherCards,
+  });
+  const [flash, setFlash] = useState<{
+    n: number;
+    mine: Cards;
+    other: Cards;
+  } | null>(null);
+  if (seen.key !== serverKey) {
+    setSeen({ key: serverKey, mine: myCards, other: otherCards });
+    setFlash({
+      n: (flash?.n ?? 0) + 1,
+      mine: diff(seen.mine, myCards),
+      other: diff(seen.other, otherCards),
+    });
+  }
+  useEffect(() => {
+    if (!flash) return;
+    const timer = setTimeout(() => setFlash(null), 2600);
+    return () => clearTimeout(timer);
+  }, [flash]);
+
   const chatEndRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -257,7 +319,7 @@ export function TradeSessionModal({
   const hasMine = cardTotal(myCards) > 0;
   const hasOther = cardTotal(otherCards) > 0;
   const sameResource = overlaps(myCards, otherCards);
-  const validShape = hasMine && hasOther && !sameResource;
+  const validShape = hasMine && hasOther && !sameResource && !dirty;
 
   const run = async (action: { type: string } & Record<string, unknown>) => {
     setBusy(true);
@@ -268,21 +330,21 @@ export function TradeSessionModal({
     }
   };
 
-  const setMyCards = (next: Cards) => {
-    if (disabled || busy) return;
+  const sendOffer = () => {
+    if (disabled || busy || !dirty) return;
     void run({
       type: "TRADE_SET",
       tradeId: trade.id,
-      cards: clean(next),
+      cards: clean(pick),
     });
   };
 
   const stepMyCard = (r: Resource, delta: number) => {
     const have = hand?.[r] ?? 0;
-    const cur = myCards[r] ?? 0;
+    const cur = pick[r] ?? 0;
     const next = Math.max(0, Math.min(have, cur + delta));
     if (next === cur) return;
-    setMyCards({ ...myCards, [r]: next });
+    setPick({ ...pick, [r]: next });
   };
 
   const toggleReady = () => {
@@ -308,8 +370,9 @@ export function TradeSessionModal({
     void run({ type: "TRADE_CHAT", tradeId: trade.id, text });
   };
 
-  const hintText =
-    !hasMine || !hasOther
+  const hintText = dirty
+    ? `Bấm "Trao đổi" để gửi số lá bạn chọn cho ${otherName}.`
+    : !hasMine || !hasOther
       ? "Cả hai bên cần đặt ít nhất 1 lá (không được cho không)."
       : sameResource
         ? "Không được đổi cùng một loại tài nguyên."
@@ -374,7 +437,12 @@ export function TradeSessionModal({
                     <div
                       key={r}
                       className={`ct-trade-card ${qty > 0 ? "is-on" : "is-empty"}`}
+                      data-testid={`ct-trade-other-${r}`}
                     >
+                      <DeltaBadge
+                        n={flash?.other[r] ?? 0}
+                        flashKey={flash?.n ?? 0}
+                      />
                       {/* eslint-disable-next-line @next/next/no-img-element -- ảnh lá tài nguyên tĩnh */}
                       <img
                         src={resourceCardImage(r)}
@@ -408,12 +476,17 @@ export function TradeSessionModal({
               <div className="ct-trade-cards" data-testid="ct-trade-my-picker">
                 {RESOURCES.map((r) => {
                   const have = hand?.[r] ?? 0;
-                  const qty = myCards[r] ?? 0;
+                  const qty = pick[r] ?? 0;
                   return (
                     <div
                       key={r}
                       className={`ct-trade-card is-pick ${qty > 0 ? "is-on" : ""} ${have === 0 ? "is-empty" : ""}`}
+                      data-testid={`ct-trade-mine-${r}`}
                     >
+                      <DeltaBadge
+                        n={flash?.mine[r] ?? 0}
+                        flashKey={flash?.n ?? 0}
+                      />
                       {/* eslint-disable-next-line @next/next/no-img-element -- ảnh lá tài nguyên tĩnh */}
                       <img
                         src={resourceCardImage(r)}
@@ -427,6 +500,7 @@ export function TradeSessionModal({
                         disabled={disabled || busy || qty <= 0}
                         onClick={() => stepMyCard(r, -1)}
                         aria-label={`Bớt ${RESOURCE_NAME[r]}`}
+                        data-testid={`ct-trade-minus-${r}`}
                       >
                         −
                       </button>
@@ -436,6 +510,7 @@ export function TradeSessionModal({
                         disabled={disabled || busy || qty >= have}
                         onClick={() => stepMyCard(r, 1)}
                         aria-label={`Thêm ${RESOURCE_NAME[r]}`}
+                        data-testid={`ct-trade-plus-${r}`}
                       >
                         +
                       </button>
@@ -449,6 +524,27 @@ export function TradeSessionModal({
                     </div>
                   );
                 })}
+              </div>
+              <div className="ct-trade-send">
+                {dirty && (
+                  <button
+                    type="button"
+                    className="ct-btn"
+                    disabled={busy}
+                    onClick={() => setPick(myCards)}
+                  >
+                    Hoàn tác
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="ct-btn ct-btn-go"
+                  disabled={disabled || busy || !dirty}
+                  onClick={sendOffer}
+                  data-testid="ct-trade-offer"
+                >
+                  Trao đổi
+                </button>
               </div>
             </section>
           </div>

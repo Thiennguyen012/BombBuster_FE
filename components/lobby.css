@@ -370,6 +370,15 @@
 .room-background.lobby-theme-exploding-kittens .lobby-decoration {
   display: none;
 }
+/* ---------- Theme Đảo Khai Hoang (sảnh + phòng chờ) ---------- */
+.lobby-page.lobby-theme-catan,
+.room-background.lobby-theme-catan {
+  background: #3f8fc4 url("/games/catan/lobby-bg.png") center / cover no-repeat;
+}
+.lobby-theme-catan .lobby-decoration,
+.room-background.lobby-theme-catan .lobby-decoration {
+  display: none;
+}
 .lobby-cat {
   display: block;
   margin: 0 auto 6px;
@@ -555,6 +564,10 @@
 html:has(.room-background),
 html:has(.room-background) body {
   background: #121f2b;
+}
+html:has(.room-background.lobby-theme-catan),
+html:has(.room-background.lobby-theme-catan) body {
+  background: #3f8fc4;
 }
 html:has(.room-background.lobby-theme-exploding-kittens),
 html:has(.room-background.lobby-theme-exploding-kittens) body {
