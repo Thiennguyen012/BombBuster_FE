@@ -32,6 +32,23 @@ function scenario(name: string): CatanView {
     },
   ];
   switch (name) {
+    case "rollOrder":
+      return {
+        ...base,
+        phase: "ROLL_ORDER",
+        turn: { ...base.turn, dice: null },
+        orderRoll: {
+          round: 1,
+          contenders: ["p1", "p2", "p3"],
+          rolls: { p2: [4, 5] },
+          history: [],
+        },
+        legal: {
+          discard: 0,
+          tradeWith: [],
+          rollOrder: true,
+        },
+      };
     case "setup":
       return {
         ...base,

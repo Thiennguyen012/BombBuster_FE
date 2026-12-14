@@ -82,21 +82,13 @@ function Die3D({
   } as React.CSSProperties;
   return (
     <span className={`ct-roll-die is-${index === 0 ? "left" : "right"}`}>
-      <span className="ct-roll-tilt" style={spin}>
-        <span className="ct-roll-cube" style={spin}>
-          {/* Lõi đặc: lấp khe ở các góc bo để cạnh xúc xắc không bị hở. */}
-          <span className="ct-roll-core" />
-          <span
-            className="ct-roll-core"
-            style={{ transform: "rotateY(90deg)" }}
-          />
-          <span
-            className="ct-roll-core"
-            style={{ transform: "rotateX(90deg)" }}
-          />
-          {FACES.map(([face, transform]) => (
-            <Face key={face} value={face} transform={transform} />
-          ))}
+      <span className="ct-roll-scene">
+        <span className="ct-roll-tilt" style={spin}>
+          <span className="ct-roll-cube" style={spin}>
+            {FACES.map(([face, transform]) => (
+              <Face key={face} value={face} transform={transform} />
+            ))}
+          </span>
         </span>
       </span>
     </span>

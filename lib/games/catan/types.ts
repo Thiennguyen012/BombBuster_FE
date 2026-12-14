@@ -8,6 +8,7 @@ export type DevCard =
 export type Cards = Partial<Record<Resource, number>>;
 
 export type CatanPhase =
+  | "ROLL_ORDER"
   | "SETUP_SETTLEMENT"
   | "SETUP_ROAD"
   | "PRE_ROLL"
@@ -99,10 +100,19 @@ export type CatanLogEntry = { seq: number; type: string } & Record<
   unknown
 >;
 
+export type OrderRollState = {
+  round: number;
+  contenders: string[];
+  rolls: Record<string, [number, number]>;
+  history: Record<string, [number, number]>[];
+};
+
 export type CatanLegal = {
   discard: number;
   /** Danh sách người chơi có thể mời giao dịch lúc này (rỗng nếu không được mời). */
   tradeWith: string[];
+  /** Được bấm tung xúc xắc chọn người đi đầu trong pha ROLL_ORDER. */
+  rollOrder?: boolean;
   setupVertices?: string[];
   setupEdges?: string[];
   roll?: boolean;
@@ -163,6 +173,7 @@ export type CatanView = {
   roadBuilding: { left: number; return: string } | null;
   trade: TradeSession | null;
   setup: { index: number; total: number; lastVertex: string | null };
+  orderRoll?: OrderRollState | null;
   me: {
     hand: Record<Resource, number>;
     devCards: DevCard[];

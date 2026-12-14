@@ -115,6 +115,7 @@ export function describeCards(cards: Cards | undefined | null): string {
 }
 
 export const PHASE_LABEL: Record<CatanPhase, string> = {
+  ROLL_ORDER: "Tung xúc xắc chọn người đi đầu",
   SETUP_SETTLEMENT: "Đặt làng khởi đầu",
   SETUP_ROAD: "Đặt đường khởi đầu",
   PRE_ROLL: "Tung xúc xắc",
@@ -129,6 +130,7 @@ export const PHASE_LABEL: Record<CatanPhase, string> = {
 /** Mã lỗi BE → câu tiếng Việt. */
 export const CATAN_ERRORS: Record<string, string> = {
   NOT_YOUR_TURN: "Chưa tới lượt của bạn.",
+  ALREADY_ROLLED: "Bạn đã tung xúc xắc ở vòng này rồi.",
   WRONG_PHASE: "Lúc này không thể làm việc đó.",
   INVALID_VERTEX: "Không đặt được ở góc này.",
   INVALID_EDGE: "Không đặt đường được ở cạnh này.",
@@ -215,8 +217,22 @@ export function describeLog(
 ): string {
   const who = nameOf(entry.player as string | undefined);
   switch (entry.type) {
-    case "START":
-      return "Ván bắt đầu. Tung xúc xắc chọn người đi đầu.";
+    case "ORDER_ROLL": {
+      const dice = (entry.dice as number[] | undefined) ?? [];
+      return `${who} tung ${dice.join(" + ")} = ${entry.total} để chọn lượt`;
+    }
+    case "ORDER_TIE":
+      return `Hoà điểm cao nhất (${entry.best}) — những người bằng điểm tung lại!`;
+    case "START": {
+      const winner = entry.winner
+        ? nameOf(entry.winner as string)
+        : Array.isArray(entry.order) && entry.order[0]
+          ? nameOf(entry.order[0] as string)
+          : null;
+      return winner
+        ? `${winner} đi đầu tiên — bắt đầu đặt làng khởi đầu.`
+        : "Ván bắt đầu. Đặt làng khởi đầu.";
+    }
     case "SETUP_SETTLEMENT": {
       const gains = asCards(entry.gains);
       return cardTotal(gains)

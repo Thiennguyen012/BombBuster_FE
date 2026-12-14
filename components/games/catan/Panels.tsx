@@ -763,7 +763,9 @@ export function DevPlayedPanel({
         <h2>Lá phát triển đã chơi</h2>
       </header>
       {!latest ? (
-        <p className="ct-panel-note">Chưa ai chơi lá phát triển.</p>
+        <div className="ct-devplayed-empty">
+          <p className="ct-panel-note">Chưa ai chơi lá phát triển.</p>
+        </div>
       ) : (
         <div className="ct-devplayed-body">
           <button

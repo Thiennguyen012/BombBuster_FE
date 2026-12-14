@@ -374,6 +374,27 @@ describe("Catan board", () => {
     expect(perform).toHaveBeenCalledWith({ type: "END_TURN" });
   });
 
+  it("renders the roll-for-order modal and lets the player roll to decide turn order", () => {
+    const view = makeView({
+      phase: "ROLL_ORDER",
+      turn: { ...base.turn, dice: null },
+      orderRoll: {
+        round: 1,
+        contenders: ["p1", "p2", "p3"],
+        rolls: { p2: [4, 5] },
+        history: [],
+      },
+      legal: { discard: 0, tradeWith: [], rollOrder: true },
+    });
+    setup(view);
+    render(<CatanBoard />);
+    const modal = screen.getByTestId("ct-order-roll-modal");
+    expect(modal).toHaveTextContent("Tung xúc xắc chọn người đi trước");
+    expect(screen.getByTestId("ct-order-row-p2")).toHaveTextContent("9");
+    fireEvent.click(screen.getByTestId("ct-order-roll-btn"));
+    expect(perform).toHaveBeenCalledWith({ type: "ROLL_ORDER" });
+  });
+
   it("places a setup settlement on a legal corner", () => {
     const view = makeView({
       phase: "SETUP_SETTLEMENT",
