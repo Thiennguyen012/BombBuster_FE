@@ -1757,114 +1757,12 @@ button.ct-shop-row:disabled {
     opacity: 0;
   }
 }
-.ct-roll-stage {
-  display: flex;
-  gap: 46px;
-}
-.ct-roll-die {
-  --size: 96px;
-  position: relative;
+.ct-roll-canvas {
   display: block;
-  width: var(--size);
-  height: var(--size);
-}
-/* Bóng đổ dưới xúc xắc. */
-.ct-roll-die::before {
-  content: "";
-  position: absolute;
-  left: 8%;
-  right: 8%;
-  bottom: -20%;
-  height: 18%;
-  border-radius: 50%;
-  background: radial-gradient(ellipse, #000a 0%, #0000 70%);
+  width: min(420px, 92vw);
+  height: auto;
+  aspect-ratio: 2 / 1;
   pointer-events: none;
-}
-/* Bay vào từ hai phía, nảy nhẹ rồi nằm yên. */
-.ct-roll-die.is-left {
-  animation: ct-throw-left 1s cubic-bezier(0.2, 0.75, 0.3, 1) both;
-}
-.ct-roll-die.is-right {
-  animation: ct-throw-right 1s cubic-bezier(0.2, 0.75, 0.3, 1) both;
-}
-@keyframes ct-throw-left {
-  0% {
-    transform: translate(-46vw, 30vh) scale(0.6);
-  }
-  55% {
-    transform: translate(0, -26px) scale(1.06);
-  }
-  75% {
-    transform: translate(0, 6px) scale(0.98);
-  }
-  100% {
-    transform: none;
-  }
-}
-@keyframes ct-throw-right {
-  0% {
-    transform: translate(46vw, 30vh) scale(0.6);
-  }
-  55% {
-    transform: translate(0, -34px) scale(1.06);
-  }
-  75% {
-    transform: translate(0, 6px) scale(0.98);
-  }
-  100% {
-    transform: none;
-  }
-}
-/* Xoay 2D thuần túy (không dùng preserve-3d / perspective) để tránh lỗi vỡ hình GPU trên Chromium. */
-.ct-roll-face-2d {
-  display: grid;
-  width: 100%;
-  height: 100%;
-  grid-template-columns: repeat(3, 1fr);
-  grid-template-rows: repeat(3, 1fr);
-  gap: 6%;
-  padding: 15%;
-  border-radius: 18%;
-  background: radial-gradient(
-    circle at 28% 22%,
-    #ffffff 0%,
-    #fbf8f1 38%,
-    #eee6d6 100%
-  );
-  box-shadow:
-    0 12px 24px #0007,
-    inset 0 0 0 1.5px #d9cfbb,
-    inset -5px -7px 12px #b9ab8f40,
-    inset 4px 5px 8px #ffffffb0;
-  transform: rotate(var(--tilt));
-  animation: ct-dice-spin-2d 1s cubic-bezier(0.15, 0.7, 0.25, 1) both;
-}
-@keyframes ct-dice-spin-2d {
-  0% {
-    transform: rotate(var(--rot-start)) scale(0.85);
-  }
-  75% {
-    transform: rotate(calc(var(--tilt) * 1.4)) scale(1.04);
-  }
-  100% {
-    transform: rotate(var(--tilt)) scale(1);
-  }
-}
-.ct-roll-pip {
-  width: 92%;
-  align-self: center;
-  justify-self: center;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: radial-gradient(
-    circle at 38% 32%,
-    #ff6f61 0%,
-    #d3302b 55%,
-    #9c1d1a 100%
-  );
-  box-shadow:
-    inset 0 2px 3px #00000059,
-    0 1px 0 #ffffffcc;
 }
 .ct-roll-total {
   display: flex;
@@ -1902,22 +1800,16 @@ button.ct-shop-row:disabled {
 }
 @media (orientation: landscape) and (max-height: 540px) {
   .ct-roll {
-    gap: 8px;
+    gap: 6px;
   }
-  .ct-roll-stage {
-    gap: 30px;
-  }
-  .ct-roll-die {
-    --size: 64px;
+  .ct-roll-canvas {
+    width: min(290px, 75vw);
   }
   .ct-roll-total b {
     font-size: 40px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ct-roll-die.is-left,
-  .ct-roll-die.is-right,
-  .ct-roll-face-2d,
   .ct-roll-total {
     animation: none;
   }
