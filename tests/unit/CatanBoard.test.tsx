@@ -433,6 +433,30 @@ describe("Catan board", () => {
     });
   });
 
+  it("waits for the 7 dice roll animation to finish before showing the discard modal", () => {
+    const view = makeView({
+      phase: "PRE_ROLL",
+      turn: { ...base.turn, number: 5, playerId: "p2", dice: null },
+      legal: { discard: 0, tradeWith: [] },
+    });
+    setup(view);
+    render(<CatanBoard />);
+
+    const rolled7 = makeView({
+      phase: "DISCARD",
+      turn: { ...base.turn, number: 5, playerId: "p2", dice: [3, 4] },
+      pendingDiscards: { p1: 4 },
+      legal: { discard: 4, tradeWith: [] },
+    });
+    act(() => useGameStore.setState({ genericState: rolled7, version: 6 }));
+    // Đang lăn xúc xắc ra 7: chưa mở hộp bỏ bài.
+    expect(screen.getByTestId("ct-dice-roll-total")).toHaveTextContent("7");
+    expect(screen.queryByTestId("ct-discard-modal")).toBeNull();
+    // Xúc xắc lăn xong: mở hộp bỏ bài.
+    fireEvent.click(screen.getByTestId("ct-dice-roll"));
+    expect(screen.getByTestId("ct-discard-modal")).toBeInTheDocument();
+  });
+
   it("trades with the bank at the player's rate", () => {
     const view = makeView();
     view.me!.hand = { BRICK: 4, WOOD: 0, WOOL: 0, WHEAT: 0, ORE: 0 };
