@@ -1947,7 +1947,7 @@ button.ct-card:focus-visible {
   }
 }
 .ct-zoom-card {
-  width: min(42vw, calc(80dvh * 5 / 7), 360px);
+  width: min(32vw, calc(62dvh * 5 / 7), 270px);
   flex: none;
   border: 4px solid #0f172a;
   border-radius: 18px;
@@ -2019,7 +2019,7 @@ button.ct-card:focus-visible {
     gap: 18px;
   }
   .ct-zoom-card {
-    width: min(38vw, calc((100dvh - 32px) * 5 / 7));
+    width: min(28vw, calc((100dvh - 32px) * 0.72 * 5 / 7));
     border-width: 2px;
     border-radius: 12px;
   }
@@ -2736,4 +2736,168 @@ button.ct-card:focus-visible {
   .ct-trade-modal .ct-shop-foot {
     padding: 6px 12px;
   }
+}
+
+/* ---------- Lá phát triển đã chơi (dưới khung xúc xắc) ---------- */
+.ct-devplayed {
+  flex-shrink: 0;
+}
+.ct-devplayed-body {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+.ct-devplayed-latest {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  padding: 6px;
+  border: 1px solid #2b4459;
+  border-left: 4px solid var(--pc, #567);
+  border-radius: 10px;
+  background: #0d1923;
+  text-align: left;
+  animation: ct-devplayed-in 420ms ease-out;
+  transition: border-color 150ms ease;
+}
+.ct-devplayed-latest:hover {
+  border-color: #f2c14e;
+  border-left-color: var(--pc, #567);
+}
+.ct-devplayed-img {
+  width: 40px;
+  flex-shrink: 0;
+  aspect-ratio: 2 / 3;
+  border-radius: 5px;
+  object-fit: cover;
+  box-shadow: 0 2px 6px #0008;
+}
+.ct-devplayed-text {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  line-height: 1.25;
+}
+.ct-devplayed-who {
+  overflow: hidden;
+  color: var(--pc, #9fb3c4);
+  font-size: 11px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ct-devplayed-text b {
+  color: #f4f1e8;
+  font-size: 14px;
+}
+.ct-devplayed-text small {
+  color: #9fb3c4;
+  font-size: 11px;
+}
+.ct-devplayed-strip {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(2, auto);
+  align-content: center;
+  gap: 4px;
+}
+.ct-devplayed-strip li:nth-child(n + 5) {
+  display: none;
+}
+.ct-devplayed-mini {
+  display: block;
+  width: 22px;
+  overflow: hidden;
+  border: 2px solid var(--pc, #567);
+  border-radius: 5px;
+  aspect-ratio: 2 / 3;
+  transition: transform 120ms ease;
+}
+.ct-devplayed-mini:hover {
+  transform: translateY(-2px);
+}
+.ct-devplayed-mini img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+@keyframes ct-devplayed-in {
+  from {
+    opacity: 0;
+    transform: translateX(10px) scale(0.96);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ct-devplayed-latest {
+    animation: none;
+  }
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  .ct-devplayed .ct-panel-head {
+    display: none;
+  }
+  .ct-devplayed-latest {
+    gap: 6px;
+    padding: 4px;
+  }
+  .ct-devplayed {
+    padding: 4px 6px;
+  }
+  .ct-devplayed-img {
+    display: none;
+  }
+  .ct-devplayed-latest {
+    border-left-width: 3px;
+  }
+  .ct-devplayed-text {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 5px;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  .ct-devplayed-who,
+  .ct-devplayed-text b {
+    flex-shrink: 0;
+  }
+  .ct-devplayed-text b {
+    font-size: 12px;
+  }
+  .ct-devplayed-text small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .ct-devplayed-strip {
+    display: none;
+  }
+}
+
+/* ---------- Thanh cuộn: cùng kiểu với chat / soundboard (voice.css) ---------- */
+.ct-table,
+.ct-shop,
+.ct-trade-modal {
+  scrollbar-width: thin;
+  scrollbar-color: #426174 #0a1721;
+}
+:is(.ct-table, .ct-shop, .ct-trade-modal) ::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+:is(.ct-table, .ct-shop, .ct-trade-modal) ::-webkit-scrollbar-track {
+  border-radius: 8px;
+  background: #0a1721;
+}
+:is(.ct-table, .ct-shop, .ct-trade-modal) ::-webkit-scrollbar-thumb {
+  border: 2px solid #0a1721;
+  border-radius: 8px;
+  background: #426174;
+}
+:is(.ct-table, .ct-shop, .ct-trade-modal) ::-webkit-scrollbar-thumb:hover {
+  background: #68889b;
+}
+:is(.ct-table, .ct-shop, .ct-trade-modal) ::-webkit-scrollbar-button {
+  display: none;
 }

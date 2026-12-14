@@ -49,6 +49,7 @@ export function CardZoom({
   count,
   playable = false,
   note,
+  caption,
   onPlay,
   onClose,
 }: {
@@ -57,6 +58,8 @@ export function CardZoom({
   playable?: boolean;
   /** Lý do chưa chơi được (vd. vừa mua). */
   note?: string;
+  /** Thay cho dòng "Bạn đang có N lá" (vd. "Dorayaki đã chơi lá này"). */
+  caption?: string;
   onPlay?: () => void;
   onClose: () => void;
 }) {
@@ -91,7 +94,11 @@ export function CardZoom({
           <small>{isDev ? "Lá phát triển" : "Lá tài nguyên"}</small>
           <h2>{name}</h2>
           <p className="ct-zoom-count">
-            Bạn đang có <b>{count}</b> lá
+            {caption ?? (
+              <>
+                Bạn đang có <b>{count}</b> lá
+              </>
+            )}
           </p>
           {isDev ? (
             <>

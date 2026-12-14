@@ -576,6 +576,75 @@ describe("Catan board", () => {
     expect(screen.queryByTestId("ct-player-trade-p1")).toBeNull();
   });
 
+  it("shows played development cards below the dice", () => {
+    setup(makeView());
+    const { unmount } = render(<CatanBoard />);
+    expect(screen.getByTestId("ct-dev-played")).toHaveTextContent(
+      "Chưa ai chơi lá phát triển.",
+    );
+    unmount();
+
+    const base = makeView();
+    setup(
+      makeView({
+        log: [
+          ...base.log,
+          { seq: 900, type: "PLAY_DEV", player: "p2", card: "KNIGHT" },
+          {
+            seq: 901,
+            type: "PLAY_DEV",
+            player: "p3",
+            card: "MONOPOLY",
+            resource: "WOOL",
+            count: 4,
+          },
+        ],
+      }),
+    );
+    render(<CatanBoard />);
+    const latest = screen.getByTestId("ct-dev-played-latest");
+    expect(latest).toHaveTextContent("Chi");
+    expect(latest).toHaveTextContent("gom được 4 Len");
+    const older = screen.getByRole("button", { name: "An chơi Hiệp sĩ" });
+    fireEvent.click(older);
+    expect(screen.getByText(/An đã chơi lá này/)).toBeInTheDocument();
+  });
+
+  it("pops up a newly played development card for 3 seconds", () => {
+    vi.useFakeTimers();
+    try {
+      const base = makeView();
+      const knight = {
+        seq: 900,
+        type: "PLAY_DEV",
+        player: "p2",
+        card: "KNIGHT",
+      };
+      // Lá đã có trong log lúc vào bàn: không bật lên
+      setup(makeView({ log: [...base.log, knight] }));
+      const { rerender } = render(<CatanBoard />);
+      expect(screen.queryByText(/vừa chơi lá này/)).toBeNull();
+
+      useGameStore.setState({
+        genericState: makeView({
+          log: [
+            ...base.log,
+            knight,
+            { seq: 901, type: "PLAY_DEV", player: "p3", card: "ROAD_BUILDING" },
+          ],
+        }),
+      });
+      rerender(<CatanBoard />);
+      expect(screen.getByText(/Chi vừa chơi lá này/)).toBeInTheDocument();
+      act(() => {
+        vi.advanceTimersByTime(3000);
+      });
+      expect(screen.queryByText(/vừa chơi lá này/)).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("shows the ranking when the game ends", () => {
     setup(
       makeView({

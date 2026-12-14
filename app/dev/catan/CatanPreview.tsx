@@ -16,6 +16,19 @@ function scenario(name: string): CatanView {
     serverNow: now,
     phaseDeadline: now + 45000,
   };
+  // Vài lần chơi lá phát triển để xem khung "Lá phát triển đã chơi".
+  base.log = [
+    ...base.log,
+    { seq: 9001, type: "PLAY_DEV", player: "p2", card: "KNIGHT" },
+    { seq: 9002, type: "PLAY_DEV", player: "p1", card: "ROAD_BUILDING" },
+    {
+      seq: 9003,
+      type: "PLAY_DEV",
+      player: "p3",
+      card: "INVENTION",
+      gains: { WOOL: 1, ORE: 1 },
+    },
+  ];
   switch (name) {
     case "setup":
       return {
@@ -169,6 +182,36 @@ export default function CatanPreview() {
         }}
       >
         Tung thử
+      </button>
+      {/* Giả một người vừa chơi lá phát triển để xem lá bật lên giữa màn hình. */}
+      <button
+        type="button"
+        data-testid="dev-play"
+        className="fixed bottom-3 left-28 z-[200] rounded-lg bg-sky-400 px-3 py-1.5 text-sm font-bold text-slate-900"
+        onClick={() => {
+          const view = useGameStore.getState().genericState as CatanView;
+          const cards = ["KNIGHT", "MONOPOLY", "INVENTION", "ROAD_BUILDING"];
+          const seq = Math.max(0, ...view.log.map((e) => e.seq)) + 1;
+          useGameStore.setState({
+            genericState: {
+              ...view,
+              log: [
+                ...view.log,
+                {
+                  seq,
+                  type: "PLAY_DEV",
+                  player: "p2",
+                  card: cards[seq % cards.length],
+                  resource: "WOOL",
+                  count: 3,
+                  gains: { WOOD: 1, ORE: 1 },
+                },
+              ],
+            },
+          });
+        }}
+      >
+        Chơi lá thử
       </button>
     </main>
   );

@@ -44,7 +44,13 @@ import HexMap, {
   type MapTargets,
   type PendingBuild,
 } from "./HexMap";
-import { AwardsGroup, CostDots, HandPanel, PlayerCard } from "./Panels";
+import {
+  AwardsGroup,
+  CostDots,
+  DevPlayedPanel,
+  HandPanel,
+  PlayerCard,
+} from "./Panels";
 import CatanRules from "./CatanRules";
 import { TradeBanner, TradeInviteModal, TradeSessionModal } from "./Trade";
 import { BankShop } from "./BankShop";
@@ -569,6 +575,13 @@ function Table({
               )}
             </div>
           </section>
+
+          <DevPlayedPanel
+            log={view.log}
+            nameOf={nameOf}
+            colorOf={colorOf}
+            you={view.you}
+          />
 
           <section
             className="ct-panel ct-log-panel"

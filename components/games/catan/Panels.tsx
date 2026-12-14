@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { CardZoom, type ZoomTarget } from "./CardZoom";
 import type {
+  CatanLogEntry,
   CatanPlayer,
   CatanView,
   Cards,
@@ -13,6 +14,7 @@ import {
   DEV_NAME,
   DEV_TEXT,
   RESOURCES,
+  describeCards,
   RESOURCE_COLOR,
   RESOURCE_NAME,
 } from "../../../lib/games/catan/text";
@@ -623,6 +625,143 @@ export function HandPanel({
               : undefined
           }
           onPlay={zoom.kind === "DEV" ? () => onPlay(zoom.card) : undefined}
+          onClose={closeZoom}
+        />
+      )}
+    </section>
+  );
+}
+
+/** Thời gian lá vừa được chơi hiện giữa màn hình. */
+export const DEV_PLAY_POPUP_MS = 3000;
+
+/** Hiệu quả của một lần chơi lá (lấy từ mục log PLAY_DEV). */
+function devPlayDetail(entry: CatanLogEntry): string {
+  if (entry.card === "MONOPOLY") {
+    const name = RESOURCE_NAME[entry.resource as Resource] ?? "";
+    return `gom được ${Number(entry.count ?? 0)} ${name}`;
+  }
+  if (entry.card === "INVENTION") {
+    return `nhận ${describeCards((entry.gains ?? {}) as Cards)}`;
+  }
+  if (entry.card === "ROAD_BUILDING") return "xây 2 đường miễn phí";
+  if (entry.card === "KNIGHT") return "dời Kẻ cướp";
+  return "";
+}
+
+/**
+ * Lá phát triển người chơi vừa chơi (công khai, theo log PLAY_DEV): lá mới nhất to kèm người chơi
+ * và hiệu quả, các lá trước đó thành dãy lá nhỏ. Nhấn lá để xem phóng to.
+ */
+export function DevPlayedPanel({
+  log,
+  nameOf,
+  colorOf,
+  you,
+}: {
+  log: CatanLogEntry[];
+  nameOf: (id: string) => string;
+  colorOf: (id: string) => string;
+  you: string;
+}) {
+  const [zoom, setZoom] = useState<CatanLogEntry | null>(null);
+  // auto = lá vừa có người chơi tự bật lên giữa màn hình, tự tắt sau DEV_PLAY_POPUP_MS.
+  const [auto, setAuto] = useState(false);
+  const closeZoom = useCallback(() => {
+    setZoom(null);
+    setAuto(false);
+  }, []);
+  const plays = log
+    .filter((e) => e.type === "PLAY_DEV" && typeof e.card === "string")
+    .reverse()
+    .slice(0, 7);
+  const [latest, ...older] = plays;
+  const who = (id: unknown) => (id === you ? "Bạn" : nameOf(String(id ?? "")));
+
+  // Chỉ báo lá chơi sau khi đã vào bàn (lá cũ trong log lúc tải trang thì không bật lại).
+  const latestSeq = latest?.seq ?? 0;
+  const [seenSeq, setSeenSeq] = useState(latestSeq);
+  if (latestSeq > seenSeq) {
+    setSeenSeq(latestSeq);
+    setZoom(latest);
+    setAuto(true);
+  }
+  useEffect(() => {
+    if (!auto) return;
+    const timer = setTimeout(closeZoom, DEV_PLAY_POPUP_MS);
+    return () => clearTimeout(timer);
+  }, [auto, zoom, closeZoom]);
+
+  return (
+    <section
+      className="ct-panel ct-devplayed"
+      aria-label="Lá phát triển đã chơi"
+      data-testid="ct-dev-played"
+    >
+      <header className="ct-panel-head">
+        <h2>Lá phát triển đã chơi</h2>
+      </header>
+      {!latest ? (
+        <p className="ct-panel-note">Chưa ai chơi lá phát triển.</p>
+      ) : (
+        <div className="ct-devplayed-body">
+          <button
+            type="button"
+            key={latest.seq}
+            className="ct-devplayed-latest"
+            style={
+              { "--pc": colorOf(String(latest.player)) } as React.CSSProperties
+            }
+            onClick={() => setZoom(latest)}
+            data-testid="ct-dev-played-latest"
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element -- ảnh lá phát triển tĩnh */}
+            <img
+              src={devCardImage(latest.card as DevCard)}
+              alt=""
+              aria-hidden="true"
+              className="ct-devplayed-img"
+            />
+            <span className="ct-devplayed-text">
+              <span className="ct-devplayed-who">{who(latest.player)}</span>
+              <b>{DEV_NAME[latest.card as DevCard]}</b>
+              <small>{devPlayDetail(latest)}</small>
+            </span>
+          </button>
+          {older.length > 0 && (
+            <ul className="ct-devplayed-strip" aria-label="Các lá chơi trước">
+              {older.map((e) => (
+                <li key={e.seq}>
+                  <button
+                    type="button"
+                    className="ct-devplayed-mini"
+                    style={
+                      {
+                        "--pc": colorOf(String(e.player)),
+                      } as React.CSSProperties
+                    }
+                    title={`${who(e.player)} chơi ${DEV_NAME[e.card as DevCard]}`}
+                    aria-label={`${who(e.player)} chơi ${DEV_NAME[e.card as DevCard]}`}
+                    onClick={() => setZoom(e)}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element -- ảnh lá phát triển tĩnh */}
+                    <img
+                      src={devCardImage(e.card as DevCard)}
+                      alt=""
+                      aria-hidden="true"
+                    />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+      {zoom && (
+        <CardZoom
+          target={{ kind: "DEV", card: zoom.card as DevCard }}
+          count={0}
+          caption={`${who(zoom.player)} ${auto ? "vừa chơi" : "đã chơi"} lá này${devPlayDetail(zoom) ? ` · ${devPlayDetail(zoom)}` : ""}`}
           onClose={closeZoom}
         />
       )}
