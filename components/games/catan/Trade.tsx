@@ -4,15 +4,17 @@ import React, { useEffect, useRef, useState } from "react";
 import type {
   Cards,
   CatanView,
+  Resource,
   TradeSession,
 } from "../../../lib/games/catan/types";
 import {
   RESOURCES,
+  RESOURCE_NAME,
   cardTotal,
   playerColor,
 } from "../../../lib/games/catan/text";
+import { resourceCardImage } from "../../../lib/games/catan/assets";
 import { GameModal } from "../../ui/GameDialogs";
-import { CardPicker, CardsInline } from "./Cards";
 
 type Perform = (
   action: { type: string } & Record<string, unknown>,
@@ -275,6 +277,14 @@ export function TradeSessionModal({
     });
   };
 
+  const stepMyCard = (r: Resource, delta: number) => {
+    const have = hand?.[r] ?? 0;
+    const cur = myCards[r] ?? 0;
+    const next = Math.max(0, Math.min(have, cur + delta));
+    if (next === cur) return;
+    setMyCards({ ...myCards, [r]: next });
+  };
+
   const toggleReady = () => {
     if (disabled || busy) return;
     void run({
@@ -338,52 +348,122 @@ export function TradeSessionModal({
         </header>
 
         <div className="ct-trade-body">
-          {/* Cột trái: Bài bạn đưa */}
-          <section
-            className={`ct-trade-side ${myReady ? "is-ready" : ""}`}
-            data-testid="ct-trade-mine"
-          >
-            <div className="ct-trade-side-head">
-              <h3>Bạn đưa</h3>
-              <span className={`ct-trade-pill ${myReady ? "is-ready" : ""}`}>
-                {myReady ? "✓ Đã đồng ý" : "Chưa đồng ý"}
-              </span>
-            </div>
-            <CardPicker
-              value={myCards}
-              onChange={setMyCards}
-              max={hand}
-              testId="ct-trade-my-picker"
-            />
-          </section>
+          {/* Cột trái: trên là tài nguyên đối phương đưa, dưới là tài nguyên của mình */}
+          <div className="ct-trade-left">
+            <section
+              className={`ct-trade-section ${otherReady ? "is-ready" : ""}`}
+              data-testid="ct-trade-partner"
+            >
+              <div className="ct-trade-side-head">
+                <h3>
+                  {otherName} đưa
+                  {!hasOther && (
+                    <span className="ct-trade-sub"> · chưa đặt lá nào</span>
+                  )}
+                </h3>
+                <span
+                  className={`ct-trade-pill ${otherReady ? "is-ready" : ""}`}
+                >
+                  {otherReady ? "✓ Đã đồng ý" : "Đang chọn…"}
+                </span>
+              </div>
+              <div className="ct-trade-cards">
+                {RESOURCES.map((r) => {
+                  const qty = otherCards[r] ?? 0;
+                  return (
+                    <div
+                      key={r}
+                      className={`ct-trade-card ${qty > 0 ? "is-on" : "is-empty"}`}
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element -- ảnh lá tài nguyên tĩnh */}
+                      <img
+                        src={resourceCardImage(r)}
+                        alt=""
+                        aria-hidden="true"
+                        className="ct-shop-card-img"
+                      />
+                      {qty > 0 && (
+                        <span className="ct-trade-card-qty">×{qty}</span>
+                      )}
+                      <span className="ct-shop-tile-info">
+                        <b>{RESOURCE_NAME[r]}</b>
+                        <small>{qty > 0 ? `nhận ${qty}` : "0"}</small>
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
 
-          {/* Cột phải: Bài đối phương đưa */}
-          <section
-            className={`ct-trade-side ${otherReady ? "is-ready" : ""}`}
-            data-testid="ct-trade-partner"
-          >
-            <div className="ct-trade-side-head">
-              <h3>{otherName} đưa</h3>
-              <span className={`ct-trade-pill ${otherReady ? "is-ready" : ""}`}>
-                {otherReady ? "✓ Đã đồng ý" : "Đang chọn…"}
-              </span>
-            </div>
-            <div className="ct-trade-partner-cards">
-              {hasOther ? (
-                <CardsInline cards={otherCards} />
-              ) : (
-                <p className="text-sm text-slate-400">
-                  {otherName} chưa đặt lá nào…
-                </p>
-              )}
-            </div>
+            <section
+              className={`ct-trade-section ${myReady ? "is-ready" : ""}`}
+              data-testid="ct-trade-mine"
+            >
+              <div className="ct-trade-side-head">
+                <h3>Tài nguyên của bạn · chọn lá đưa</h3>
+                <span className={`ct-trade-pill ${myReady ? "is-ready" : ""}`}>
+                  {myReady ? "✓ Đã đồng ý" : "Chưa đồng ý"}
+                </span>
+              </div>
+              <div className="ct-trade-cards" data-testid="ct-trade-my-picker">
+                {RESOURCES.map((r) => {
+                  const have = hand?.[r] ?? 0;
+                  const qty = myCards[r] ?? 0;
+                  return (
+                    <div
+                      key={r}
+                      className={`ct-trade-card is-pick ${qty > 0 ? "is-on" : ""} ${have === 0 ? "is-empty" : ""}`}
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element -- ảnh lá tài nguyên tĩnh */}
+                      <img
+                        src={resourceCardImage(r)}
+                        alt=""
+                        aria-hidden="true"
+                        className="ct-shop-card-img"
+                      />
+                      <button
+                        type="button"
+                        className="ct-trade-card-step is-minus"
+                        disabled={disabled || busy || qty <= 0}
+                        onClick={() => stepMyCard(r, -1)}
+                        aria-label={`Bớt ${RESOURCE_NAME[r]}`}
+                      >
+                        −
+                      </button>
+                      <button
+                        type="button"
+                        className="ct-trade-card-step is-plus"
+                        disabled={disabled || busy || qty >= have}
+                        onClick={() => stepMyCard(r, 1)}
+                        aria-label={`Thêm ${RESOURCE_NAME[r]}`}
+                      >
+                        +
+                      </button>
+                      {qty > 0 && (
+                        <span className="ct-trade-card-qty">×{qty}</span>
+                      )}
+                      <span className="ct-shop-tile-info">
+                        <b>{RESOURCE_NAME[r]}</b>
+                        <small>có {have}</small>
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          </div>
 
-            {/* Khung chat thương lượng riêng 2 người */}
+          {/* Cột phải: chỉ có chat riêng 2 người */}
+          <aside className="ct-trade-right">
+            <div className="ct-trade-side-head">
+              <h3>Chat riêng</h3>
+              <span className="ct-trade-pill">Chỉ 2 người thấy</span>
+            </div>
             <div className="ct-trade-chat">
               <div className="ct-trade-chat-list" data-testid="ct-trade-chat">
                 {chat.length === 0 ? (
                   <p className="text-xs text-slate-500">
-                    Chat riêng chỉ 2 người thấy — trao đổi nhanh tại đây.
+                    Trao đổi nhanh với {otherName} tại đây…
                   </p>
                 ) : (
                   chat.map((msg) => {
@@ -424,7 +504,7 @@ export function TradeSessionModal({
                 </button>
               </form>
             </div>
-          </section>
+          </aside>
         </div>
 
         <footer className="ct-shop-foot">
