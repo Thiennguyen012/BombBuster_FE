@@ -46,7 +46,6 @@ import HexMap, {
 } from "./HexMap";
 import {
   AwardsGroup,
-  BankPanel,
   CostDots,
   HandPanel,
   PlayerCard,
@@ -187,6 +186,43 @@ function Table({
   const legal = view.legal;
   const myTurn = view.turn.playerId === view.you && !view.finished;
   const paused = disconnected.length > 0 && !view.finished;
+
+  // "Lượt của bạn" khoảng 2 giây mỗi khi tới lượt mình (như Mèo nổ / Bomb Busters).
+  // Khoá lượt: lượt thường theo mục log TURN; lượt đặt quân khởi đầu theo setup.index
+  // (tăng sau khi đặt xong đường). Nhớ trong sessionStorage để tải lại trang không báo lại.
+  const [turnBanner, setTurnBanner] = useState(false);
+  const inSetup =
+    view.phase === "SETUP_SETTLEMENT" || view.phase === "SETUP_ROAD";
+  const lastTurnSeq =
+    [...view.log].reverse().find((e) => e.type === "TURN")?.seq ?? 0;
+  const turnKey = `${roomCode}:${inSetup ? `s${view.setup.index}` : lastTurnSeq}`;
+  useEffect(() => {
+    if (!myTurn || paused) {
+      const reset = setTimeout(() => setTurnBanner(false), 0);
+      return () => clearTimeout(reset);
+    }
+    const storageKey = "ct-turn-announced";
+    let announced: string | null = null;
+    try {
+      announced = sessionStorage.getItem(storageKey);
+    } catch {
+      // sessionStorage có thể bị chặn: chỉ không nhớ được qua lần tải lại.
+    }
+    if (announced === turnKey) return;
+    const show = setTimeout(() => {
+      try {
+        sessionStorage.setItem(storageKey, turnKey);
+      } catch {
+        // bỏ qua
+      }
+      setTurnBanner(true);
+    }, 0);
+    const hide = setTimeout(() => setTurnBanner(false), 1900);
+    return () => {
+      clearTimeout(show);
+      clearTimeout(hide);
+    };
+  }, [myTurn, paused, turnKey]);
   const remaining =
     view.phaseDeadline === null ? null : Math.max(0, view.phaseDeadline - now);
 
@@ -398,9 +434,6 @@ function Table({
   const offerLeft = view.tradeOffer
     ? Math.max(0, view.tradeOffer.expiresAt - now)
     : 0;
-  const bestRate = legal?.bankRates
-    ? Math.min(...Object.values(legal.bankRates))
-    : 4;
   const canAct = view.phase === "MAIN" && myTurn && !!build;
   const diceTotal = view.turn.dice
     ? view.turn.dice[0] + view.turn.dice[1]
@@ -409,7 +442,7 @@ function Table({
   return (
     <GameShell
       testId="catan-board"
-      title=""
+      title="Catan"
       subtitle={`Phòng #${roomCode} · ${view.players.length} người · ${view.options.vpToWin} điểm để thắng`}
       rules={<CatanRules />}
       onLeave={view.finished ? undefined : () => setConfirmLeave(true)}
@@ -524,8 +557,6 @@ function Table({
             </div>
           </section>
 
-          <BankPanel view={view} onOpen={() => setShop({ give: null })} />
-
           <section
             className="ct-panel ct-log-panel"
             aria-label="Nhật ký ván đấu"
@@ -568,6 +599,39 @@ function Table({
                 })}
             </ol>
           </section>
+          {/* Lối vào ngân hàng (shop): luôn mở được để xem; đổi/mua chỉ trong lượt mình. */}
+          <button
+            type="button"
+            className="ct-bank-btn"
+            onClick={() => setShop({ give: null })}
+            data-testid="ct-trade-bank"
+          >
+            <span className="ct-bank-btn-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="20" height="20">
+                <path
+                  d="M4 9.5 5.6 4h12.8L20 9.5M4 9.5h16M4 9.5c0 1.4 1.1 2.5 2.7 2.5S9.3 10.9 9.3 9.5c0 1.4 1.2 2.5 2.7 2.5s2.7-1.1 2.7-2.5c0 1.4 1.1 2.5 2.6 2.5S20 10.9 20 9.5M5.5 12v8h13v-8M10 20v-4.5h4V20"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinejoin="round"
+                  strokeLinecap="round"
+                />
+              </svg>
+            </span>
+            <span className="ct-bank-btn-label">Trao đổi ngân hàng</span>
+            <span className="ct-bank-btn-arrow" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18">
+                <path
+                  d="M9 5l7 7-7 7"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.4"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </span>
+          </button>
           {/* Cuối cột phải: hành động */}
           <section className="ct-panel ct-actions" aria-label="Hành động">
             <div className="ct-build">
@@ -603,15 +667,6 @@ function Table({
                 data-testid="ct-trade"
               >
                 Giao dịch người chơi
-              </button>
-              <button
-                type="button"
-                className="ct-btn"
-                disabled={!canAct || paused}
-                onClick={() => setShop({ give: null })}
-                data-testid="ct-trade-bank"
-              >
-                Đổi ngân hàng · {bestRate}:1
               </button>
             </div>
             {view.phase === "ROAD_BUILDING" && myTurn ? (
@@ -664,6 +719,25 @@ function Table({
           }
           onDone={finishRoll}
         />
+      )}
+
+      {turnBanner && (
+        <div
+          className="ct-turn-overlay"
+          role="status"
+          data-testid="ct-turn-banner"
+        >
+          <div className="ct-turn-banner">
+            <span
+              className="ct-turn-avatar"
+              style={{ "--pc": colorOf(view.you) } as React.CSSProperties}
+              aria-hidden="true"
+            >
+              {nameOf(view.you).trim().charAt(0).toUpperCase() || "?"}
+            </span>
+            <strong>Lượt của bạn</strong>
+          </div>
+        </div>
       )}
 
       {tip && (

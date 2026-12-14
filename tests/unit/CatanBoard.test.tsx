@@ -275,6 +275,32 @@ describe("Catan board", () => {
     expect(screen.queryByTestId("ct-card-zoom")).toBeNull();
   });
 
+  it("announces the player's own turn once", async () => {
+    sessionStorage.removeItem("ct-turn-announced");
+    setup(makeView());
+    const { unmount } = render(<CatanBoard />);
+    expect(await screen.findByTestId("ct-turn-banner")).toHaveTextContent(
+      "Lượt của bạn",
+    );
+    unmount();
+    // Tải lại trang giữa lượt: không báo lại.
+    render(<CatanBoard />);
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    expect(screen.queryByTestId("ct-turn-banner")).toBeNull();
+  });
+
+  it("does not announce someone else's turn", async () => {
+    sessionStorage.removeItem("ct-turn-announced");
+    setup(makeView({ you: "p2" }), "p2");
+    render(<CatanBoard />);
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    expect(screen.queryByTestId("ct-turn-banner")).toBeNull();
+  });
+
   it("zooms the map in and back out", () => {
     setup(makeView());
     render(<CatanBoard />);
@@ -365,12 +391,12 @@ describe("Catan board", () => {
     });
   });
 
-  it("opens the bank shop from the bank panel and trades several lots", () => {
+  it("opens the bank shop from the bank button and trades several lots", () => {
     const view = makeView();
     view.me!.hand = { BRICK: 9, WOOD: 0, WOOL: 0, WHEAT: 0, ORE: 0 };
     setup(view);
     render(<CatanBoard />);
-    fireEvent.click(screen.getByTestId("ct-bank-open"));
+    fireEvent.click(screen.getByTestId("ct-trade-bank"));
     fireEvent.click(screen.getByTestId("ct-bank-want-ORE"));
     fireEvent.click(screen.getByTestId("ct-bank-give-BRICK"));
     fireEvent.click(screen.getByTestId("ct-bank-more"));
@@ -390,7 +416,7 @@ describe("Catan board", () => {
     view.legal!.build = { ...view.legal!.build!, DEV_CARD: true };
     setup(view);
     render(<CatanBoard />);
-    fireEvent.click(screen.getByTestId("ct-bank-open"));
+    fireEvent.click(screen.getByTestId("ct-trade-bank"));
     fireEvent.click(screen.getByTestId("ct-bank-want-DEV"));
     fireEvent.click(screen.getByTestId("ct-bank-buy-dev"));
     expect(perform).toHaveBeenCalledWith({ type: "BUY_DEV_CARD" });
@@ -464,11 +490,16 @@ describe("Catan board", () => {
 describe("Catan module", () => {
   it("is registered with its own name and path", () => {
     const game = getGame("catan");
-    expect(game.title).toBe("");
+    expect(game.title).toBe("Catan");
     expect(game.Board).toBe(CatanBoard);
     expect(game.maxPlayers).toBe(4);
-    expect(gameByPath("khai-hoang")?.slug).toBe("catan");
-    expect(CATALOG.some((g) => /catan/i.test(g.name))).toBe(false);
+    expect(gameByPath("catan")?.slug).toBe("catan");
+    expect(
+      CATALOG.some(
+        (g) =>
+          g.slug === "catan" && g.name === "Catan" && g.englishName === "Catan",
+      ),
+    ).toBe(true);
   });
 
   it("describes log entries and number pips", () => {

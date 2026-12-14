@@ -62,7 +62,7 @@ const RULES: Record<string, () => React.ReactElement> = {
 function Banner({ game }: { game: GameInfo }) {
   return (
     <div className={`home-banner home-banner-${game.path}`} aria-hidden="true">
-      {game.path === "khai-hoang" ? (
+      {game.path === "catan" ? (
         <div className="home-banner-island">
           <span className="is-hills" />
           <span className="is-forest" />

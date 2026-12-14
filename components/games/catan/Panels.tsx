@@ -17,7 +17,6 @@ import {
   RESOURCE_NAME,
 } from "../../../lib/games/catan/text";
 import {
-  DEV_BACK_IMAGE,
   devCardImage,
   resourceCardImage,
 } from "../../../lib/games/catan/assets";
@@ -178,72 +177,6 @@ export function PlayerCard({
         </div>
       )}
     </li>
-  );
-}
-
-/** Ngân hàng: số lá còn lại của từng loại và chồng lá phát triển. */
-export function BankPanel({
-  view,
-  onOpen,
-}: {
-  view: CatanView;
-  onOpen?: () => void;
-}) {
-  const bank = view.bank;
-  return (
-    <section className="ct-panel ct-bank-panel" aria-label="Ngân hàng">
-      <button
-        type="button"
-        className="ct-panel-head ct-bank-open"
-        onClick={onOpen}
-        data-testid="ct-bank-open"
-      >
-        <h2>Ngân hàng</h2>
-        <small>Nhấn để đổi / mua ›</small>
-      </button>
-      <div className="ct-bank" onClick={onOpen}>
-        {RESOURCES.map((r) => {
-          const empty = bank.hidden
-            ? bank.empty.includes(r)
-            : bank.cards[r] === 0;
-          return (
-            <span
-              key={r}
-              className={`ct-bank-item ${empty ? "is-empty" : ""}`}
-              title={RESOURCE_NAME[r]}
-            >
-              <span className="ct-bank-card">
-                {/* eslint-disable-next-line @next/next/no-img-element -- ảnh lá bài tĩnh nhỏ */}
-                <img
-                  src={resourceCardImage(r)}
-                  alt=""
-                  aria-hidden="true"
-                  className="ct-bank-card-img"
-                />
-              </span>
-              <b>{bank.hidden ? (empty ? 0 : "?") : bank.cards[r]}</b>
-            </span>
-          );
-        })}
-        <span className="ct-bank-item" title="Lá phát triển">
-          <span className="ct-bank-card is-dev">
-            {/* eslint-disable-next-line @next/next/no-img-element -- ảnh mặt sau lá phát triển */}
-            <img
-              src={DEV_BACK_IMAGE}
-              alt=""
-              aria-hidden="true"
-              className="ct-bank-card-img"
-            />
-          </span>
-          <b>{view.devDeckCount}</b>
-        </span>
-      </div>
-      {bank.hidden && (
-        <p className="ct-panel-note">
-          Tổng {bank.total} lá (số từng loại được ẩn)
-        </p>
-      )}
-    </section>
   );
 }
 

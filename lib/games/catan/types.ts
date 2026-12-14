@@ -1,4 +1,4 @@
-/** Kiểu dữ liệu view của game  (khớp be/app/Games/Catan/Views/PlayerView.php). */
+/** Kiểu dữ liệu view của game Catan (khớp be/app/Games/Catan/Views/PlayerView.php). */
 
 export type Resource = "BRICK" | "WOOD" | "WOOL" | "WHEAT" | "ORE";
 export type Terrain =

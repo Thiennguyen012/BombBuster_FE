@@ -1,4 +1,4 @@
-/* Đảo Khai Hoang — bàn chơi: người chơi bên trái, đảo ở giữa, thông tin ván bên phải,
+/* Catan — bàn chơi: người chơi bên trái, đảo ở giữa, thông tin ván bên phải,
    bài trên tay và nút hành động ở hàng dưới. */
 
 .ct-table {
@@ -236,39 +236,6 @@
 }
 .ct-timer.is-low {
   color: #f2777a;
-}
-.ct-bank {
-  display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  gap: 6px;
-}
-.ct-bank-item {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 3px;
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-}
-.ct-bank-item.is-empty {
-  opacity: 0.4;
-}
-.ct-bank-card {
-  display: block;
-  width: 100%;
-  max-width: 36px;
-  aspect-ratio: 3 / 4;
-  overflow: hidden;
-  border: 1.5px solid #ffffff38;
-  border-radius: 6px;
-  background: #14202b;
-  box-shadow: 0 2px 4px #0007;
-}
-.ct-bank-card-img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
 }
 .ct-log-panel {
   display: flex;
@@ -536,7 +503,7 @@
 }
 .ct-trade-row {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1fr;
   gap: 6px;
 }
 .ct-trade-row .ct-btn {
@@ -1070,24 +1037,6 @@
 }
 
 /* ---------- ngân hàng dạng shop ---------- */
-.ct-bank-panel .ct-bank-open {
-  width: 100%;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.ct-bank-panel .ct-bank-open small {
-  color: #f2c14e;
-}
-.ct-bank-panel .ct-bank-open:hover small {
-  text-decoration: underline;
-}
-.ct-bank-panel .ct-bank {
-  cursor: pointer;
-}
 .ct-shop {
   display: flex;
   width: min(820px, 100%);
@@ -2159,5 +2108,150 @@ button.ct-card:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   .ct-pgain {
     animation: ct-gain-fade 3s linear forwards;
+  }
+}
+
+/* ---------- "Lượt của bạn" (giống Mèo nổ) ---------- */
+.ct-turn-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 125;
+  display: flex;
+  align-items: center;
+  background: #04101a99;
+  pointer-events: none;
+}
+.ct-turn-banner {
+  display: flex;
+  width: 100%;
+  min-height: 130px;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  border-block: 1px solid #f2c14e59;
+  background: #0f1a25f2;
+  color: #f2c14e;
+  font-size: clamp(28px, 5vw, 52px);
+  font-weight: 700;
+  animation: ct-turn-arrive 400ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.ct-turn-avatar {
+  display: grid;
+  width: 96px;
+  height: 96px;
+  flex: none;
+  place-items: center;
+  border: 4px solid #ffffff40;
+  border-radius: 999px;
+  background: var(--pc);
+  box-shadow: 0 8px 24px #000a;
+  color: #fff;
+  font-size: 44px;
+  font-weight: 900;
+  text-shadow: 0 2px 4px #0008;
+}
+@keyframes ct-turn-arrive {
+  from {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  .ct-turn-banner {
+    gap: 14px;
+    min-height: 84px;
+    font-size: 30px;
+  }
+  .ct-turn-avatar {
+    width: 56px;
+    height: 56px;
+    font-size: 26px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ct-turn-banner {
+    animation: none;
+  }
+}
+
+/* ---------- nút "Trao đổi ngân hàng" dưới nhật ký ---------- */
+.ct-bank-btn {
+  display: flex;
+  width: 100%;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px 9px 10px;
+  border: 1px solid #3a5b72;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #16293a 0%, #112030 100%);
+  color: #e6edf2;
+  font-size: 14px;
+  font-weight: 800;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease;
+}
+.ct-bank-btn:hover {
+  border-color: #f2c14e;
+  background: linear-gradient(180deg, #1c3247 0%, #15283a 100%);
+}
+.ct-bank-btn:focus-visible {
+  outline: 2px solid #f2c14e;
+  outline-offset: 2px;
+}
+.ct-bank-btn-icon {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  place-items: center;
+  border-radius: 10px;
+  background: #f2c14e;
+  color: #1a1405;
+}
+.ct-bank-btn-label {
+  flex: 1;
+  min-width: 0;
+}
+.ct-bank-btn-arrow {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  place-items: center;
+  border-radius: 999px;
+  background: #ffffff14;
+  color: #f2c14e;
+  transition: transform 0.15s ease;
+}
+.ct-bank-btn:hover .ct-bank-btn-arrow {
+  transform: translateX(3px);
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  .ct-bank-btn {
+    gap: 6px;
+    padding: 4px 8px 4px 5px;
+    border-radius: 10px;
+    font-size: 11px;
+  }
+  .ct-bank-btn-icon {
+    width: 24px;
+    height: 24px;
+    border-radius: 7px;
+  }
+  .ct-bank-btn-icon svg {
+    width: 15px;
+    height: 15px;
+  }
+  .ct-bank-btn-arrow {
+    width: 20px;
+    height: 20px;
   }
 }

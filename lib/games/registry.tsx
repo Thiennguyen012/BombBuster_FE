@@ -43,7 +43,7 @@ export const GAMES: GameModule[] = [
   },
   {
     slug: "catan",
-    title: "",
+    title: "Catan",
     tagline: "Xây làng, mở đường, giao thương — đủ điểm trước thì thắng",
     emoji: "🏝️",
     minPlayers: 2,

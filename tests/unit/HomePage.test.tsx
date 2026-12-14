@@ -28,7 +28,7 @@ describe("HomePage", () => {
     const links = screen
       .getAllByRole("link", { name: "Tạo phòng" })
       .map((link) => link.getAttribute("href"));
-    expect(links).toEqual(["/bomb-buster", "/exploding-kitten", "/khai-hoang"]);
+    expect(links).toEqual(["/bomb-buster", "/exploding-kitten", "/catan"]);
   });
 
   it("searches without accents and filters by category", () => {

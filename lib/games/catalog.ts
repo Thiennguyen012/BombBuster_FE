@@ -58,16 +58,16 @@ export const CATALOG: GameInfo[] = [
   },
   {
     slug: "catan",
-    path: "khai-hoang",
-    name: "",
-    englishName: "Pioneer Isle",
-    banner: "KHAI HOANG",
+    path: "catan",
+    name: "Catan",
+    englishName: "Catan",
+    banner: "CATAN",
     description:
       "Chiếm đất, xây làng, mở đường và mặc cả tài nguyên. Ai đủ điểm trước thì thắng.",
     categories: ["versus"],
     tags: ["Đối kháng", "2–4 người", "~60 phút"],
     isNew: true,
-    keywords: ["khai hoang", "đảo", "xây làng", "giao thương", "pioneer isle"],
+    keywords: ["catan", "khai hoang", "đảo", "xây làng", "giao thương"],
   },
 ];
 
