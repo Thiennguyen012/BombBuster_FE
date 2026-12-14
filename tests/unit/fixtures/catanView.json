@@ -1,0 +1,1139 @@
+{
+  "gameType": "catan",
+  "phase": "MAIN",
+  "phaseDeadline": 1700000060000,
+  "serverNow": 1700000000000,
+  "options": {
+    "vpToWin": 10,
+    "discardLimit": 7,
+    "friendlyRobber": false,
+    "mapMode": "VARIABLE_SPIRAL",
+    "hideBankCards": true,
+    "gameSpeed": "NORMAL"
+  },
+  "you": "p1",
+  "board": {
+    "hexes": [
+      {
+        "id": "H0",
+        "q": 0,
+        "r": -2,
+        "x": -1.732,
+        "y": -3,
+        "terrain": "FIELDS",
+        "number": 5
+      },
+      {
+        "id": "H1",
+        "q": 1,
+        "r": -2,
+        "x": 0,
+        "y": -3,
+        "terrain": "FIELDS",
+        "number": 10
+      },
+      {
+        "id": "H2",
+        "q": 2,
+        "r": -2,
+        "x": 1.732,
+        "y": -3,
+        "terrain": "HILLS",
+        "number": 8
+      },
+      {
+        "id": "H3",
+        "q": -1,
+        "r": -1,
+        "x": -2.598,
+        "y": -1.5,
+        "terrain": "HILLS",
+        "number": 2
+      },
+      {
+        "id": "H4",
+        "q": 0,
+        "r": -1,
+        "x": -0.866,
+        "y": -1.5,
+        "terrain": "FOREST",
+        "number": 9
+      },
+      {
+        "id": "H5",
+        "q": 1,
+        "r": -1,
+        "x": 0.866,
+        "y": -1.5,
+        "terrain": "FOREST",
+        "number": 3
+      },
+      {
+        "id": "H6",
+        "q": 2,
+        "r": -1,
+        "x": 2.598,
+        "y": -1.5,
+        "terrain": "MOUNTAINS",
+        "number": 4
+      },
+      {
+        "id": "H7",
+        "q": -2,
+        "r": 0,
+        "x": -3.464,
+        "y": 0,
+        "terrain": "MOUNTAINS",
+        "number": 6
+      },
+      {
+        "id": "H8",
+        "q": -1,
+        "r": 0,
+        "x": -1.732,
+        "y": 0,
+        "terrain": "DESERT",
+        "number": null
+      },
+      {
+        "id": "H9",
+        "q": 0,
+        "r": 0,
+        "x": 0,
+        "y": 0,
+        "terrain": "PASTURE",
+        "number": 11
+      },
+      {
+        "id": "H10",
+        "q": 1,
+        "r": 0,
+        "x": 1.732,
+        "y": 0,
+        "terrain": "PASTURE",
+        "number": 6
+      },
+      {
+        "id": "H11",
+        "q": 2,
+        "r": 0,
+        "x": 3.464,
+        "y": 0,
+        "terrain": "HILLS",
+        "number": 11
+      },
+      {
+        "id": "H12",
+        "q": -2,
+        "r": 1,
+        "x": -2.598,
+        "y": 1.5,
+        "terrain": "FOREST",
+        "number": 3
+      },
+      {
+        "id": "H13",
+        "q": -1,
+        "r": 1,
+        "x": -0.866,
+        "y": 1.5,
+        "terrain": "FOREST",
+        "number": 4
+      },
+      {
+        "id": "H14",
+        "q": 0,
+        "r": 1,
+        "x": 0.866,
+        "y": 1.5,
+        "terrain": "PASTURE",
+        "number": 5
+      },
+      {
+        "id": "H15",
+        "q": 1,
+        "r": 1,
+        "x": 2.598,
+        "y": 1.5,
+        "terrain": "FIELDS",
+        "number": 12
+      },
+      {
+        "id": "H16",
+        "q": -2,
+        "r": 2,
+        "x": -1.732,
+        "y": 3,
+        "terrain": "FIELDS",
+        "number": 8
+      },
+      {
+        "id": "H17",
+        "q": -1,
+        "r": 2,
+        "x": 0,
+        "y": 3,
+        "terrain": "MOUNTAINS",
+        "number": 10
+      },
+      {
+        "id": "H18",
+        "q": 0,
+        "r": 2,
+        "x": 1.732,
+        "y": 3,
+        "terrain": "PASTURE",
+        "number": 9
+      }
+    ],
+    "vertices": [
+      {
+        "id": "V0",
+        "x": -1.732,
+        "y": -4
+      },
+      {
+        "id": "V1",
+        "x": 0,
+        "y": -4
+      },
+      {
+        "id": "V2",
+        "x": 1.732,
+        "y": -4
+      },
+      {
+        "id": "V3",
+        "x": -2.598,
+        "y": -3.5
+      },
+      {
+        "id": "V4",
+        "x": -0.866,
+        "y": -3.5
+      },
+      {
+        "id": "V5",
+        "x": 0.866,
+        "y": -3.5
+      },
+      {
+        "id": "V6",
+        "x": 2.598,
+        "y": -3.5
+      },
+      {
+        "id": "V7",
+        "x": -2.598,
+        "y": -2.5
+      },
+      {
+        "id": "V8",
+        "x": -0.866,
+        "y": -2.5
+      },
+      {
+        "id": "V9",
+        "x": 0.866,
+        "y": -2.5
+      },
+      {
+        "id": "V10",
+        "x": 2.598,
+        "y": -2.5
+      },
+      {
+        "id": "V11",
+        "x": -3.464,
+        "y": -2
+      },
+      {
+        "id": "V12",
+        "x": -1.732,
+        "y": -2
+      },
+      {
+        "id": "V13",
+        "x": 0,
+        "y": -2
+      },
+      {
+        "id": "V14",
+        "x": 1.732,
+        "y": -2
+      },
+      {
+        "id": "V15",
+        "x": 3.464,
+        "y": -2
+      },
+      {
+        "id": "V16",
+        "x": -3.464,
+        "y": -1
+      },
+      {
+        "id": "V17",
+        "x": -1.732,
+        "y": -1
+      },
+      {
+        "id": "V18",
+        "x": 0,
+        "y": -1
+      },
+      {
+        "id": "V19",
+        "x": 1.732,
+        "y": -1
+      },
+      {
+        "id": "V20",
+        "x": 3.464,
+        "y": -1
+      },
+      {
+        "id": "V21",
+        "x": -4.33,
+        "y": -0.5
+      },
+      {
+        "id": "V22",
+        "x": -2.598,
+        "y": -0.5
+      },
+      {
+        "id": "V23",
+        "x": -0.866,
+        "y": -0.5
+      },
+      {
+        "id": "V24",
+        "x": 0.866,
+        "y": -0.5
+      },
+      {
+        "id": "V25",
+        "x": 2.598,
+        "y": -0.5
+      },
+      {
+        "id": "V26",
+        "x": 4.33,
+        "y": -0.5
+      },
+      {
+        "id": "V27",
+        "x": -4.33,
+        "y": 0.5
+      },
+      {
+        "id": "V28",
+        "x": -2.598,
+        "y": 0.5
+      },
+      {
+        "id": "V29",
+        "x": -0.866,
+        "y": 0.5
+      },
+      {
+        "id": "V30",
+        "x": 0.866,
+        "y": 0.5
+      },
+      {
+        "id": "V31",
+        "x": 2.598,
+        "y": 0.5
+      },
+      {
+        "id": "V32",
+        "x": 4.33,
+        "y": 0.5
+      },
+      {
+        "id": "V33",
+        "x": -3.464,
+        "y": 1
+      },
+      {
+        "id": "V34",
+        "x": -1.732,
+        "y": 1
+      },
+      {
+        "id": "V35",
+        "x": 0,
+        "y": 1
+      },
+      {
+        "id": "V36",
+        "x": 1.732,
+        "y": 1
+      },
+      {
+        "id": "V37",
+        "x": 3.464,
+        "y": 1
+      },
+      {
+        "id": "V38",
+        "x": -3.464,
+        "y": 2
+      },
+      {
+        "id": "V39",
+        "x": -1.732,
+        "y": 2
+      },
+      {
+        "id": "V40",
+        "x": 0,
+        "y": 2
+      },
+      {
+        "id": "V41",
+        "x": 1.732,
+        "y": 2
+      },
+      {
+        "id": "V42",
+        "x": 3.464,
+        "y": 2
+      },
+      {
+        "id": "V43",
+        "x": -2.598,
+        "y": 2.5
+      },
+      {
+        "id": "V44",
+        "x": -0.866,
+        "y": 2.5
+      },
+      {
+        "id": "V45",
+        "x": 0.866,
+        "y": 2.5
+      },
+      {
+        "id": "V46",
+        "x": 2.598,
+        "y": 2.5
+      },
+      {
+        "id": "V47",
+        "x": -2.598,
+        "y": 3.5
+      },
+      {
+        "id": "V48",
+        "x": -0.866,
+        "y": 3.5
+      },
+      {
+        "id": "V49",
+        "x": 0.866,
+        "y": 3.5
+      },
+      {
+        "id": "V50",
+        "x": 2.598,
+        "y": 3.5
+      },
+      {
+        "id": "V51",
+        "x": -1.732,
+        "y": 4
+      },
+      {
+        "id": "V52",
+        "x": 0,
+        "y": 4
+      },
+      {
+        "id": "V53",
+        "x": 1.732,
+        "y": 4
+      }
+    ],
+    "edges": [
+      {
+        "id": "E0",
+        "a": "V0",
+        "b": "V3"
+      },
+      {
+        "id": "E1",
+        "a": "V0",
+        "b": "V4"
+      },
+      {
+        "id": "E2",
+        "a": "V1",
+        "b": "V4"
+      },
+      {
+        "id": "E3",
+        "a": "V1",
+        "b": "V5"
+      },
+      {
+        "id": "E4",
+        "a": "V2",
+        "b": "V5"
+      },
+      {
+        "id": "E5",
+        "a": "V2",
+        "b": "V6"
+      },
+      {
+        "id": "E6",
+        "a": "V3",
+        "b": "V7"
+      },
+      {
+        "id": "E7",
+        "a": "V4",
+        "b": "V8"
+      },
+      {
+        "id": "E8",
+        "a": "V5",
+        "b": "V9"
+      },
+      {
+        "id": "E9",
+        "a": "V6",
+        "b": "V10"
+      },
+      {
+        "id": "E10",
+        "a": "V7",
+        "b": "V11"
+      },
+      {
+        "id": "E11",
+        "a": "V7",
+        "b": "V12"
+      },
+      {
+        "id": "E12",
+        "a": "V8",
+        "b": "V12"
+      },
+      {
+        "id": "E13",
+        "a": "V8",
+        "b": "V13"
+      },
+      {
+        "id": "E14",
+        "a": "V9",
+        "b": "V13"
+      },
+      {
+        "id": "E15",
+        "a": "V9",
+        "b": "V14"
+      },
+      {
+        "id": "E16",
+        "a": "V10",
+        "b": "V14"
+      },
+      {
+        "id": "E17",
+        "a": "V10",
+        "b": "V15"
+      },
+      {
+        "id": "E18",
+        "a": "V11",
+        "b": "V16"
+      },
+      {
+        "id": "E19",
+        "a": "V12",
+        "b": "V17"
+      },
+      {
+        "id": "E20",
+        "a": "V13",
+        "b": "V18"
+      },
+      {
+        "id": "E21",
+        "a": "V14",
+        "b": "V19"
+      },
+      {
+        "id": "E22",
+        "a": "V15",
+        "b": "V20"
+      },
+      {
+        "id": "E23",
+        "a": "V16",
+        "b": "V21"
+      },
+      {
+        "id": "E24",
+        "a": "V16",
+        "b": "V22"
+      },
+      {
+        "id": "E25",
+        "a": "V17",
+        "b": "V22"
+      },
+      {
+        "id": "E26",
+        "a": "V17",
+        "b": "V23"
+      },
+      {
+        "id": "E27",
+        "a": "V18",
+        "b": "V23"
+      },
+      {
+        "id": "E28",
+        "a": "V18",
+        "b": "V24"
+      },
+      {
+        "id": "E29",
+        "a": "V19",
+        "b": "V24"
+      },
+      {
+        "id": "E30",
+        "a": "V19",
+        "b": "V25"
+      },
+      {
+        "id": "E31",
+        "a": "V20",
+        "b": "V25"
+      },
+      {
+        "id": "E32",
+        "a": "V20",
+        "b": "V26"
+      },
+      {
+        "id": "E33",
+        "a": "V21",
+        "b": "V27"
+      },
+      {
+        "id": "E34",
+        "a": "V22",
+        "b": "V28"
+      },
+      {
+        "id": "E35",
+        "a": "V23",
+        "b": "V29"
+      },
+      {
+        "id": "E36",
+        "a": "V24",
+        "b": "V30"
+      },
+      {
+        "id": "E37",
+        "a": "V25",
+        "b": "V31"
+      },
+      {
+        "id": "E38",
+        "a": "V26",
+        "b": "V32"
+      },
+      {
+        "id": "E39",
+        "a": "V27",
+        "b": "V33"
+      },
+      {
+        "id": "E40",
+        "a": "V28",
+        "b": "V33"
+      },
+      {
+        "id": "E41",
+        "a": "V28",
+        "b": "V34"
+      },
+      {
+        "id": "E42",
+        "a": "V29",
+        "b": "V34"
+      },
+      {
+        "id": "E43",
+        "a": "V29",
+        "b": "V35"
+      },
+      {
+        "id": "E44",
+        "a": "V30",
+        "b": "V35"
+      },
+      {
+        "id": "E45",
+        "a": "V30",
+        "b": "V36"
+      },
+      {
+        "id": "E46",
+        "a": "V31",
+        "b": "V36"
+      },
+      {
+        "id": "E47",
+        "a": "V31",
+        "b": "V37"
+      },
+      {
+        "id": "E48",
+        "a": "V32",
+        "b": "V37"
+      },
+      {
+        "id": "E49",
+        "a": "V33",
+        "b": "V38"
+      },
+      {
+        "id": "E50",
+        "a": "V34",
+        "b": "V39"
+      },
+      {
+        "id": "E51",
+        "a": "V35",
+        "b": "V40"
+      },
+      {
+        "id": "E52",
+        "a": "V36",
+        "b": "V41"
+      },
+      {
+        "id": "E53",
+        "a": "V37",
+        "b": "V42"
+      },
+      {
+        "id": "E54",
+        "a": "V38",
+        "b": "V43"
+      },
+      {
+        "id": "E55",
+        "a": "V39",
+        "b": "V43"
+      },
+      {
+        "id": "E56",
+        "a": "V39",
+        "b": "V44"
+      },
+      {
+        "id": "E57",
+        "a": "V40",
+        "b": "V44"
+      },
+      {
+        "id": "E58",
+        "a": "V40",
+        "b": "V45"
+      },
+      {
+        "id": "E59",
+        "a": "V41",
+        "b": "V45"
+      },
+      {
+        "id": "E60",
+        "a": "V41",
+        "b": "V46"
+      },
+      {
+        "id": "E61",
+        "a": "V42",
+        "b": "V46"
+      },
+      {
+        "id": "E62",
+        "a": "V43",
+        "b": "V47"
+      },
+      {
+        "id": "E63",
+        "a": "V44",
+        "b": "V48"
+      },
+      {
+        "id": "E64",
+        "a": "V45",
+        "b": "V49"
+      },
+      {
+        "id": "E65",
+        "a": "V46",
+        "b": "V50"
+      },
+      {
+        "id": "E66",
+        "a": "V47",
+        "b": "V51"
+      },
+      {
+        "id": "E67",
+        "a": "V48",
+        "b": "V51"
+      },
+      {
+        "id": "E68",
+        "a": "V48",
+        "b": "V52"
+      },
+      {
+        "id": "E69",
+        "a": "V49",
+        "b": "V52"
+      },
+      {
+        "id": "E70",
+        "a": "V49",
+        "b": "V53"
+      },
+      {
+        "id": "E71",
+        "a": "V50",
+        "b": "V53"
+      }
+    ],
+    "ports": [
+      {
+        "edge": "E0",
+        "type": "GENERIC_3_1"
+      },
+      {
+        "edge": "E3",
+        "type": "GENERIC_3_1"
+      },
+      {
+        "edge": "E17",
+        "type": "GENERIC_3_1"
+      },
+      {
+        "edge": "E38",
+        "type": "WOOD_2_1"
+      },
+      {
+        "edge": "E61",
+        "type": "WOOL_2_1"
+      },
+      {
+        "edge": "E69",
+        "type": "GENERIC_3_1"
+      },
+      {
+        "edge": "E66",
+        "type": "ORE_2_1"
+      },
+      {
+        "edge": "E49",
+        "type": "BRICK_2_1"
+      },
+      {
+        "edge": "E18",
+        "type": "WHEAT_2_1"
+      }
+    ],
+    "robberHex": "H8"
+  },
+  "roads": {
+    "E20": "p2",
+    "E19": "p3",
+    "E21": "p1",
+    "E22": "p1",
+    "E23": "p3",
+    "E34": "p2"
+  },
+  "buildings": {
+    "V18": {
+      "owner": "p2",
+      "type": "SETTLEMENT"
+    },
+    "V17": {
+      "owner": "p3",
+      "type": "SETTLEMENT"
+    },
+    "V19": {
+      "owner": "p1",
+      "type": "SETTLEMENT"
+    },
+    "V20": {
+      "owner": "p1",
+      "type": "SETTLEMENT"
+    },
+    "V21": {
+      "owner": "p3",
+      "type": "SETTLEMENT"
+    },
+    "V28": {
+      "owner": "p2",
+      "type": "SETTLEMENT"
+    }
+  },
+  "players": [
+    {
+      "id": "p1",
+      "seat": 0,
+      "status": "ACTIVE",
+      "handCount": 11,
+      "devCount": 3,
+      "devPlayed": [],
+      "knightsPlayed": 0,
+      "publicVP": 2,
+      "vp": 3,
+      "piecesLeft": {
+        "ROAD": 13,
+        "SETTLEMENT": 3,
+        "CITY": 4
+      },
+      "routeLength": 1,
+      "stats": null
+    },
+    {
+      "id": "p2",
+      "seat": 1,
+      "status": "ACTIVE",
+      "handCount": 5,
+      "devCount": 0,
+      "devPlayed": [],
+      "knightsPlayed": 0,
+      "publicVP": 2,
+      "vp": null,
+      "piecesLeft": {
+        "ROAD": 13,
+        "SETTLEMENT": 3,
+        "CITY": 4
+      },
+      "routeLength": 1,
+      "stats": null
+    },
+    {
+      "id": "p3",
+      "seat": 2,
+      "status": "ACTIVE",
+      "handCount": 1,
+      "devCount": 0,
+      "devPlayed": [],
+      "knightsPlayed": 0,
+      "publicVP": 2,
+      "vp": null,
+      "piecesLeft": {
+        "ROAD": 13,
+        "SETTLEMENT": 3,
+        "CITY": 4
+      },
+      "routeLength": 1,
+      "stats": null
+    }
+  ],
+  "order": ["p2", "p3", "p1"],
+  "turn": {
+    "playerId": "p1",
+    "number": 1,
+    "rolled": true,
+    "dice": [3, 5],
+    "playedDev": false,
+    "tradeExtended": false
+  },
+  "bank": {
+    "hidden": true,
+    "total": 90,
+    "empty": []
+  },
+  "devDeckCount": 25,
+  "awards": {
+    "longestRoute": null,
+    "largestArmy": null
+  },
+  "pendingDiscards": {},
+  "stealCandidates": [],
+  "roadBuilding": null,
+  "tradeOffer": null,
+  "setup": {
+    "index": 6,
+    "total": 6,
+    "lastVertex": null
+  },
+  "me": {
+    "hand": {
+      "BRICK": 2,
+      "WOOD": 2,
+      "WOOL": 1,
+      "WHEAT": 3,
+      "ORE": 3
+    },
+    "devCards": ["KNIGHT", "VICTORY_POINT", "MONOPOLY"],
+    "devBought": ["MONOPOLY"],
+    "ports": []
+  },
+  "legal": {
+    "discard": 0,
+    "respondTrade": false,
+    "endTurn": true,
+    "trade": true,
+    "bankRates": {
+      "BRICK": 4,
+      "WOOD": 4,
+      "WOOL": 4,
+      "WHEAT": 4,
+      "ORE": 4
+    },
+    "build": {
+      "ROAD": true,
+      "SETTLEMENT": true,
+      "CITY": true,
+      "DEV_CARD": true
+    },
+    "roadEdges": ["E15", "E16", "E17", "E29", "E30", "E31", "E32"],
+    "settlementVertices": [],
+    "cityVertices": ["V19", "V20"],
+    "playDev": ["KNIGHT"]
+  },
+  "log": [
+    {
+      "seq": 1,
+      "type": "START",
+      "order": ["p2", "p3", "p1"],
+      "rolls": [
+        {
+          "p1": [2, 3],
+          "p2": [6, 2],
+          "p3": [5, 1]
+        }
+      ]
+    },
+    {
+      "seq": 2,
+      "type": "SETUP_SETTLEMENT",
+      "player": "p2",
+      "vertex": "V18",
+      "gains": {}
+    },
+    {
+      "seq": 3,
+      "type": "SETUP_ROAD",
+      "player": "p2",
+      "edge": "E20"
+    },
+    {
+      "seq": 4,
+      "type": "SETUP_SETTLEMENT",
+      "player": "p3",
+      "vertex": "V17",
+      "gains": {}
+    },
+    {
+      "seq": 5,
+      "type": "SETUP_ROAD",
+      "player": "p3",
+      "edge": "E19"
+    },
+    {
+      "seq": 6,
+      "type": "SETUP_SETTLEMENT",
+      "player": "p1",
+      "vertex": "V19",
+      "gains": {}
+    },
+    {
+      "seq": 7,
+      "type": "SETUP_ROAD",
+      "player": "p1",
+      "edge": "E21"
+    },
+    {
+      "seq": 8,
+      "type": "SETUP_SETTLEMENT",
+      "player": "p1",
+      "vertex": "V20",
+      "gains": {
+        "ORE": 1,
+        "BRICK": 1
+      }
+    },
+    {
+      "seq": 9,
+      "type": "SETUP_ROAD",
+      "player": "p1",
+      "edge": "E22"
+    },
+    {
+      "seq": 10,
+      "type": "SETUP_SETTLEMENT",
+      "player": "p3",
+      "vertex": "V21",
+      "gains": {
+        "ORE": 1
+      }
+    },
+    {
+      "seq": 11,
+      "type": "SETUP_ROAD",
+      "player": "p3",
+      "edge": "E23"
+    },
+    {
+      "seq": 12,
+      "type": "SETUP_SETTLEMENT",
+      "player": "p2",
+      "vertex": "V28",
+      "gains": {
+        "ORE": 1,
+        "WOOD": 1
+      }
+    },
+    {
+      "seq": 13,
+      "type": "SETUP_ROAD",
+      "player": "p2",
+      "edge": "E34"
+    },
+    {
+      "seq": 14,
+      "type": "TURN",
+      "player": "p2",
+      "number": 1
+    }
+  ],
+  "notices": [],
+  "rolls": {
+    "2": 0,
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0,
+    "7": 0,
+    "8": 0,
+    "9": 0,
+    "10": 0,
+    "11": 0,
+    "12": 0
+  },
+  "winnerId": null,
+  "ranking": null,
+  "finished": false
+}

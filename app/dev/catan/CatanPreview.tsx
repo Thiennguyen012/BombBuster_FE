@@ -1,0 +1,167 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+import CatanBoard from "../../../components/games/catan/CatanBoard";
+import { useGameStore } from "../../../store/gameStore";
+import type { CatanView } from "../../../lib/games/catan/types";
+import fixture from "../../../tests/unit/fixtures/catanView.json";
+
+const names = ["Bình", "An", "Chi"];
+
+/** Các tình huống dựng từ view thật (fixture sinh bởi PlayerView bên BE). */
+function scenario(name: string): CatanView {
+  const now = Date.now();
+  const base = {
+    ...structuredClone(fixture as unknown as CatanView),
+    serverNow: now,
+    phaseDeadline: now + 45000,
+  };
+  switch (name) {
+    case "setup":
+      return {
+        ...base,
+        phase: "SETUP_SETTLEMENT",
+        turn: { ...base.turn, dice: null },
+        legal: {
+          discard: 0,
+          respondTrade: false,
+          setupVertices: base.board.vertices
+            .map((v) => v.id)
+            .filter((id) => !base.buildings[id])
+            .slice(0, 20),
+        },
+      };
+    case "robber":
+      return {
+        ...base,
+        phase: "MOVE_ROBBER",
+        turn: { ...base.turn, dice: [3, 4] },
+        legal: {
+          discard: 0,
+          respondTrade: false,
+          robberHexes: base.board.hexes
+            .map((h) => h.id)
+            .filter((id) => id !== base.board.robberHex),
+        },
+      };
+    case "offer":
+      return {
+        ...base,
+        tradeOffer: {
+          id: "T1",
+          from: "p1",
+          to: null,
+          give: { BRICK: 1 },
+          want: { WOOL: 1 },
+          responses: {
+            p2: { status: "ACCEPT" },
+            p3: { status: "COUNTER", give: { BRICK: 1 }, want: { ORE: 2 } },
+          },
+          expiresAt: now + 40000,
+        },
+      };
+    case "end":
+      return {
+        ...base,
+        phase: "GAME_OVER",
+        finished: true,
+        winnerId: "p1",
+        legal: null,
+        ranking: [
+          { playerId: "p1", vp: 10, vpCards: 1, status: "ACTIVE", order: 0 },
+          { playerId: "p2", vp: 7, vpCards: 0, status: "ACTIVE", order: 1 },
+          { playerId: "p3", vp: 4, vpCards: 0, status: "ACTIVE", order: 2 },
+        ],
+      };
+    default:
+      return base;
+  }
+}
+
+export default function CatanPreview() {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const state = scenario(params.get("s") ?? "main");
+    useGameStore.setState({
+      playerId: "p1",
+      gameType: "catan",
+      screen: "game",
+      genericState: state,
+      version: 1,
+      error: null,
+      room: {
+        roomId: 1,
+        code: "K7H2",
+        hostId: "p1",
+        gameType: "catan",
+        players: state.order.map((id) => ({
+          id,
+          nickname: names[Number(id.slice(1)) - 1] ?? id,
+          ready: true,
+        })),
+        gameId: 1,
+      } as never,
+      performGameAction: async () => undefined,
+      fetchGameState: async () => undefined,
+      fetchRoom: async () => undefined,
+    });
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setReady(true);
+  }, []);
+  if (!ready) return null;
+  return (
+    <main className="flex w-full flex-1 flex-col justify-between py-6 phone:py-0">
+      <CatanBoard />
+      {/* Chỉ ở trang xem thử: giả một lần tung mới để xem hiệu ứng xúc xắc. */}
+      <button
+        type="button"
+        data-testid="dev-roll"
+        className="fixed bottom-3 left-3 z-[200] rounded-lg bg-amber-400 px-3 py-1.5 text-sm font-bold text-slate-900"
+        onClick={() => {
+          const view = useGameStore.getState().genericState as CatanView;
+          const d = () => 1 + Math.floor(Math.random() * 6);
+          const dice: [number, number] = [d(), d()];
+          const me = view.me
+            ? {
+                ...view.me,
+                hand: {
+                  ...view.me.hand,
+                  WHEAT: view.me.hand.WHEAT + 1,
+                  ORE: view.me.hand.ORE + 2,
+                },
+              }
+            : view.me;
+          useGameStore.setState({
+            genericState: {
+              ...view,
+              me,
+              log: [
+                ...view.log,
+                {
+                  seq: 9000 + view.turn.number,
+                  type: "ROLL",
+                  player: view.turn.playerId,
+                  dice,
+                  total: dice[0] + dice[1],
+                },
+                {
+                  seq: 9500 + view.turn.number,
+                  type: "PRODUCE",
+                  gains: { p1: { WHEAT: 1, ORE: 2 }, p2: { WOOD: 1 } },
+                },
+              ],
+              turn: {
+                ...view.turn,
+                number: view.turn.number + 1,
+                dice,
+              },
+            },
+          });
+        }}
+      >
+        Tung thử
+      </button>
+    </main>
+  );
+}

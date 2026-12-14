@@ -1,0 +1,507 @@
+import React from "react";
+import { describe, it, expect, beforeEach, vi } from "vitest";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import CatanBoard from "../../components/games/catan/CatanBoard";
+import CatanRoomPanel from "../../components/games/catan/CatanRoomPanel";
+import { useGameStore } from "../../store/gameStore";
+import { getGame } from "../../lib/games/registry";
+import { CATALOG, gameByPath } from "../../lib/games/catalog";
+import { describeLog, pips } from "../../lib/games/catan/text";
+import type { CatanView, Resource } from "../../lib/games/catan/types";
+import fixture from "./fixtures/catanView.json";
+
+/** View thật sinh từ PlayerView (be) — xem tests/unit/fixtures/catanView.json. */
+const base = fixture as unknown as CatanView;
+
+const players = [
+  { id: "p1", nickname: "Bình", ready: true },
+  { id: "p2", nickname: "An", ready: true },
+  { id: "p3", nickname: "Chi", ready: true },
+];
+
+function makeView(overrides: Partial<CatanView> = {}): CatanView {
+  const now = Date.now();
+  return {
+    ...structuredClone(base),
+    serverNow: now,
+    phaseDeadline: now + 60000,
+    ...overrides,
+  };
+}
+
+describe("Catan board", () => {
+  const perform = vi.fn().mockResolvedValue(undefined);
+
+  const setup = (view: CatanView, playerId = "p1") =>
+    useGameStore.setState({
+      playerId,
+      gameType: "catan",
+      genericState: view,
+      version: 3,
+      error: null,
+      room: {
+        roomId: 1,
+        code: "ABCDEF",
+        hostId: "p1",
+        gameType: "catan",
+        players,
+        gameId: 4,
+      },
+      performGameAction: perform,
+      fetchGameState: vi.fn().mockResolvedValue(undefined),
+    });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("renders the island, pieces, players and the hand", () => {
+    setup(makeView());
+    render(<CatanBoard />);
+    const map = screen.getByTestId("ct-map");
+    expect(map.querySelectorAll("[data-testid^='ct-hex-']")).toHaveLength(19);
+    expect(map.querySelectorAll("[data-testid^='ct-port-']")).toHaveLength(9);
+    expect(map.querySelectorAll("[data-testid^='ct-building-']").length).toBe(
+      Object.keys(base.buildings).length,
+    );
+    expect(screen.getByTestId("ct-robber")).toBeInTheDocument();
+    expect(screen.getByTestId("ct-player-p2")).toHaveTextContent("An");
+    expect(screen.getByTestId("ct-status")).toHaveTextContent("Lượt của bạn");
+    const hand = screen.getByTestId("ct-hand");
+    expect(within(hand).getByLabelText("3 Quặng")).toBeInTheDocument();
+    expect(screen.getByTestId("ct-dice")).toHaveAttribute(
+      "aria-label",
+      "Xúc xắc: 8",
+    );
+    // Lá phát triển: Hiệp sĩ chơi được, Độc quyền vừa mua thì chưa.
+    expect(screen.getByTestId("ct-dev-KNIGHT")).toHaveAttribute(
+      "aria-disabled",
+      "false",
+    );
+    expect(screen.getByTestId("ct-dev-MONOPOLY")).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+    expect(screen.getByTestId("ct-dev-VICTORY_POINT")).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+    // Cột trái: bạn đứng đầu, thẻ đối thủ có 4 ô số liệu.
+    const cards = screen.getAllByTestId(/^ct-player-/);
+    expect(cards[0]).toHaveAttribute("data-testid", "ct-player-p1");
+    const p2 = base.players.find((p) => p.id === "p2")!;
+    expect(screen.getByTestId("ct-player-p2")).toHaveTextContent(
+      `${p2.handCount}lá TN`,
+    );
+  });
+
+  it("builds a road by tapping a highlighted edge and confirming", () => {
+    const view = makeView();
+    setup(view);
+    render(<CatanBoard />);
+    const edge = view.legal!.roadEdges![0];
+    fireEvent.click(screen.getByTestId(`ct-edge-${edge}`));
+    expect(perform).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId("ct-build-cancel"));
+    expect(screen.queryByTestId("ct-pending")).toBeNull();
+    fireEvent.click(screen.getByTestId(`ct-edge-${edge}`));
+    fireEvent.click(screen.getByTestId("ct-build-confirm"));
+    expect(perform).toHaveBeenCalledWith({ type: "BUILD_ROAD", edge });
+  });
+
+  it("shows only the awards the player holds next to the development cards", () => {
+    const view = makeView();
+    view.awards = { longestRoute: "p1", largestArmy: "p2" };
+    setup(view);
+    const { unmount } = render(<CatanBoard />);
+    const hand = screen.getByTestId("ct-hand");
+    expect(within(hand).getByTestId("ct-award-ROUTE")).toHaveTextContent("Bạn");
+    expect(within(hand).queryByTestId("ct-award-ARMY")).toBeNull();
+    unmount();
+
+    const none = makeView();
+    none.awards = { longestRoute: null, largestArmy: "p2" };
+    setup(none);
+    render(<CatanBoard />);
+    // Khung vẫn có nhưng trống khi mình không giữ danh hiệu nào.
+    const awards = screen.getByTestId("ct-awards");
+    expect(awards).toHaveTextContent("Danh hiệu");
+    expect(within(awards).queryByTestId(/^ct-award-/)).toBeNull();
+  });
+
+  it("warns at the cursor when the player cannot afford a build spot", () => {
+    const view = makeView();
+    view.legal!.build = { ...view.legal!.build!, ROAD: false };
+    view.me!.hand = { BRICK: 1, WOOD: 0, WOOL: 0, WHEAT: 0, ORE: 0 };
+    setup(view);
+    render(<CatanBoard />);
+    const edge = view.legal!.roadEdges![0];
+    const mark = screen.getByTestId(`ct-edge-${edge}`);
+    expect(mark).toHaveAttribute("data-locked", "true");
+    fireEvent.click(mark, { clientX: 120, clientY: 80 });
+    expect(perform).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("ct-pending")).toBeNull();
+    const tip = screen.getByTestId("ct-cursor-tip");
+    expect(tip).toHaveTextContent("Không đủ nguyên liệu để xây đường");
+    expect(tip).toHaveTextContent("thiếu 1 Gỗ");
+    expect(tip).toHaveStyle({ left: "120px", top: "80px" });
+  });
+
+  it("pops +n over resource stacks gained from a dice roll", () => {
+    const view = makeView();
+    view.turn = { ...view.turn, dice: [1, 2] };
+    view.me!.hand = { BRICK: 1, WOOD: 0, WOOL: 0, WHEAT: 0, ORE: 0 };
+    setup(view);
+    render(<CatanBoard />);
+    expect(screen.queryByTestId(/^ct-gain-/)).toBeNull();
+
+    const next = structuredClone(view);
+    next.turn = { ...next.turn, number: next.turn.number + 1, dice: [4, 4] };
+    next.me!.hand = { BRICK: 3, WOOD: 0, WOOL: 0, WHEAT: 1, ORE: 0 };
+    next.log = [
+      ...next.log,
+      { seq: 900, type: "ROLL", player: "p1", dice: [4, 4], total: 8 },
+      {
+        seq: 901,
+        type: "PRODUCE",
+        total: 8,
+        gains: { p1: { BRICK: 2, WHEAT: 1 }, p2: { ORE: 1 } },
+      },
+    ];
+    act(() => useGameStore.setState({ genericState: next, version: 4 }));
+    // Xúc xắc lăn giữa màn hình trước; "+n" chờ tới khi xong (ở đây nhấn để bỏ qua).
+    expect(screen.getByTestId("ct-dice-roll-total")).toHaveTextContent("8");
+    expect(screen.queryByTestId(/^ct-gain-/)).toBeNull();
+    fireEvent.click(screen.getByTestId("ct-dice-roll"));
+    expect(screen.queryByTestId("ct-dice-roll")).toBeNull();
+    expect(screen.getByTestId("ct-gain-BRICK")).toHaveTextContent("+2");
+    expect(screen.getByTestId("ct-gain-WHEAT")).toHaveTextContent("+1");
+    expect(screen.queryByTestId("ct-gain-ORE")).toBeNull();
+    // Thẻ người chơi bên trái: ai được hưởng thì hiện "+n" của người đó.
+    expect(screen.getByTestId("ct-pgain-p2")).toHaveTextContent("+1");
+    expect(screen.getByTestId("ct-pgain-p1")).toHaveTextContent("+2");
+    expect(screen.queryByTestId("ct-pgain-p3")).toBeNull();
+  });
+
+  it("opens the bank at the port rate when tapping an owned port", () => {
+    const view = makeView();
+    const port = view.board.ports.find((p) => p.type !== "GENERIC_3_1")!;
+    const resource = port.type.replace("_2_1", "") as Resource;
+    const other = port.type === "ORE_2_1" ? "WHEAT" : "ORE";
+    const e = view.board.edges.find((x) => x.id === port.edge)!;
+    view.buildings = {
+      ...view.buildings,
+      [e.a]: { owner: "p1", type: "SETTLEMENT" },
+    };
+    view.me!.hand = {
+      BRICK: 0,
+      WOOD: 0,
+      WOOL: 0,
+      WHEAT: 0,
+      ORE: 0,
+      [resource]: 2,
+    };
+    view.legal!.bankRates = {
+      BRICK: 4,
+      WOOD: 4,
+      WOOL: 4,
+      WHEAT: 4,
+      ORE: 4,
+      [resource]: 2,
+    };
+    setup(view);
+    render(<CatanBoard />);
+    fireEvent.click(screen.getByTestId(`ct-port-${port.edge}`));
+    expect(screen.getByTestId("ct-shop-port")).toBeInTheDocument();
+    // Loại của cảng 2:1 đã được chọn sẵn ở cột "đưa".
+    expect(screen.getByTestId(`ct-bank-give-${resource}`)).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    fireEvent.click(screen.getByTestId(`ct-bank-want-${other}`));
+    fireEvent.click(screen.getByTestId("ct-bank-trade"));
+    expect(perform).toHaveBeenCalledWith({
+      type: "BANK_TRADE",
+      give: { [resource]: 2 },
+      want: { [other]: 1 },
+    });
+  });
+
+  it("explains at the cursor why a port the player does not own cannot trade", () => {
+    const view = makeView();
+    const port = view.board.ports[0];
+    const e = view.board.edges.find((x) => x.id === port.edge)!;
+    const buildings = { ...view.buildings };
+    delete buildings[e.a];
+    delete buildings[e.b];
+    view.buildings = buildings;
+    setup(view);
+    render(<CatanBoard />);
+    fireEvent.click(screen.getByTestId(`ct-port-${port.edge}`), {
+      clientX: 40,
+      clientY: 50,
+    });
+    expect(screen.queryByTestId("ct-bank-shop")).toBeNull();
+    expect(screen.getByTestId("ct-cursor-tip")).toHaveTextContent(
+      "cần làng hoặc thành phố",
+    );
+  });
+
+  it("shows a card enlarged with its explanation", () => {
+    setup(makeView());
+    render(<CatanBoard />);
+    // Lá tài nguyên: nhấn vào lá để xem nguồn và công dụng.
+    fireEvent.click(screen.getByTestId("ct-res-ORE"));
+    let zoom = screen.getByTestId("ct-card-zoom");
+    expect(zoom).toHaveTextContent("Quặng");
+    expect(zoom).toHaveTextContent("Núi đá");
+    expect(zoom).toHaveTextContent("Thành phố (3)");
+    fireEvent.click(zoom);
+    expect(screen.queryByTestId("ct-card-zoom")).toBeNull();
+
+    // Lá chưa chơi được: nhấn vào lá mở bản phóng to, không gửi action.
+    fireEvent.click(screen.getByTestId("ct-dev-MONOPOLY"));
+    zoom = screen.getByTestId("ct-card-zoom");
+    expect(zoom).toHaveTextContent("vừa mua");
+    expect(screen.queryByTestId("ct-zoom-play")).toBeNull();
+    expect(perform).not.toHaveBeenCalled();
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByTestId("ct-card-zoom")).toBeNull();
+
+    // Kính lúp trên lá chơi được: có nút chơi ngay trong bản phóng to.
+    fireEvent.click(screen.getByTestId("ct-zoom-KNIGHT"));
+    fireEvent.click(screen.getByTestId("ct-zoom-play"));
+    expect(perform).toHaveBeenCalledWith({ type: "PLAY_KNIGHT" });
+    expect(screen.queryByTestId("ct-card-zoom")).toBeNull();
+  });
+
+  it("zooms the map in and back out", () => {
+    setup(makeView());
+    render(<CatanBoard />);
+    const map = screen.getByTestId("ct-map");
+    const before = map.getAttribute("viewBox");
+    expect(screen.getByTestId("ct-zoom-out")).toBeDisabled();
+    fireEvent.click(screen.getByTestId("ct-zoom-in"));
+    expect(map.getAttribute("viewBox")).not.toBe(before);
+    fireEvent.click(screen.getByTestId("ct-zoom-out"));
+    expect(map.getAttribute("viewBox")).toBe(before);
+  });
+
+  it("upgrades an own settlement to a city after confirming", () => {
+    const view = makeView();
+    const [vertex] = Object.entries(view.buildings).find(
+      ([, b]) => b.owner === "p1" && b.type === "SETTLEMENT",
+    )!;
+    view.legal!.build = { ...view.legal!.build!, CITY: true };
+    view.legal!.cityVertices = [vertex];
+    setup(view);
+    render(<CatanBoard />);
+    fireEvent.click(screen.getByTestId(`ct-city-${vertex}`));
+    fireEvent.click(screen.getByTestId("ct-build-confirm"));
+    expect(perform).toHaveBeenCalledWith({ type: "BUILD_CITY", vertex });
+  });
+
+  it("plays a knight and ends the turn", () => {
+    setup(makeView());
+    render(<CatanBoard />);
+    fireEvent.click(screen.getByTestId("ct-dev-KNIGHT"));
+    expect(perform).toHaveBeenCalledWith({ type: "PLAY_KNIGHT" });
+    fireEvent.click(screen.getByTestId("ct-end-turn"));
+    expect(perform).toHaveBeenCalledWith({ type: "END_TURN" });
+  });
+
+  it("places a setup settlement on a legal corner", () => {
+    const view = makeView({
+      phase: "SETUP_SETTLEMENT",
+      legal: { discard: 0, respondTrade: false, setupVertices: ["V40"] },
+    });
+    setup(view);
+    render(<CatanBoard />);
+    fireEvent.click(screen.getByTestId("ct-vertex-V40"));
+    fireEvent.click(screen.getByTestId("ct-build-confirm"));
+    expect(perform).toHaveBeenCalledWith({
+      type: "PLACE_SETUP_SETTLEMENT",
+      vertex: "V40",
+    });
+  });
+
+  it("asks to discard exactly half on a 7", () => {
+    const view = makeView({
+      phase: "DISCARD",
+      turn: { ...base.turn, playerId: "p2" },
+      pendingDiscards: { p1: 2 },
+      legal: { discard: 2, respondTrade: false },
+    });
+    setup(view);
+    render(<CatanBoard />);
+    const submit = screen.getByTestId("ct-discard-submit");
+    expect(submit).toBeDisabled();
+    const picker = screen.getByTestId("ct-discard-picker");
+    fireEvent.click(within(picker).getByLabelText("Thêm Quặng"));
+    fireEvent.click(within(picker).getByLabelText("Thêm Lúa"));
+    // Đủ 2 lá thì không thêm được nữa.
+    expect(within(picker).getByLabelText("Thêm Gạch")).toBeDisabled();
+    fireEvent.click(submit);
+    expect(perform).toHaveBeenCalledWith({
+      type: "DISCARD",
+      cards: { ORE: 1, WHEAT: 1 },
+    });
+  });
+
+  it("trades with the bank at the player's rate", () => {
+    const view = makeView();
+    view.me!.hand = { BRICK: 4, WOOD: 0, WOOL: 0, WHEAT: 0, ORE: 0 };
+    setup(view);
+    render(<CatanBoard />);
+    fireEvent.click(screen.getByTestId("ct-trade-bank"));
+    expect(screen.getByTestId("ct-bank-give-ORE")).toBeDisabled();
+    fireEvent.click(screen.getByTestId("ct-bank-want-WOOL"));
+    fireEvent.click(screen.getByTestId("ct-bank-give-BRICK"));
+    fireEvent.click(screen.getByTestId("ct-bank-trade"));
+    expect(perform).toHaveBeenCalledWith({
+      type: "BANK_TRADE",
+      give: { BRICK: 4 },
+      want: { WOOL: 1 },
+    });
+  });
+
+  it("opens the bank shop from the bank panel and trades several lots", () => {
+    const view = makeView();
+    view.me!.hand = { BRICK: 9, WOOD: 0, WOOL: 0, WHEAT: 0, ORE: 0 };
+    setup(view);
+    render(<CatanBoard />);
+    fireEvent.click(screen.getByTestId("ct-bank-open"));
+    fireEvent.click(screen.getByTestId("ct-bank-want-ORE"));
+    fireEvent.click(screen.getByTestId("ct-bank-give-BRICK"));
+    fireEvent.click(screen.getByTestId("ct-bank-more"));
+    expect(screen.getByTestId("ct-bank-more")).toBeDisabled();
+    expect(screen.getByTestId("ct-bank-lots")).toHaveTextContent("2");
+    fireEvent.click(screen.getByTestId("ct-bank-trade"));
+    expect(perform).toHaveBeenCalledWith({
+      type: "BANK_TRADE",
+      give: { BRICK: 8 },
+      want: { ORE: 2 },
+    });
+  });
+
+  it("buys a development card from the bank shop", () => {
+    const view = makeView();
+    view.me!.hand = { BRICK: 0, WOOD: 0, WOOL: 1, WHEAT: 1, ORE: 1 };
+    view.legal!.build = { ...view.legal!.build!, DEV_CARD: true };
+    setup(view);
+    render(<CatanBoard />);
+    fireEvent.click(screen.getByTestId("ct-bank-open"));
+    fireEvent.click(screen.getByTestId("ct-bank-want-DEV"));
+    fireEvent.click(screen.getByTestId("ct-bank-buy-dev"));
+    expect(perform).toHaveBeenCalledWith({ type: "BUY_DEV_CARD" });
+  });
+
+  it("lets another player accept or counter an open offer", () => {
+    const view = makeView({
+      you: "p2",
+      tradeOffer: {
+        id: "T1",
+        from: "p1",
+        to: null,
+        give: { BRICK: 1 },
+        want: { WOOL: 2 },
+        responses: {},
+        expiresAt: Date.now() + 60000,
+      },
+      me: {
+        hand: { BRICK: 0, WOOD: 0, WOOL: 3, WHEAT: 0, ORE: 1 },
+        devCards: [],
+        devBought: [],
+        ports: [],
+      },
+      legal: { discard: 0, respondTrade: true },
+    });
+    setup(view, "p2");
+    render(<CatanBoard />);
+    const panel = screen.getByTestId("ct-offer-incoming");
+    expect(panel).toHaveTextContent("Bình mời đổi");
+    fireEvent.click(within(panel).getByTestId("ct-accept"));
+    expect(perform).toHaveBeenCalledWith({
+      type: "RESPOND_TRADE",
+      offerId: "T1",
+      response: "ACCEPT",
+    });
+    // Trả giá: bên nhận đưa 1 Len thay vì 2; BE nhận theo phía người mời.
+    fireEvent.click(within(panel).getByText("Trả giá"));
+    fireEvent.click(within(panel).getAllByLabelText("Bớt Len")[0]);
+    fireEvent.click(within(panel).getByText("Gửi trả giá"));
+    expect(perform).toHaveBeenLastCalledWith({
+      type: "RESPOND_TRADE",
+      offerId: "T1",
+      response: "COUNTER",
+      give: { BRICK: 1 },
+      want: { WOOL: 1 },
+    });
+  });
+
+  it("shows the ranking when the game ends", () => {
+    setup(
+      makeView({
+        phase: "GAME_OVER",
+        finished: true,
+        winnerId: "p2",
+        legal: null,
+        ranking: [
+          { playerId: "p2", vp: 10, vpCards: 1, status: "ACTIVE", order: 1 },
+          { playerId: "p1", vp: 6, vpCards: 0, status: "ACTIVE", order: 0 },
+          { playerId: "p3", vp: 3, vpCards: 0, status: "LEFT", order: 2 },
+        ],
+      }),
+    );
+    render(<CatanBoard />);
+    expect(screen.getByRole("dialog", { name: "An thắng" })).toBeVisible();
+    const ranking = screen.getByTestId("ct-ranking");
+    expect(ranking).toHaveTextContent("10 điểm (1 lá Điểm thắng)");
+    expect(ranking).toHaveTextContent("đã rời");
+  });
+});
+
+describe("Catan module", () => {
+  it("is registered with its own name and path", () => {
+    const game = getGame("catan");
+    expect(game.title).toBe("");
+    expect(game.Board).toBe(CatanBoard);
+    expect(game.maxPlayers).toBe(4);
+    expect(gameByPath("khai-hoang")?.slug).toBe("catan");
+    expect(CATALOG.some((g) => /catan/i.test(g.name))).toBe(false);
+  });
+
+  it("describes log entries and number pips", () => {
+    const nameOf = (id: string | null | undefined) => (id ? `#${id}` : "?");
+    expect(
+      describeLog(
+        { seq: 1, type: "ROLL", player: "p1", dice: [3, 4], total: 7 },
+        nameOf,
+      ),
+    ).toBe("#p1 tung 3 + 4 = 7");
+    expect(
+      describeLog(
+        { seq: 2, type: "AWARD", award: "LONGEST_ROUTE", player: null },
+        nameOf,
+      ),
+    ).toContain("trở về ngân hàng");
+    expect([2, 6, 8, 12].map(pips)).toEqual([1, 5, 5, 1]);
+  });
+
+  it("shows room options to the host", () => {
+    useGameStore.setState({
+      isHost: true,
+      room: {
+        roomId: 1,
+        code: "ABCDEF",
+        hostId: "p1",
+        gameType: "catan",
+        players,
+        gameId: null,
+        options: { vpToWin: 12 },
+      },
+    });
+    render(<CatanRoomPanel />);
+    expect(screen.getByDisplayValue("12 điểm")).toBeEnabled();
+  });
+});

@@ -1031,6 +1031,7 @@ describe("Exploding Kittens room panel and registry", () => {
     expect(GAMES.map((g) => g.slug)).toEqual([
       "bombbusters",
       "exploding-kittens",
+      "catan",
     ]);
     expect(getGame("exploding-kittens").Board).toBeDefined();
     expect(getGame("unknown").slug).toBe("bombbusters");

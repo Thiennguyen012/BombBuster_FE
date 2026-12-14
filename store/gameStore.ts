@@ -999,13 +999,19 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
 
   startPolling: (type, intervalMs = FALLBACK_POLL_MS) => {
     get().stopPolling();
+    // Vòng trước chưa xong thì bỏ lượt này: server chậm không bị dồn request ngày càng dài
+    // (khiến action của người chơi tới trễ, sau cả hạn giờ).
+    let inFlight = false;
     const timer = setInterval(() => {
-      if (type === "room") {
-        get().fetchRoom();
-      } else {
-        get().fetchGameState();
-        get().fetchRoom();
-      }
+      if (inFlight) return;
+      inFlight = true;
+      const work =
+        type === "room"
+          ? get().fetchRoom()
+          : Promise.all([get().fetchGameState(), get().fetchRoom()]);
+      void Promise.resolve(work).finally(() => {
+        inFlight = false;
+      });
     }, intervalMs);
     set({ pollingTimer: timer });
   },

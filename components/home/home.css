@@ -389,6 +389,48 @@
 .home-banner-exploding-kitten strong {
   color: #ffd2a8;
 }
+.home-banner-khai-hoang {
+  background: #17506b;
+}
+.home-banner-khai-hoang strong {
+  color: #ffe6a3;
+}
+.home-banner-island {
+  position: absolute;
+  top: 12px;
+  right: 22px;
+  width: 120px;
+  height: 96px;
+}
+.home-banner-island span {
+  position: absolute;
+  width: 46px;
+  height: 52px;
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+}
+.home-banner-island .is-hills {
+  left: 14px;
+  top: 4px;
+  background: #b9623d;
+}
+.home-banner-island .is-forest {
+  left: 61px;
+  top: 4px;
+  background: #2f6f42;
+}
+.home-banner-island .is-fields {
+  left: 37px;
+  top: 44px;
+  background: #d9b240;
+}
+.home-banner-island .is-house {
+  left: 52px;
+  top: 30px;
+  width: 18px;
+  height: 18px;
+  background: #e0604f;
+  clip-path: polygon(50% 0, 100% 45%, 100% 100%, 0 100%, 0 45%);
+}
 .home-banner-cards {
   position: absolute;
   top: 14px;

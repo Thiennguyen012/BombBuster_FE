@@ -1,0 +1,186 @@
+{
+  "hexes": {
+    "DESERT": {
+      "png": "hexes/desert.png",
+      "svg": "hexes/desert.svg"
+    },
+    "FIELDS": {
+      "png": "hexes/fields.png",
+      "svg": "hexes/fields.svg"
+    },
+    "FOREST": {
+      "png": "hexes/forest.png",
+      "svg": "hexes/forest.svg"
+    },
+    "HILLS": {
+      "png": "hexes/hills.png",
+      "svg": "hexes/hills.svg"
+    },
+    "MOUNTAINS": {
+      "png": "hexes/mountains.png",
+      "svg": "hexes/mountains.svg"
+    },
+    "PASTURE": {
+      "png": "hexes/pasture.png",
+      "svg": "hexes/pasture.svg"
+    },
+    "SEA": {
+      "png": "hexes/sea.png"
+    }
+  },
+  "resourceCards": {
+    "BRICK": "cards/resources/brick.png",
+    "WOOD": "cards/resources/wood.png",
+    "WOOL": "cards/resources/wool.png",
+    "WHEAT": "cards/resources/wheat.png",
+    "ORE": "cards/resources/ore.png",
+    "BACK": "cards/resources/back.png"
+  },
+  "devCards": {
+    "KNIGHT": "cards/development/knight.png",
+    "ROAD_BUILDING": "cards/development/road_building.png",
+    "INVENTION": "cards/development/invention.png",
+    "MONOPOLY": "cards/development/monopoly.png",
+    "BACK": "cards/development/back.png",
+    "VICTORY_POINT": [
+      "cards/development/victory_point_chapel.png",
+      "cards/development/victory_point_library.png",
+      "cards/development/victory_point_market.png",
+      "cards/development/victory_point_palace.png",
+      "cards/development/victory_point_university.png"
+    ]
+  },
+  "specialCards": {
+    "LARGEST_ARMY": "cards/special/largest_army.png",
+    "LONGEST_ROUTE": "cards/special/longest_route.png",
+    "BUILDING_COSTS": "cards/special/building_costs.png"
+  },
+  "dice": {
+    "1": "dice/dice_1.png",
+    "2": "dice/dice_2.png",
+    "3": "dice/dice_3.png",
+    "4": "dice/dice_4.png",
+    "5": "dice/dice_5.png",
+    "6": "dice/dice_6.png"
+  },
+  "robber": {
+    "piece": "robber/robber.png",
+    "cursor": "robber/robber_cursor.png"
+  },
+  "harbors": {
+    "GENERIC_3_1": "harbors/generic_3_1.png",
+    "BACK": "harbors/back.png",
+    "WHEAT_2_1": "harbors/wheat_2_1.png",
+    "WOOL_2_1": "harbors/wool_2_1.png",
+    "ORE_2_1": "harbors/ore_2_1.png",
+    "BRICK_2_1": "harbors/brick_2_1.png",
+    "WOOD_2_1": "harbors/wood_2_1.png"
+  },
+  "numberTokens": {
+    "A": {
+      "number": 5,
+      "file": "number_tokens/token_A_5.png"
+    },
+    "B": {
+      "number": 2,
+      "file": "number_tokens/token_B_2.png"
+    },
+    "C": {
+      "number": 6,
+      "file": "number_tokens/token_C_6.png"
+    },
+    "D": {
+      "number": 3,
+      "file": "number_tokens/token_D_3.png"
+    },
+    "E": {
+      "number": 8,
+      "file": "number_tokens/token_E_8.png"
+    },
+    "F": {
+      "number": 10,
+      "file": "number_tokens/token_F_10.png"
+    },
+    "G": {
+      "number": 9,
+      "file": "number_tokens/token_G_9.png"
+    },
+    "H": {
+      "number": 12,
+      "file": "number_tokens/token_H_12.png"
+    },
+    "I": {
+      "number": 11,
+      "file": "number_tokens/token_I_11.png"
+    },
+    "J": {
+      "number": 4,
+      "file": "number_tokens/token_J_4.png"
+    },
+    "K": {
+      "number": 8,
+      "file": "number_tokens/token_K_8.png"
+    },
+    "L": {
+      "number": 10,
+      "file": "number_tokens/token_L_10.png"
+    },
+    "M": {
+      "number": 9,
+      "file": "number_tokens/token_M_9.png"
+    },
+    "N": {
+      "number": 4,
+      "file": "number_tokens/token_N_4.png"
+    },
+    "O": {
+      "number": 5,
+      "file": "number_tokens/token_O_5.png"
+    },
+    "P": {
+      "number": 6,
+      "file": "number_tokens/token_P_6.png"
+    },
+    "Q": {
+      "number": 3,
+      "file": "number_tokens/token_Q_3.png"
+    },
+    "R": {
+      "number": 11,
+      "file": "number_tokens/token_R_11.png"
+    }
+  },
+  "numberTokensBack": "number_tokens/token_back.png",
+  "pieces": {
+    "RED": {
+      "ROAD": "pieces/road_red.svg",
+      "SETTLEMENT": "pieces/settlement_red.svg",
+      "CITY": "pieces/city_red.svg"
+    },
+    "BLUE": {
+      "ROAD": "pieces/road_blue.svg",
+      "SETTLEMENT": "pieces/settlement_blue.svg",
+      "CITY": "pieces/city_blue.svg"
+    },
+    "WHITE": {
+      "ROAD": "pieces/road_white.svg",
+      "SETTLEMENT": "pieces/settlement_white.svg",
+      "CITY": "pieces/city_white.svg"
+    },
+    "ORANGE": {
+      "ROAD": "pieces/road_orange.svg",
+      "SETTLEMENT": "pieces/settlement_orange.svg",
+      "CITY": "pieces/city_orange.svg"
+    },
+    "GREEN": {
+      "ROAD": "pieces/road_green.svg",
+      "SETTLEMENT": "pieces/settlement_green.svg",
+      "CITY": "pieces/city_green.svg"
+    },
+    "BROWN": {
+      "ROAD": "pieces/road_brown.svg",
+      "SETTLEMENT": "pieces/settlement_brown.svg",
+      "CITY": "pieces/city_brown.svg"
+    }
+  }
+}

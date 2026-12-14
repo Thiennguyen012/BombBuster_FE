@@ -1,0 +1,171 @@
+/** Kiểu dữ liệu view của game  (khớp be/app/Games/Catan/Views/PlayerView.php). */
+
+export type Resource = "BRICK" | "WOOD" | "WOOL" | "WHEAT" | "ORE";
+export type Terrain =
+  "HILLS" | "FOREST" | "PASTURE" | "FIELDS" | "MOUNTAINS" | "DESERT";
+export type DevCard =
+  "KNIGHT" | "VICTORY_POINT" | "ROAD_BUILDING" | "INVENTION" | "MONOPOLY";
+export type Cards = Partial<Record<Resource, number>>;
+
+export type CatanPhase =
+  | "SETUP_SETTLEMENT"
+  | "SETUP_ROAD"
+  | "PRE_ROLL"
+  | "DISCARD"
+  | "MOVE_ROBBER"
+  | "STEAL"
+  | "MAIN"
+  | "ROAD_BUILDING"
+  | "GAME_OVER";
+
+export type CatanOptions = {
+  vpToWin: number;
+  discardLimit: number;
+  friendlyRobber: boolean;
+  mapMode: "VARIABLE_SPIRAL" | "RANDOM_BALANCED";
+  hideBankCards: boolean;
+  gameSpeed: "NORMAL" | "SLOW" | "RELAXED";
+};
+
+export const CATAN_DEFAULT_OPTIONS: CatanOptions = {
+  vpToWin: 10,
+  discardLimit: 7,
+  friendlyRobber: false,
+  mapMode: "VARIABLE_SPIRAL",
+  hideBankCards: true,
+  gameSpeed: "NORMAL",
+};
+
+export type CatanHex = {
+  id: string;
+  q: number;
+  r: number;
+  x: number;
+  y: number;
+  terrain: Terrain;
+  number: number | null;
+};
+export type CatanVertex = { id: string; x: number; y: number };
+export type CatanEdge = { id: string; a: string; b: string };
+export type PortType = "GENERIC_3_1" | `${Resource}_2_1`;
+export type CatanPort = { edge: string; type: PortType };
+export type Building = { owner: string; type: "SETTLEMENT" | "CITY" };
+
+export type CatanPlayer = {
+  id: string;
+  seat: number;
+  status: "ACTIVE" | "LEFT";
+  handCount: number;
+  devCount: number;
+  devPlayed: DevCard[];
+  knightsPlayed: number;
+  publicVP: number;
+  /** Chỉ có với chính mình hoặc khi ván đã xong. */
+  vp: number | null;
+  piecesLeft: { ROAD: number; SETTLEMENT: number; CITY: number };
+  routeLength: number;
+  stats: {
+    received: number;
+    stole: number;
+    robbed: number;
+    discarded: number;
+  } | null;
+};
+
+export type TradeResponse =
+  | { status: "ACCEPT" | "DECLINE" }
+  | { status: "COUNTER"; give: Cards; want: Cards };
+
+export type TradeOffer = {
+  id: string;
+  from: string;
+  to: string | null;
+  /** Theo phía người đưa offer: đưa `give`, muốn nhận `want`. */
+  give: Cards;
+  want: Cards;
+  responses: Record<string, TradeResponse>;
+  expiresAt: number;
+};
+
+export type CatanLogEntry = { seq: number; type: string } & Record<
+  string,
+  unknown
+>;
+
+export type CatanLegal = {
+  discard: number;
+  respondTrade: boolean;
+  setupVertices?: string[];
+  setupEdges?: string[];
+  roll?: boolean;
+  robberHexes?: string[];
+  stealFrom?: string[];
+  roadEdges?: string[];
+  roadBuildingLeft?: number;
+  endTurn?: boolean;
+  trade?: boolean;
+  bankRates?: Record<Resource, number>;
+  build?: Record<"ROAD" | "SETTLEMENT" | "CITY" | "DEV_CARD", boolean>;
+  settlementVertices?: string[];
+  cityVertices?: string[];
+  playDev?: DevCard[];
+};
+
+export type RankingRow = {
+  playerId: string;
+  vp: number;
+  vpCards: number;
+  status: "ACTIVE" | "LEFT";
+  order: number;
+};
+
+export type CatanView = {
+  gameType: "catan";
+  phase: CatanPhase;
+  phaseDeadline: number | null;
+  serverNow: number;
+  options: CatanOptions;
+  you: string;
+  board: {
+    hexes: CatanHex[];
+    vertices: CatanVertex[];
+    edges: CatanEdge[];
+    ports: CatanPort[];
+    robberHex: string;
+  };
+  roads: Record<string, string>;
+  buildings: Record<string, Building>;
+  players: CatanPlayer[];
+  order: string[];
+  turn: {
+    playerId: string;
+    number: number;
+    rolled: boolean;
+    dice: [number, number] | null;
+    playedDev: boolean;
+    tradeExtended: boolean;
+  };
+  bank:
+    | { hidden: true; total: number; empty: Resource[] }
+    | { hidden: false; total: number; cards: Record<Resource, number> };
+  devDeckCount: number;
+  awards: { longestRoute: string | null; largestArmy: string | null };
+  pendingDiscards: Record<string, number>;
+  stealCandidates: string[];
+  roadBuilding: { left: number; return: string } | null;
+  tradeOffer: TradeOffer | null;
+  setup: { index: number; total: number; lastVertex: string | null };
+  me: {
+    hand: Record<Resource, number>;
+    devCards: DevCard[];
+    devBought: DevCard[];
+    ports: string[];
+  } | null;
+  legal: CatanLegal | null;
+  log: CatanLogEntry[];
+  notices: CatanLogEntry[];
+  rolls: Record<string, number>;
+  winnerId: string | null;
+  ranking: RankingRow[] | null;
+  finished: boolean;
+};

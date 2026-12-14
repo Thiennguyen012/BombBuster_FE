@@ -101,6 +101,7 @@ export default function Soundboard() {
     let active = true;
     let subscribed = false;
     let lastRefresh = 0;
+    let inFlight = false;
     const activePlayers = playing.current;
     queue.current.clear();
     attempted.current.clear();
@@ -108,6 +109,9 @@ export default function Soundboard() {
     localClips.current.clear();
     blockedRef.current = false;
     const refresh = async () => {
+      // Không gửi chồng request: server chậm thì polling chờ chứ không dồn hàng đợi.
+      if (inFlight) return;
+      inFlight = true;
       try {
         const result = await getSoundboard(roomCode, token);
         if (!active) return;
@@ -116,6 +120,8 @@ export default function Soundboard() {
         merge(result.items, result.serverTime);
       } catch {
         /* Retry on the next poll. */
+      } finally {
+        inFlight = false;
       }
     };
     const updatePlaying = () => {
@@ -261,8 +267,11 @@ export default function Soundboard() {
       if (state !== "connected") subscribed = false;
     });
     void refresh();
+    // Có realtime: chỉ đồng bộ dự phòng mỗi 5s. Mất realtime: 1,5s (đủ nhanh cho soundboard
+    // mà không tràn server dev một tiến trình khi mở nhiều tab).
     const poll = setInterval(() => {
-      if (!subscribed || Date.now() - lastRefresh >= 5000) void refresh();
+      const every = subscribed ? 5000 : 1500;
+      if (Date.now() - lastRefresh >= every) void refresh();
     }, 400);
     const scheduler = setInterval(tick, 100);
     return () => {

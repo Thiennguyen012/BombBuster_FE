@@ -1,0 +1,921 @@
+"use client";
+
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { useGameStore } from "../../../store/gameStore";
+import type { DisconnectedPlayer } from "../../../types/game";
+import type {
+  Cards,
+  CatanPlayer,
+  CatanPort,
+  CatanView,
+  DevCard,
+  Resource,
+} from "../../../lib/games/catan/types";
+import {
+  COST,
+  DEV_NAME,
+  DEV_TEXT,
+  PHASE_LABEL,
+  PIECE_NAME,
+  PORT_LABEL,
+  RESOURCES,
+  cardTotal,
+  catanError,
+  describeCards,
+  describeLog,
+  describeNotice,
+  playerColor,
+} from "../../../lib/games/catan/text";
+import {
+  AlertBanner,
+  ConfirmLeaveDialog,
+  DisconnectPauseOverlay,
+  GameModal,
+} from "../../ui/GameDialogs";
+import GameShell from "../../ui/GameShell";
+import HexMap, {
+  type BuildKind,
+  type MapTargets,
+  type PendingBuild,
+} from "./HexMap";
+import {
+  AwardsGroup,
+  BankPanel,
+  CostDots,
+  HandPanel,
+  PlayerCard,
+} from "./Panels";
+import CatanRules from "./CatanRules";
+import { OfferPanel, TradeDialog } from "./Trade";
+import { BankShop } from "./BankShop";
+import { DiceRollOverlay, PRODUCE_MS } from "./DiceRoll";
+import { CardPicker, Die, ResourceChoice } from "./Cards";
+import "./catan.css";
+
+type Perform = (
+  action: { type: string } & Record<string, unknown>,
+) => Promise<void>;
+
+const NO_DISCONNECTED: DisconnectedPlayer[] = [];
+
+/** Giờ server ước lượng (bù lệch đồng hồ) + hỏi lại state khi quá hạn để server xử lý timeout. */
+function useServerClock(view: CatanView, fetchGameState: () => Promise<void>) {
+  const [now, setNow] = useState(view.serverNow);
+  const anchor = useRef({ server: view.serverNow, local: 0 });
+  useEffect(() => {
+    anchor.current = { server: view.serverNow, local: Date.now() };
+  }, [view.serverNow]);
+  useEffect(() => {
+    const timer = setInterval(
+      () => setNow(anchor.current.server + (Date.now() - anchor.current.local)),
+      250,
+    );
+    return () => clearInterval(timer);
+  }, []);
+  const deadlines = [
+    view.phaseDeadline,
+    view.tradeOffer?.expiresAt ?? null,
+  ].filter((d): d is number => d !== null);
+  const next = deadlines.length ? Math.min(...deadlines) : null;
+  const overdue = next !== null && now >= next + 150;
+  useEffect(() => {
+    if (!overdue || view.finished) return;
+    void fetchGameState();
+    const timer = setInterval(() => void fetchGameState(), 1000);
+    return () => clearInterval(timer);
+  }, [overdue, view.finished, fetchGameState]);
+  return now;
+}
+
+export default function CatanBoard() {
+  const view = useGameStore((s) => s.genericState) as CatanView | null;
+  const room = useGameStore((s) => s.room);
+  const error = useGameStore((s) => s.error);
+  const clearError = useGameStore((s) => s.clearError);
+  const perform = useGameStore((s) => s.performGameAction);
+  const fetchGameState = useGameStore((s) => s.fetchGameState);
+  const returnToRoom = useGameStore((s) => s.returnToRoom);
+  const leaveRoom = useGameStore((s) => s.leaveRoom);
+  const fetchRoom = useGameStore((s) => s.fetchRoom);
+  // Người đã rời phòng không còn trong room.players; giữ lại tên để log/bảng xếp hạng vẫn đọc được.
+  const [knownNames, setKnownNames] = useState<Record<string, string>>({});
+  const roomPlayers = room?.players ?? [];
+  if (roomPlayers.some((p) => knownNames[p.id] !== p.nickname)) {
+    setKnownNames({
+      ...knownNames,
+      ...Object.fromEntries(roomPlayers.map((p) => [p.id, p.nickname])),
+    });
+  }
+  if (!view || view.gameType !== "catan") {
+    return (
+      <div className="flex min-h-[60vh] items-center justify-center text-slate-300">
+        Đang tải bàn chơi...
+      </div>
+    );
+  }
+  return (
+    <Table
+      view={view}
+      roomCode={room?.code ?? ""}
+      nicknames={knownNames}
+      disconnected={room?.disconnectedPlayers ?? NO_DISCONNECTED}
+      error={error}
+      clearError={clearError}
+      perform={perform}
+      fetchGameState={fetchGameState}
+      fetchRoom={fetchRoom}
+      returnToRoom={returnToRoom}
+      leaveRoom={leaveRoom}
+    />
+  );
+}
+
+type TableProps = {
+  view: CatanView;
+  roomCode: string;
+  nicknames: Record<string, string>;
+  disconnected: DisconnectedPlayer[];
+  error: string | null;
+  clearError: () => void;
+  perform: Perform;
+  fetchGameState: () => Promise<void>;
+  fetchRoom: () => Promise<void>;
+  returnToRoom: (message?: string) => void;
+  leaveRoom: () => Promise<void>;
+};
+
+function Table({
+  view,
+  roomCode,
+  nicknames,
+  disconnected,
+  error,
+  clearError,
+  perform,
+  fetchGameState,
+  fetchRoom,
+  returnToRoom,
+  leaveRoom,
+}: TableProps) {
+  const now = useServerClock(view, fetchGameState);
+  const [pending, setPending] = useState<PendingBuild | null>(null);
+  const [trading, setTrading] = useState(false);
+  // Hộp ngân hàng: mở từ khung Ngân hàng (không cảng) hoặc từ một cảng của mình.
+  const [shop, setShop] = useState<{
+    give: Resource | null;
+    port?: string;
+  } | null>(null);
+  const closeShop = useCallback(() => setShop(null), []);
+  const [devPick, setDevPick] = useState<"INVENTION" | "MONOPOLY" | null>(null);
+  const [confirmLeave, setConfirmLeave] = useState(false);
+  const [resultsClosed, setResultsClosed] = useState(false);
+
+  const nameOf = (id: string | null | undefined) =>
+    id ? (nicknames[id] ?? "Người chơi") : "Ai đó";
+  const playerById = useMemo(
+    () => Object.fromEntries(view.players.map((p) => [p.id, p])),
+    [view.players],
+  );
+  const colorOf = (id: string) => playerColor(playerById[id]?.seat ?? 0);
+  const me = playerById[view.you] as CatanPlayer | undefined;
+  const legal = view.legal;
+  const myTurn = view.turn.playerId === view.you && !view.finished;
+  const paused = disconnected.length > 0 && !view.finished;
+  const remaining =
+    view.phaseDeadline === null ? null : Math.max(0, view.phaseDeadline - now);
+
+  // Vị trí chờ xác nhận chỉ có nghĩa trong phase/lượt hiện tại; đổi thì bỏ.
+  const modeKey = `${view.phase}|${view.turn.playerId}`;
+  const [modeFor, setModeFor] = useState(modeKey);
+  if (modeFor !== modeKey) {
+    setModeFor(modeKey);
+    setPending(null);
+    setDevPick(null);
+  }
+
+  const act = (action: { type: string } & Record<string, unknown>) =>
+    void perform(action);
+
+  // Mục tiêu trên bản đồ theo phase. Trong MAIN: mọi chỗ hợp lệ mà mình đủ tài nguyên để xây.
+  const canBuild = view.phase === "MAIN" && myTurn && !paused;
+  const targets: MapTargets = {};
+  if (legal?.setupVertices) targets.vertices = legal.setupVertices;
+  if (legal?.setupEdges) targets.edges = legal.setupEdges;
+  if (legal?.robberHexes) targets.hexes = legal.robberHexes;
+  if (view.phase === "ROAD_BUILDING" && legal?.roadEdges)
+    targets.edges = legal.roadEdges;
+  if (canBuild && legal?.build) {
+    // Đủ nguyên liệu: sáng, nhấn để xây. Chưa đủ: mờ, nhấn thì báo thiếu.
+    targets.locked = {};
+    if (legal.build.ROAD) targets.edges = legal.roadEdges;
+    else targets.locked.edges = legal.roadEdges;
+    if (legal.build.SETTLEMENT) targets.vertices = legal.settlementVertices;
+    else targets.locked.vertices = legal.settlementVertices;
+    if (legal.build.CITY) targets.cities = legal.cityVertices;
+    else targets.locked.cities = legal.cityVertices;
+  }
+  // Mục tiêu đang chờ đã không còn hợp lệ (vd. vừa tiêu tài nguyên) thì bỏ.
+  const pendingLive =
+    pending &&
+    (pending.kind === "ROAD"
+      ? targets.edges?.includes(pending.id)
+      : pending.kind === "CITY"
+        ? targets.cities?.includes(pending.id)
+        : targets.vertices?.includes(pending.id))
+      ? pending
+      : null;
+
+  useEffect(() => {
+    if (!pending) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setPending(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [pending]);
+
+  // Thông báo "không đủ nguyên liệu" ngay tại con trỏ.
+  const [tip, setTip] = useState<{
+    key: number;
+    x: number;
+    y: number;
+    text: string;
+  } | null>(null);
+  useEffect(() => {
+    if (!tip) return;
+    const timer = setTimeout(() => setTip(null), 2200);
+    return () => clearTimeout(timer);
+  }, [tip]);
+  const onLocked = (kind: BuildKind, x: number, y: number) => {
+    const have = view.me?.hand;
+    const missing = Object.fromEntries(
+      Object.entries(COST[kind])
+        .map(([r, n]) => [r, (n ?? 0) - (have?.[r as Resource] ?? 0)])
+        .filter(([, n]) => (n as number) > 0),
+    ) as Cards;
+    setPending(null);
+    setTip({
+      key: Date.now(),
+      x,
+      y,
+      text: `Không đủ nguyên liệu để ${kind === "CITY" ? "nâng lên thành phố" : `xây ${PIECE_NAME[kind].toLowerCase()}`} · thiếu ${describeCards(missing)}`,
+    });
+  };
+
+  // Nhấn cảng: cảng của mình thì mở ngân hàng theo tỉ lệ cảng; không thì báo tại con trỏ.
+  const onPort = (port: CatanPort, owned: boolean, x: number, y: number) => {
+    const label = PORT_LABEL(port.type);
+    const say = (text: string) => setTip({ key: Date.now(), x, y, text });
+    if (!owned) {
+      say(
+        `Cảng ${label}: cần làng hoặc thành phố ở một trong hai góc của cảng mới đổi được.`,
+      );
+      return;
+    }
+    if (!canAct || paused) {
+      say(
+        `Cảng ${label} của bạn: chỉ đổi được trong lượt của bạn, sau khi tung xúc xắc.`,
+      );
+      return;
+    }
+    setPending(null);
+    setShop({
+      give:
+        port.type === "GENERIC_3_1"
+          ? null
+          : (port.type.replace("_2_1", "") as Resource),
+      port: label,
+    });
+  };
+
+  const onVertex = (id: string) => setPending({ kind: "SETTLEMENT", id });
+  const onEdge = (id: string) => setPending({ kind: "ROAD", id });
+  const onCity = (id: string) => setPending({ kind: "CITY", id });
+  const confirmBuild = () => {
+    const p = pendingLive;
+    setPending(null);
+    if (!p) return;
+    if (p.kind === "CITY") act({ type: "BUILD_CITY", vertex: p.id });
+    else if (p.kind === "SETTLEMENT")
+      act(
+        view.phase === "SETUP_SETTLEMENT"
+          ? { type: "PLACE_SETUP_SETTLEMENT", vertex: p.id }
+          : { type: "BUILD_SETTLEMENT", vertex: p.id },
+      );
+    else
+      act(
+        view.phase === "SETUP_ROAD"
+          ? { type: "PLACE_SETUP_ROAD", edge: p.id }
+          : { type: "BUILD_ROAD", edge: p.id },
+      );
+  };
+  const onHex = (hex: string) => act({ type: "MOVE_ROBBER", hex });
+
+  // Lần tung mới: chiếu hiệu ứng xúc xắc giữa màn hình; xong mới sáng ô trùng số và hiện "+n".
+  // Lần tung đã có sẵn khi mở bàn (tải lại trang) thì coi như đã xem.
+  const diceKey = view.turn.dice ? `${view.turn.number}:${view.turn.dice}` : "";
+  const [rollSeen, setRollSeen] = useState(diceKey);
+  const rolling = !!diceKey && diceKey !== rollSeen && !!view.turn.dice;
+  const [lit, setLit] = useState<number | null>(null);
+  const diceTotalNow = (view.turn.dice ?? [0, 0]).reduce((a, b) => a + b, 0);
+  // Sản lượng của lần tung này: dòng PRODUCE ngay sau dòng ROLL cuối trong log công khai.
+  const produceGains = useMemo(() => {
+    let rollAt = -1;
+    view.log.forEach((e, i) => {
+      if (e.type === "ROLL") rollAt = i;
+    });
+    const entry = view.log.slice(rollAt + 1).find((e) => e.type === "PRODUCE");
+    return (entry?.gains ?? {}) as Record<string, Cards>;
+  }, [view.log]);
+  // Xúc xắc tắt xong mới tới bước chia tài nguyên (PRODUCE_MS): ô trùng số sáng, "+n" bay lên.
+  const [produce, setProduce] = useState<Record<string, Cards> | null>(null);
+  const finishRoll = useCallback(() => {
+    setRollSeen(diceKey);
+    setLit(diceTotalNow);
+    setProduce(produceGains);
+  }, [diceKey, diceTotalNow, produceGains]);
+  useEffect(() => {
+    if (lit === null && produce === null) return;
+    const timer = setTimeout(() => {
+      setLit(null);
+      setProduce(null);
+    }, PRODUCE_MS);
+    return () => clearTimeout(timer);
+  }, [lit, produce]);
+
+  const current = nameOf(view.turn.playerId);
+  const hint = (() => {
+    if (view.finished) return "Ván đã kết thúc.";
+    if (view.phase === "DISCARD")
+      return (legal?.discard ?? 0) > 0
+        ? `Ra 7! Bạn phải bỏ ${legal?.discard} lá.`
+        : "Ra 7! Đang chờ mọi người bỏ bớt bài.";
+    if (!myTurn) return `${current}: ${PHASE_LABEL[view.phase]}.`;
+    switch (view.phase) {
+      case "SETUP_SETTLEMENT":
+        return "Chọn một góc sáng để đặt làng khởi đầu.";
+      case "SETUP_ROAD":
+        return "Đặt một đường nối vào làng vừa đặt.";
+      case "PRE_ROLL":
+        return "Tung xúc xắc để bắt đầu lượt (có thể chơi Hiệp sĩ trước).";
+      case "MOVE_ROBBER":
+        return "Chọn ô để dời Kẻ cướp tới.";
+      case "STEAL":
+        return "Chọn người để lấy 1 lá.";
+      case "ROAD_BUILDING":
+        return `Xây miễn phí: còn ${legal?.roadBuildingLeft ?? 0} đường.`;
+      case "MAIN":
+        return pendingLive
+          ? `Xác nhận ${pendingLive.kind === "CITY" ? "nâng lên thành phố" : `xây ${PIECE_NAME[pendingLive.kind].toLowerCase()}`} (✓) hoặc huỷ (✕).`
+          : "Nhấn chỗ sáng trên bản đồ để xây, hoặc giao dịch / kết thúc lượt.";
+      default:
+        return "";
+    }
+  })();
+
+  // Cột trái: bạn đứng đầu, sau đó các đối thủ theo thứ tự đi.
+  const seated = useMemo(() => {
+    const at = Math.max(0, view.order.indexOf(view.you));
+    return [...view.order.slice(at), ...view.order.slice(0, at)]
+      .map((id) => playerById[id])
+      .filter((p): p is CatanPlayer => !!p);
+  }, [view.order, view.you, playerById]);
+  const playDev = (card: DevCard) => {
+    if (card === "KNIGHT") act({ type: "PLAY_KNIGHT" });
+    else if (card === "ROAD_BUILDING") act({ type: "PLAY_ROAD_BUILDING" });
+    else if (card === "INVENTION" || card === "MONOPOLY") setDevPick(card);
+  };
+
+  const build = legal?.build;
+  const hand = view.me?.hand;
+  const showResults = view.finished && !resultsClosed;
+  const offerLeft = view.tradeOffer
+    ? Math.max(0, view.tradeOffer.expiresAt - now)
+    : 0;
+  const bestRate = legal?.bankRates
+    ? Math.min(...Object.values(legal.bankRates))
+    : 4;
+  const canAct = view.phase === "MAIN" && myTurn && !!build;
+  const diceTotal = view.turn.dice
+    ? view.turn.dice[0] + view.turn.dice[1]
+    : null;
+
+  return (
+    <GameShell
+      testId="catan-board"
+      title=""
+      subtitle={`Phòng #${roomCode} · ${view.players.length} người · ${view.options.vpToWin} điểm để thắng`}
+      rules={<CatanRules />}
+      onLeave={view.finished ? undefined : () => setConfirmLeave(true)}
+    >
+      {error && (
+        <div className="fixed left-16 right-4 top-3 z-[90] mx-auto max-w-xl">
+          <AlertBanner
+            message={catanError(error)}
+            onClose={clearError}
+            autoDismissMs={5000}
+          />
+        </div>
+      )}
+
+      <section className="ct-table" data-testid="ct-table">
+        {/* Cột trái: người chơi */}
+        <ul className="ct-col-players" aria-label="Người chơi">
+          {seated.map((p) => (
+            <PlayerCard
+              key={p.id}
+              player={p}
+              name={nameOf(p.id)}
+              color={colorOf(p.id)}
+              isYou={p.id === view.you}
+              isTurn={view.turn.playerId === p.id && !view.finished}
+              discarding={view.pendingDiscards[p.id] ?? 0}
+              longestRoute={view.awards.longestRoute === p.id}
+              largestArmy={view.awards.largestArmy === p.id}
+              gain={produce?.[p.id]}
+            />
+          ))}
+        </ul>
+
+        {/* Giữa: bản đồ */}
+        <div className="ct-map-wrap">
+          <HexMap
+            view={view}
+            targets={myTurn && !paused ? targets : {}}
+            onVertex={onVertex}
+            onEdge={onEdge}
+            onCity={onCity}
+            onHex={onHex}
+            pending={myTurn && !paused ? pendingLive : null}
+            onConfirm={confirmBuild}
+            onCancel={() => setPending(null)}
+            onLocked={onLocked}
+            quietTargets={view.phase === "MAIN"}
+            onPort={view.me ? onPort : undefined}
+            litNumber={lit}
+          />
+          {view.phase === "SETUP_SETTLEMENT" || view.phase === "SETUP_ROAD" ? (
+            <div className="ct-setup-progress">
+              Đặt quân khởi đầu{" "}
+              {Math.min(view.setup.index + 1, view.setup.total)}/
+              {view.setup.total}
+            </div>
+          ) : null}
+          <OfferPanel
+            view={view}
+            nameOf={nameOf}
+            perform={perform}
+            remainingMs={offerLeft}
+          />
+        </div>
+
+        {/* Cột phải: xúc xắc, ngân hàng, danh hiệu, nhật ký */}
+        <div className="ct-col-info">
+          <section
+            className={`ct-panel ct-dice-panel ${myTurn ? "is-mine" : ""}`}
+            aria-label="Xúc xắc và lượt"
+          >
+            <div className="ct-dice-row">
+              <div
+                className="ct-dice"
+                aria-label={
+                  diceTotal === null ? "Chưa tung" : `Xúc xắc: ${diceTotal}`
+                }
+                data-testid="ct-dice"
+              >
+                <Die value={view.turn.dice?.[0] ?? 0} />
+                <Die value={view.turn.dice?.[1] ?? 0} />
+              </div>
+              <div className="ct-dice-total">
+                <small>Tổng</small>
+                <b>{diceTotal ?? "–"}</b>
+              </div>
+            </div>
+            {legal?.roll && (
+              <button
+                type="button"
+                className="ct-btn ct-btn-go ct-btn-block"
+                onClick={() => act({ type: "ROLL_DICE" })}
+                disabled={paused}
+                data-testid="ct-roll"
+              >
+                Tung xúc xắc
+              </button>
+            )}
+            <div className="ct-status" role="status" data-testid="ct-status">
+              {myTurn && (
+                <strong className="ct-status-you">Lượt của bạn · </strong>
+              )}
+              <span>{hint}</span>
+              {remaining !== null && !view.finished && (
+                <span
+                  className={`ct-timer ${remaining < 10_000 ? "is-low" : ""}`}
+                  data-testid="ct-timer"
+                >
+                  {Math.ceil(remaining / 1000)}s
+                </span>
+              )}
+            </div>
+          </section>
+
+          <BankPanel view={view} onOpen={() => setShop({ give: null })} />
+
+          <section
+            className="ct-panel ct-log-panel"
+            aria-label="Nhật ký ván đấu"
+          >
+            <header className="ct-panel-head">
+              <h2>Nhật ký</h2>
+            </header>
+            <ol className="ct-log" data-testid="ct-log">
+              {[
+                ...view.log.map((e) => ({ ...e, mine: false })),
+                ...view.notices.map((e) => ({ ...e, mine: true })),
+              ]
+                .sort(
+                  (a, b) => b.seq - a.seq || Number(b.mine) - Number(a.mine),
+                )
+                .slice(0, 30)
+                .map((entry) => {
+                  const data = entry as Record<string, unknown>;
+                  const actor = (data.player ?? data.thief ?? data.from) as
+                    string | undefined;
+                  return (
+                    <li
+                      key={`${entry.mine ? "n" : "l"}${entry.seq}-${entry.type}`}
+                      className={entry.mine ? "is-mine" : ""}
+                    >
+                      <span
+                        className="ct-log-dot"
+                        style={{
+                          backgroundColor: actor ? colorOf(actor) : "#567",
+                        }}
+                        aria-hidden="true"
+                      />
+                      <span>
+                        {entry.mine
+                          ? describeNotice(entry, nameOf)
+                          : describeLog(entry, nameOf)}
+                      </span>
+                    </li>
+                  );
+                })}
+            </ol>
+          </section>
+          {/* Cuối cột phải: hành động */}
+          <section className="ct-panel ct-actions" aria-label="Hành động">
+            <div className="ct-build">
+              {(["ROAD", "SETTLEMENT", "CITY"] as const).map((piece) => (
+                <span
+                  key={piece}
+                  className={`ct-price ${canBuild && build?.[piece] ? "is-ok" : ""}`}
+                  title={`${PIECE_NAME[piece]}: ${describeCards(COST[piece])}`}
+                  data-testid={`ct-price-${piece}`}
+                >
+                  <span>{piece === "CITY" ? "T.phố" : PIECE_NAME[piece]}</span>
+                  <CostDots cards={COST[piece]} />
+                </span>
+              ))}
+              <button
+                type="button"
+                className="ct-btn ct-build-btn"
+                disabled={!canAct || paused || !build?.DEV_CARD}
+                onClick={() => act({ type: "BUY_DEV_CARD" })}
+                data-testid="ct-buy-dev"
+                title={`${PIECE_NAME.DEV_CARD}: ${describeCards(COST.DEV_CARD)}`}
+              >
+                <span>Mua lá</span>
+                <CostDots cards={COST.DEV_CARD} />
+              </button>
+            </div>
+            <div className="ct-trade-row">
+              <button
+                type="button"
+                className="ct-btn"
+                disabled={!canAct || paused}
+                onClick={() => setTrading(true)}
+                data-testid="ct-trade"
+              >
+                Giao dịch người chơi
+              </button>
+              <button
+                type="button"
+                className="ct-btn"
+                disabled={!canAct || paused}
+                onClick={() => setShop({ give: null })}
+                data-testid="ct-trade-bank"
+              >
+                Đổi ngân hàng · {bestRate}:1
+              </button>
+            </div>
+            {view.phase === "ROAD_BUILDING" && myTurn ? (
+              <button
+                type="button"
+                className="ct-btn ct-btn-go ct-btn-block ct-btn-lg"
+                onClick={() => act({ type: "FINISH_ROAD_BUILDING" })}
+              >
+                Dừng xây
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="ct-btn ct-btn-go ct-btn-block ct-btn-lg"
+                disabled={!canAct || paused}
+                onClick={() => act({ type: "END_TURN" })}
+                data-testid="ct-end-turn"
+              >
+                Kết thúc lượt
+              </button>
+            )}
+          </section>
+        </div>
+
+        {/* Dưới: bài trên tay */}
+        {view.me ? (
+          <HandPanel
+            hand={hand}
+            devCards={view.me.devCards}
+            devBought={view.me.devBought}
+            playable={(card) => !!legal?.playDev?.includes(card) && !paused}
+            onPlay={playDev}
+            rollKey={diceKey}
+            revealKey={rollSeen}
+          >
+            <AwardsGroup view={view} nameOf={nameOf} />
+          </HandPanel>
+        ) : (
+          <div className="ct-hand" />
+        )}
+      </section>
+
+      {rolling && (
+        <DiceRollOverlay
+          key={diceKey}
+          rollKey={diceKey}
+          dice={view.turn.dice as [number, number]}
+          roller={
+            view.turn.playerId === view.you ? "Bạn" : nameOf(view.turn.playerId)
+          }
+          onDone={finishRoll}
+        />
+      )}
+
+      {tip && (
+        <div
+          key={tip.key}
+          className="ct-cursor-tip"
+          style={{ left: tip.x, top: tip.y }}
+          role="status"
+          data-testid="ct-cursor-tip"
+        >
+          {tip.text}
+        </div>
+      )}
+
+      {/* Bỏ bài khi ra 7 */}
+      {(legal?.discard ?? 0) > 0 && view.phase === "DISCARD" && hand && (
+        <DiscardDialog
+          key={view.turn.number}
+          need={legal!.discard}
+          hand={hand}
+          onSubmit={(cards) => act({ type: "DISCARD", cards })}
+        />
+      )}
+
+      {/* Chọn người để lấy bài */}
+      {myTurn && view.phase === "STEAL" && legal?.stealFrom && (
+        <GameModal title="Lấy 1 lá của ai?">
+          <div className="flex flex-col gap-2">
+            {legal.stealFrom.map((id) => (
+              <button
+                key={id}
+                type="button"
+                className="ct-btn ct-btn-row"
+                onClick={() => act({ type: "STEAL_FROM", targetPlayerId: id })}
+                data-testid={`ct-steal-${id}`}
+              >
+                <span
+                  className="h-3 w-3 rounded-full"
+                  style={{ backgroundColor: colorOf(id) }}
+                />
+                {nameOf(id)}
+                <span className="ml-auto text-xs text-slate-400">
+                  {playerById[id]?.handCount ?? 0} lá
+                </span>
+              </button>
+            ))}
+          </div>
+        </GameModal>
+      )}
+
+      {devPick && (
+        <DevPickDialog
+          card={devPick}
+          onCancel={() => setDevPick(null)}
+          onSubmit={(payload) => {
+            act(payload);
+            setDevPick(null);
+          }}
+        />
+      )}
+
+      {trading && view.phase === "MAIN" && myTurn && (
+        <TradeDialog
+          view={view}
+          nameOf={nameOf}
+          perform={perform}
+          onClose={() => setTrading(false)}
+        />
+      )}
+
+      {shop && !view.finished && (
+        <BankShop
+          view={view}
+          perform={perform}
+          canAct={canAct && !paused}
+          onClose={closeShop}
+          initialGive={shop.give}
+          portLabel={shop.port}
+        />
+      )}
+
+      {confirmLeave && !view.finished && (
+        <ConfirmLeaveDialog
+          message={
+            me?.status === "ACTIVE"
+              ? "Bạn bị loại khỏi ván và rời phòng. Bài trên tay trả về ngân hàng, công trình vẫn nằm trên đảo. Những người còn lại chơi tiếp."
+              : "Bạn sẽ rời phòng. Những người còn lại chơi tiếp."
+          }
+          onCancel={() => setConfirmLeave(false)}
+          onConfirm={async () => {
+            await leaveRoom();
+            return useGameStore.getState().screen === "lobby";
+          }}
+        />
+      )}
+
+      {paused && (
+        <DisconnectPauseOverlay
+          key={disconnected
+            .map((p) => `${p.playerId}:${p.reconnectDeadline}`)
+            .join("|")}
+          variant="page"
+          disconnectedPlayers={disconnected}
+          onTimeoutReached={() => void fetchRoom()}
+        />
+      )}
+
+      {showResults && (
+        <GameModal
+          title={
+            view.winnerId === view.you
+              ? "Bạn thắng!"
+              : `${nameOf(view.winnerId)} thắng`
+          }
+          tone={view.winnerId === view.you ? "emerald" : "amber"}
+        >
+          <ol className="mb-4 space-y-1 text-left" data-testid="ct-ranking">
+            {(view.ranking ?? []).map((row, index) => {
+              const p = playerById[row.playerId];
+              return (
+                <li
+                  key={row.playerId}
+                  className="flex items-center justify-between gap-3 rounded-lg bg-white/5 px-3 py-2"
+                >
+                  <span className="flex items-center gap-2 font-medium">
+                    <span className="tabular-nums">#{index + 1}</span>
+                    <span
+                      className="h-3 w-3 rounded-full"
+                      style={{ backgroundColor: colorOf(row.playerId) }}
+                    />
+                    {nameOf(row.playerId)}
+                    {row.playerId === view.you ? " (bạn)" : ""}
+                  </span>
+                  <span className="text-xs text-slate-300">
+                    {row.vp} điểm
+                    {row.vpCards > 0 ? ` (${row.vpCards} lá Điểm thắng)` : ""}
+                    {row.status === "LEFT" ? " · đã rời" : ""}
+                    {p?.stats ? ` · nhận ${p.stats.received} lá` : ""}
+                  </span>
+                </li>
+              );
+            })}
+          </ol>
+          <div className="gu-actions">
+            <button type="button" onClick={() => setResultsClosed(true)}>
+              Xem bàn
+            </button>
+            <button
+              type="button"
+              className="gu-primary"
+              onClick={() => returnToRoom()}
+            >
+              Về phòng chờ
+            </button>
+          </div>
+        </GameModal>
+      )}
+      {view.finished && resultsClosed && (
+        <button
+          type="button"
+          className="ct-btn ct-btn-go fixed bottom-4 right-4 z-[60]"
+          onClick={() => returnToRoom()}
+        >
+          Về phòng chờ
+        </button>
+      )}
+    </GameShell>
+  );
+}
+
+function DiscardDialog({
+  need,
+  hand,
+  onSubmit,
+}: {
+  need: number;
+  hand: Record<Resource, number>;
+  onSubmit: (cards: Cards) => void;
+}) {
+  const [cards, setCards] = useState<Cards>({});
+  const total = cardTotal(cards);
+  return (
+    <GameModal title={`Bỏ ${need} lá`} tone="red">
+      <p>Ra 7 và bạn có hơn giới hạn. Chọn {need} lá trả về ngân hàng.</p>
+      <CardPicker
+        value={cards}
+        onChange={setCards}
+        max={hand}
+        limit={need}
+        testId="ct-discard-picker"
+      />
+      <div className="gu-actions">
+        <button
+          type="button"
+          className="gu-primary"
+          disabled={total !== need}
+          onClick={() => onSubmit(cards)}
+          data-testid="ct-discard-submit"
+        >
+          Bỏ {total}/{need} lá
+        </button>
+      </div>
+    </GameModal>
+  );
+}
+
+function DevPickDialog({
+  card,
+  onCancel,
+  onSubmit,
+}: {
+  card: "INVENTION" | "MONOPOLY";
+  onCancel: () => void;
+  onSubmit: (payload: { type: string } & Record<string, unknown>) => void;
+}) {
+  const [picks, setPicks] = useState<Cards>({});
+  const [resource, setResource] = useState<Resource | null>(null);
+  const invention = card === "INVENTION";
+  const ready = invention ? cardTotal(picks) === 2 : resource !== null;
+  return (
+    <GameModal title={DEV_NAME[card]}>
+      <p>{DEV_TEXT[card]}</p>
+      {invention ? (
+        <CardPicker value={picks} onChange={setPicks} limit={2} />
+      ) : (
+        <ResourceChoice value={resource} onChange={setResource} />
+      )}
+      <div className="gu-actions">
+        <button type="button" onClick={onCancel}>
+          Thôi
+        </button>
+        <button
+          type="button"
+          className="gu-primary"
+          disabled={!ready}
+          onClick={() =>
+            onSubmit(
+              invention
+                ? {
+                    type: "PLAY_INVENTION",
+                    resources: RESOURCES.flatMap((r) =>
+                      Array.from({ length: picks[r] ?? 0 }, () => r),
+                    ),
+                  }
+                : { type: "PLAY_MONOPOLY", resource },
+            )
+          }
+          data-testid="ct-dev-submit"
+        >
+          Chơi lá
+        </button>
+      </div>
+    </GameModal>
+  );
+}

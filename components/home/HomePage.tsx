@@ -15,6 +15,7 @@ import {
 import RecoveryLoading from "../RecoveryLoading";
 import { savedGameType } from "../../lib/savedSessions";
 import EkRules from "../games/exploding-kittens/EkRules";
+import CatanRules from "../games/catan/CatanRules";
 import "./home.css";
 
 const CODE_LENGTH = 6;
@@ -50,13 +51,25 @@ const RULES: Record<string, () => React.ReactElement> = {
       <EkRules />
     </div>
   ),
+  catan: () => (
+    <div className="home-rules">
+      <CatanRules />
+    </div>
+  ),
 };
 
 /** Ảnh bìa vẽ bằng CSS cho từng game. */
 function Banner({ game }: { game: GameInfo }) {
   return (
     <div className={`home-banner home-banner-${game.path}`} aria-hidden="true">
-      {game.path === "bomb-buster" ? (
+      {game.path === "khai-hoang" ? (
+        <div className="home-banner-island">
+          <span className="is-hills" />
+          <span className="is-forest" />
+          <span className="is-fields" />
+          <span className="is-house" />
+        </div>
+      ) : game.path === "bomb-buster" ? (
         <div className="home-banner-wires">
           <span className="is-blue" />
           <span className="is-red" />

@@ -1,6 +1,8 @@
 import type { ComponentType } from "react";
 import ExplodingKittensBoard from "../../components/games/exploding-kittens/ExplodingKittensBoard";
 import EkRoomPanel from "../../components/games/exploding-kittens/EkRoomPanel";
+import CatanBoard from "../../components/games/catan/CatanBoard";
+import CatanRoomPanel from "../../components/games/catan/CatanRoomPanel";
 
 /**
  * Module phía FE của một game. Hạ tầng dùng chung (lobby, phòng chờ, chat, voice, realtime,
@@ -38,6 +40,16 @@ export const GAMES: GameModule[] = [
     maxPlayers: 5,
     Board: ExplodingKittensBoard,
     RoomPanel: EkRoomPanel,
+  },
+  {
+    slug: "catan",
+    title: "",
+    tagline: "Xây làng, mở đường, giao thương — đủ điểm trước thì thắng",
+    emoji: "🏝️",
+    minPlayers: 2,
+    maxPlayers: 4,
+    Board: CatanBoard,
+    RoomPanel: CatanRoomPanel,
   },
 ];
 
