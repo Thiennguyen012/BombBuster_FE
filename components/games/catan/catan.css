@@ -1763,27 +1763,18 @@ button.ct-shop-row:disabled {
 }
 .ct-roll-die {
   --size: 96px;
-  --half: calc(var(--size) / 2 - 0.5px);
   position: relative;
   display: block;
   width: var(--size);
   height: var(--size);
 }
-/* Tách perspective ra khung riêng (không đặt chung với transform-style / animation)
-   để tránh lỗi chia mặt phẳng 3D của Chromium. */
-.ct-roll-scene {
-  display: block;
-  width: 100%;
-  height: 100%;
-  perspective: 520px;
-}
-/* Bóng đổ dưới xúc xắc (đặt ngoài không gian 3D để không cắt xuyên khối). */
+/* Bóng đổ dưới xúc xắc. */
 .ct-roll-die::before {
   content: "";
   position: absolute;
   left: 8%;
   right: 8%;
-  bottom: -22%;
+  bottom: -20%;
   height: 18%;
   border-radius: 50%;
   background: radial-gradient(ellipse, #000a 0%, #0000 70%);
@@ -1824,39 +1815,16 @@ button.ct-shop-row:disabled {
     transform: none;
   }
 }
-.ct-roll-tilt {
-  display: block;
-  width: 100%;
-  height: 100%;
-  transform: rotateZ(var(--tilt));
-  transform-style: preserve-3d;
-}
-.ct-roll-cube {
-  position: relative;
-  display: block;
-  width: 100%;
-  height: 100%;
-  transform: var(--final);
-  transform-style: preserve-3d;
-  animation: ct-dice-spin 1.05s cubic-bezier(0.15, 0.7, 0.25, 1) both;
-}
-@keyframes ct-dice-spin {
-  0% {
-    transform: rotateX(var(--sx)) rotateY(var(--sy)) rotateZ(var(--sz));
-  }
-  100% {
-    transform: var(--final);
-  }
-}
-.ct-roll-face {
-  position: absolute;
-  inset: 0;
+/* Xoay 2D thuần túy (không dùng preserve-3d / perspective) để tránh lỗi vỡ hình GPU trên Chromium. */
+.ct-roll-face-2d {
   display: grid;
+  width: 100%;
+  height: 100%;
   grid-template-columns: repeat(3, 1fr);
   grid-template-rows: repeat(3, 1fr);
   gap: 6%;
   padding: 15%;
-  border-radius: 14%;
+  border-radius: 18%;
   background: radial-gradient(
     circle at 28% 22%,
     #ffffff 0%,
@@ -1864,11 +1832,23 @@ button.ct-shop-row:disabled {
     #eee6d6 100%
   );
   box-shadow:
+    0 12px 24px #0007,
     inset 0 0 0 1.5px #d9cfbb,
     inset -5px -7px 12px #b9ab8f40,
     inset 4px 5px 8px #ffffffb0;
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
+  transform: rotate(var(--tilt));
+  animation: ct-dice-spin-2d 1s cubic-bezier(0.15, 0.7, 0.25, 1) both;
+}
+@keyframes ct-dice-spin-2d {
+  0% {
+    transform: rotate(var(--rot-start)) scale(0.85);
+  }
+  75% {
+    transform: rotate(calc(var(--tilt) * 1.4)) scale(1.04);
+  }
+  100% {
+    transform: rotate(var(--tilt)) scale(1);
+  }
 }
 .ct-roll-pip {
   width: 92%;
@@ -1937,7 +1917,7 @@ button.ct-shop-row:disabled {
 @media (prefers-reduced-motion: reduce) {
   .ct-roll-die.is-left,
   .ct-roll-die.is-right,
-  .ct-roll-cube,
+  .ct-roll-face-2d,
   .ct-roll-total {
     animation: none;
   }

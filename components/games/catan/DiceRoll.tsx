@@ -8,26 +8,7 @@ export const DICE_ROLL_MS = 1100 + 3000 + 300;
 /** Sau khi xúc xắc tắt: thời gian hiệu ứng chia tài nguyên cho người được hưởng. */
 export const PRODUCE_MS = 3000;
 
-/**
- * Mặt nào nằm ở đâu trên khối: trước 1, sau 6, phải 3, trái 4, trên 2, dưới 5.
- * Góc xoay cuối để đưa mặt `v` ra phía trước.
- */
-const FACE_TO_FRONT: Record<number, string> = {
-  1: "rotateX(0deg) rotateY(0deg)",
-  6: "rotateX(0deg) rotateY(180deg)",
-  3: "rotateX(0deg) rotateY(-90deg)",
-  4: "rotateX(0deg) rotateY(90deg)",
-  2: "rotateX(-90deg) rotateY(0deg)",
-  5: "rotateX(90deg) rotateY(0deg)",
-};
-const FACES: [number, string][] = [
-  [1, "translateZ(var(--half))"],
-  [6, "rotateY(180deg) translateZ(var(--half))"],
-  [3, "rotateY(90deg) translateZ(var(--half))"],
-  [4, "rotateY(-90deg) translateZ(var(--half))"],
-  [2, "rotateX(90deg) translateZ(var(--half))"],
-  [5, "rotateX(-90deg) translateZ(var(--half))"],
-];
+const SPIN_MS = 1000;
 
 /** Ô có chấm trên lưới 3×3 (đánh số 1–9 theo hàng) của từng mặt. */
 const PIPS: Record<number, number[]> = {
@@ -39,19 +20,6 @@ const PIPS: Record<number, number[]> = {
   6: [1, 3, 4, 6, 7, 9],
 };
 
-function Face({ value, transform }: { value: number; transform: string }) {
-  return (
-    <span className="ct-roll-face" style={{ transform }}>
-      {Array.from({ length: 9 }, (_, i) => (
-        <span
-          key={i}
-          className={PIPS[value].includes(i + 1) ? "ct-roll-pip" : undefined}
-        />
-      ))}
-    </span>
-  );
-}
-
 /** Nhiễu cố định theo khoá lần tung để mỗi lần xoay một kiểu nhưng không đổi khi render lại. */
 function seeded(key: string, salt: number) {
   let h = 2166136261 ^ salt;
@@ -61,7 +29,7 @@ function seeded(key: string, salt: number) {
   return ((h >>> 0) % 1000) / 1000;
 }
 
-function Die3D({
+function RollingDie({
   value,
   rollKey,
   index,
@@ -71,33 +39,67 @@ function Die3D({
   index: number;
 }) {
   const r = (salt: number) => seeded(rollKey, salt + index * 31);
-  // Xoay xuất phát nhiều vòng rồi dừng ở góc cho mặt `value`.
+  const [step, setStep] = useState(0);
+  const [landed, setLanded] = useState(false);
+
+  // Đổi mặt liên tục trong lúc đang lăn rồi chốt đúng mặt máy chủ trả về.
+  useEffect(() => {
+    const startDelay = index * 90;
+    const stopAt = startDelay + SPIN_MS;
+    const start = Date.now();
+    const tick = setInterval(() => {
+      const elapsed = Date.now() - start;
+      if (elapsed >= stopAt) {
+        setLanded(true);
+        clearInterval(tick);
+        return;
+      }
+      setStep((s) => s + 1);
+    }, 75);
+    const finish = setTimeout(() => {
+      setLanded(true);
+      clearInterval(tick);
+    }, stopAt);
+    return () => {
+      clearInterval(tick);
+      clearTimeout(finish);
+    };
+  }, [index]);
+
+  const shown = landed
+    ? value
+    : (Math.floor(seeded(`${rollKey}:${step}`, index * 17 + 3) * 6) % 6) + 1;
+
   const spin = {
-    "--sx": `${720 + Math.round(r(1) * 360)}deg`,
-    "--sy": `${-720 - Math.round(r(2) * 360)}deg`,
-    "--sz": `${Math.round(r(3) * 180) - 90}deg`,
-    "--final": FACE_TO_FRONT[value] ?? FACE_TO_FRONT[1],
-    "--tilt": `${Math.round(r(4) * 24) - 12}deg`,
+    "--rot-start": `${(index === 0 ? -1 : 1) * (540 + Math.round(r(1) * 180))}deg`,
+    "--tilt": `${Math.round(r(4) * 20) - 10}deg`,
     animationDelay: `${index * 90}ms`,
   } as React.CSSProperties;
+
   return (
     <span className={`ct-roll-die is-${index === 0 ? "left" : "right"}`}>
-      <span className="ct-roll-scene">
-        <span className="ct-roll-tilt" style={spin}>
-          <span className="ct-roll-cube" style={spin}>
-            {FACES.map(([face, transform]) => (
-              <Face key={face} value={face} transform={transform} />
-            ))}
-          </span>
-        </span>
+      <span
+        className={`ct-roll-face-2d ${landed ? "is-landed" : ""}`}
+        style={spin}
+      >
+        {Array.from({ length: 9 }, (_, i) => (
+          <span
+            key={i}
+            className={
+              (PIPS[shown] ?? PIPS[1]).includes(i + 1)
+                ? "ct-roll-pip"
+                : undefined
+            }
+          />
+        ))}
       </span>
     </span>
   );
 }
 
 /**
- * Lớp phủ tung xúc xắc giữa màn hình: hai khối 3D bay vào, xoay rồi dừng đúng mặt máy chủ trả về,
- * sau đó hiện tổng. Nhấn để bỏ qua. Kết quả do máy chủ quyết; đây chỉ là hiệu ứng.
+ * Lớp phủ tung xúc xắc giữa màn hình: hai viên xúc xắc bay vào, xoay 2D mượt mà rồi dừng đúng mặt
+ * máy chủ trả về, sau đó hiện tổng. Không dùng CSS preserve-3d để tránh lỗi vỡ hình GPU trên Chromium.
  */
 export function DiceRollOverlay({
   rollKey,
@@ -140,8 +142,8 @@ export function DiceRollOverlay({
       data-testid="ct-dice-roll"
     >
       <div className="ct-roll-stage" aria-hidden="true">
-        <Die3D value={dice[0]} rollKey={rollKey} index={0} />
-        <Die3D value={dice[1]} rollKey={rollKey} index={1} />
+        <RollingDie value={dice[0]} rollKey={rollKey} index={0} />
+        <RollingDie value={dice[1]} rollKey={rollKey} index={1} />
       </div>
       <div className={`ct-roll-total ${isRobber ? "is-seven" : ""}`}>
         <small>{roller} tung</small>
