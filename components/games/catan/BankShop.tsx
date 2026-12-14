@@ -53,7 +53,7 @@ export function BankShop({
   onClose: () => void;
   /** Mở từ cảng 2:1: chọn sẵn loại tài nguyên đưa. */
   initialGive?: Resource | null;
-  /** Mở từ một cảng: tên cảng hiện ở đầu hộp. */
+  /** Mở từ một cảng: tên đầy đủ của cảng (PORT_NAME) hiện ở đầu hộp. */
   portLabel?: string;
   /** Mở từ cảng 2:1 của một loại: chỉ được đưa đúng loại đó (cảng đó không đổi loại khác). */
   onlyGive?: Resource | null;
@@ -140,7 +140,7 @@ export function BankShop({
         <header className="ct-shop-head">
           <div>
             <h2>
-              {portLabel ? `Cảng ${portLabel}` : "Ngân hàng"}
+              {portLabel ?? "Ngân hàng"}
               {portLabel && (
                 <span className="ct-shop-port" data-testid="ct-shop-port">
                   cảng của bạn

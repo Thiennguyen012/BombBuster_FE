@@ -2,7 +2,7 @@
 
 import React, { useMemo } from "react";
 import type { CatanPort, CatanView } from "../../../lib/games/catan/types";
-import { PORT_LABEL, TERRAIN_NAME } from "../../../lib/games/catan/text";
+import { PORT_NAME, TERRAIN_NAME } from "../../../lib/games/catan/text";
 import {
   ROBBER_CURSOR_IMAGE,
   ROBBER_IMAGE,
@@ -249,11 +249,11 @@ export default function HexMap({
               role={onPort ? "button" : undefined}
               aria-label={
                 onPort
-                  ? `Cảng ${PORT_LABEL(port.type)}${owned ? " của bạn, nhấn để đổi" : ""}`
+                  ? `${PORT_NAME(port.type)}${owned ? " (của bạn, nhấn để đổi)" : ""}`
                   : undefined
               }
             >
-              <title>{`Cảng ${PORT_LABEL(port.type)}`}</title>
+              <title>{PORT_NAME(port.type)}</title>
               {[a, b].map((v) => (
                 <line
                   key={v.id}

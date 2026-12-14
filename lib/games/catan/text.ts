@@ -92,10 +92,12 @@ export const PLAYER_COLORS = ["#D7263D", "#2D7DD2", "#F2EEE8", "#F28C28"];
 export const playerColor = (seat: number) =>
   PLAYER_COLORS[seat % PLAYER_COLORS.length];
 
-export const PORT_LABEL = (type: string): string => {
-  if (type === "GENERIC_3_1") return "3:1";
+/** Tên cảng dễ hiểu: "Cảng đổi 2 Lúa : 1 tài nguyên bất kì" / "Cảng đổi 3 lá cùng loại : 1 tài nguyên bất kì". */
+export const PORT_NAME = (type: string): string => {
+  if (type === "GENERIC_3_1")
+    return "Cảng đổi 3 lá cùng loại : 1 tài nguyên bất kì";
   const resource = type.replace("_2_1", "") as Resource;
-  return `2:1 ${RESOURCE_NAME[resource] ?? ""}`.trim();
+  return `Cảng đổi 2 ${RESOURCE_NAME[resource] ?? ""} : 1 tài nguyên bất kì`;
 };
 
 /** Số chấm xác suất của thẻ số (2 và 12: 1 chấm … 6 và 8: 5 chấm). */
@@ -196,7 +198,9 @@ function bankTradeVia(entry: CatanLogEntry): string {
       used
         .filter((u) => u.rate < 4)
         .map((u) =>
-          u.rate <= 2 ? `cảng 2:1 ${RESOURCE_NAME[u.resource]}` : "cảng 3:1",
+          u.rate <= 2
+            ? `cảng đổi 2 ${RESOURCE_NAME[u.resource]} : 1`
+            : "cảng đổi 3 : 1",
         ),
     ),
   ];

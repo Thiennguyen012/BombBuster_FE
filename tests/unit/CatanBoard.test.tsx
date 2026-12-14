@@ -725,16 +725,16 @@ describe("Catan module", () => {
       "#p1 đổi 4 Len lấy 1 Gỗ với ngân hàng",
     );
     expect(trade({ WOOL: 3 }, { WOOD: 1 }, { WOOL: 3 })).toBe(
-      "#p1 đổi 3 Len lấy 1 Gỗ qua cảng 3:1",
+      "#p1 đổi 3 Len lấy 1 Gỗ qua cảng đổi 3 : 1",
     );
     expect(trade({ ORE: 2 }, { WHEAT: 1 }, { ORE: 2 })).toBe(
-      "#p1 đổi 2 Quặng lấy 1 Lúa qua cảng 2:1 Quặng",
+      "#p1 đổi 2 Quặng lấy 1 Lúa qua cảng đổi 2 Quặng : 1",
     );
     // Log cũ chưa có rates: suy ra từ số lá
-    expect(trade({ WOOL: 3 }, { WOOD: 1 })).toContain("qua cảng 3:1");
+    expect(trade({ WOOL: 3 }, { WOOD: 1 })).toContain("qua cảng đổi 3 : 1");
     expect(
       trade({ ORE: 2, BRICK: 4 }, { WHEAT: 2 }, { ORE: 2, BRICK: 4 }),
-    ).toContain("qua cảng 2:1 Quặng và ngân hàng");
+    ).toContain("qua cảng đổi 2 Quặng : 1 và ngân hàng");
   });
 
   it("shows room options to the host", () => {

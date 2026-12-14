@@ -23,7 +23,7 @@ import {
   DEV_TEXT,
   PHASE_LABEL,
   PIECE_NAME,
-  PORT_LABEL,
+  PORT_NAME,
   RESOURCES,
   cardTotal,
   catanError,
@@ -308,17 +308,17 @@ function Table({
 
   // Nhấn cảng: cảng của mình thì mở ngân hàng theo tỉ lệ cảng; không thì báo tại con trỏ.
   const onPort = (port: CatanPort, owned: boolean, x: number, y: number) => {
-    const label = PORT_LABEL(port.type);
+    const label = PORT_NAME(port.type);
     const say = (text: string) => setTip({ key: Date.now(), x, y, text });
     if (!owned) {
       say(
-        `Cảng ${label}: cần làng hoặc thành phố ở một trong hai góc của cảng mới đổi được.`,
+        `${label}: cần làng hoặc thành phố ở một trong hai góc của cảng mới đổi được.`,
       );
       return;
     }
     if (!canAct || paused) {
       say(
-        `Cảng ${label} của bạn: chỉ đổi được trong lượt của bạn, sau khi tung xúc xắc.`,
+        `${label} (của bạn): chỉ đổi được trong lượt của bạn, sau khi tung xúc xắc.`,
       );
       return;
     }
