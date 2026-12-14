@@ -3,12 +3,12 @@
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
-/** Xúc xắc lăn ~1,1 giây, dừng hiện kết quả 3 giây rồi mờ đi 0,3 giây. */
-export const DICE_ROLL_MS = 1100 + 3000 + 300;
+/** Xúc xắc lăn ~1,5 giây, dừng hiện kết quả 3 giây rồi mờ đi 0,3 giây. */
+export const DICE_ROLL_MS = 1500 + 3000 + 300;
 /** Sau khi xúc xắc tắt: thời gian hiệu ứng chia tài nguyên cho người được hưởng. */
 export const PRODUCE_MS = 3000;
 
-const ROLL_ANIM_MS = 1050;
+const ROLL_ANIM_MS = 1450;
 
 type Vec3 = [number, number, number];
 
@@ -240,6 +240,7 @@ function Dice3DCanvas({
   rollKey: string;
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [d1, d2] = dice;
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -257,12 +258,13 @@ function Dice3DCanvas({
     canvas.width = W * dpr;
     canvas.height = H * dpr;
 
+    const faces = [d1, d2];
     const specs = [0, 1].map((i) => {
       const r = (s: number) => seeded(rollKey, s + i * 37);
-      const [trx, try_] = TARGET_ANGLES[dice[i]] ?? TARGET_ANGLES[1];
+      const [trx, try_] = TARGET_ANGLES[faces[i]] ?? TARGET_ANGLES[1];
       const dir = i === 0 ? 1 : -1;
       return {
-        delay: i * 85,
+        delay: i * 110,
         startX: i === 0 ? -90 : W + 90,
         endX: i === 0 ? W / 2 - 72 : W / 2 + 72,
         endY: H / 2 + 8,
@@ -314,7 +316,7 @@ function Dice3DCanvas({
 
     raf = requestAnimationFrame(render);
     return () => cancelAnimationFrame(raf);
-  }, [dice, rollKey]);
+  }, [d1, d2, rollKey]);
 
   return (
     <canvas

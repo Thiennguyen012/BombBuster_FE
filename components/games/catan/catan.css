@@ -1770,7 +1770,7 @@ button.ct-shop-row:disabled {
   align-items: center;
   color: #fff;
   text-shadow: 0 3px 12px #000c;
-  animation: ct-total-pop 0.45s 0.95s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+  animation: ct-total-pop 0.45s 1.35s cubic-bezier(0.3, 1.6, 0.5, 1) both;
 }
 .ct-roll-total small {
   color: #c9d5de;
