@@ -44,14 +44,9 @@ import HexMap, {
   type MapTargets,
   type PendingBuild,
 } from "./HexMap";
-import {
-  AwardsGroup,
-  CostDots,
-  HandPanel,
-  PlayerCard,
-} from "./Panels";
+import { AwardsGroup, CostDots, HandPanel, PlayerCard } from "./Panels";
 import CatanRules from "./CatanRules";
-import { OfferPanel, TradeDialog } from "./Trade";
+import { TradeBanner, TradeInviteModal, TradeSessionModal } from "./Trade";
 import { BankShop } from "./BankShop";
 import { DiceRollOverlay, PRODUCE_MS } from "./DiceRoll";
 import { CardPicker, Die, ResourceChoice } from "./Cards";
@@ -77,10 +72,9 @@ function useServerClock(view: CatanView, fetchGameState: () => Promise<void>) {
     );
     return () => clearInterval(timer);
   }, []);
-  const deadlines = [
-    view.phaseDeadline,
-    view.tradeOffer?.expiresAt ?? null,
-  ].filter((d): d is number => d !== null);
+  const deadlines = [view.phaseDeadline, view.trade?.expiresAt ?? null].filter(
+    (d): d is number => d !== null,
+  );
   const next = deadlines.length ? Math.min(...deadlines) : null;
   const overdue = next !== null && now >= next + 150;
   useEffect(() => {
@@ -431,9 +425,18 @@ function Table({
   const build = legal?.build;
   const hand = view.me?.hand;
   const showResults = view.finished && !resultsClosed;
-  const offerLeft = view.tradeOffer
-    ? Math.max(0, view.tradeOffer.expiresAt - now)
+  const tradeLeft = view.trade?.expiresAt
+    ? Math.max(0, view.trade.expiresAt - now)
     : 0;
+  const tradeWith = legal?.tradeWith ?? [];
+  const canTradeWithPlayer =
+    view.phase === "MAIN" && !view.finished && !paused && tradeWith.length > 0;
+  const openTradeSession =
+    view.trade &&
+    view.trade.status === "OPEN" &&
+    (view.trade.from === view.you || view.trade.to === view.you)
+      ? view.trade
+      : null;
   const canAct = view.phase === "MAIN" && myTurn && !!build;
   const diceTotal = view.turn.dice
     ? view.turn.dice[0] + view.turn.dice[1]
@@ -500,11 +503,12 @@ function Table({
               {view.setup.total}
             </div>
           ) : null}
-          <OfferPanel
+          <TradeBanner
             view={view}
             nameOf={nameOf}
             perform={perform}
-            remainingMs={offerLeft}
+            remainingMs={tradeLeft}
+            disabled={paused}
           />
         </div>
 
@@ -662,11 +666,19 @@ function Table({
               <button
                 type="button"
                 className="ct-btn"
-                disabled={!canAct || paused}
-                onClick={() => setTrading(true)}
+                disabled={!canTradeWithPlayer}
+                onClick={() => {
+                  if (tradeWith.length === 1) {
+                    act({ type: "TRADE_REQUEST", to: tradeWith[0] });
+                  } else {
+                    setTrading(true);
+                  }
+                }}
                 data-testid="ct-trade"
               >
-                Giao dịch người chơi
+                {tradeWith.length === 1 && !myTurn
+                  ? `Mời ${nameOf(tradeWith[0])} đổi`
+                  : "Giao dịch người chơi"}
               </button>
             </div>
             {view.phase === "ROAD_BUILDING" && myTurn ? (
@@ -799,12 +811,22 @@ function Table({
         />
       )}
 
-      {trading && view.phase === "MAIN" && myTurn && (
-        <TradeDialog
+      {trading && canTradeWithPlayer && (
+        <TradeInviteModal
           view={view}
           nameOf={nameOf}
           perform={perform}
           onClose={() => setTrading(false)}
+        />
+      )}
+
+      {openTradeSession && !view.finished && (
+        <TradeSessionModal
+          view={view}
+          trade={openTradeSession}
+          nameOf={nameOf}
+          perform={perform}
+          disabled={paused}
         />
       )}
 

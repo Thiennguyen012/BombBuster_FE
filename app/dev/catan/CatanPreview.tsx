@@ -24,7 +24,7 @@ function scenario(name: string): CatanView {
         turn: { ...base.turn, dice: null },
         legal: {
           discard: 0,
-          respondTrade: false,
+          tradeWith: [],
           setupVertices: base.board.vertices
             .map((v) => v.id)
             .filter((id) => !base.buildings[id])
@@ -38,7 +38,7 @@ function scenario(name: string): CatanView {
         turn: { ...base.turn, dice: [3, 4] },
         legal: {
           discard: 0,
-          respondTrade: false,
+          tradeWith: [],
           robberHexes: base.board.hexes
             .map((h) => h.id)
             .filter((id) => id !== base.board.robberHex),
@@ -47,17 +47,25 @@ function scenario(name: string): CatanView {
     case "offer":
       return {
         ...base,
-        tradeOffer: {
+        trade: {
           id: "T1",
           from: "p1",
-          to: null,
-          give: { BRICK: 1 },
-          want: { WOOL: 1 },
-          responses: {
-            p2: { status: "ACCEPT" },
-            p3: { status: "COUNTER", give: { BRICK: 1 }, want: { ORE: 2 } },
-          },
-          expiresAt: now + 40000,
+          to: "p2",
+          status: "OPEN",
+          expiresAt: null,
+          fromCards: { BRICK: 1 },
+          toCards: { WOOL: 1 },
+          fromReady: false,
+          toReady: true,
+          rev: 2,
+          chat: [
+            {
+              seq: 1,
+              player: "p2",
+              text: "Đổi 1 Len lấy 1 Gạch nhé?",
+              at: now - 5000,
+            },
+          ],
         },
       };
     case "end":

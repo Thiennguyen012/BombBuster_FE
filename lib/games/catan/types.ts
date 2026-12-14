@@ -72,19 +72,26 @@ export type CatanPlayer = {
   } | null;
 };
 
-export type TradeResponse =
-  | { status: "ACCEPT" | "DECLINE" }
-  | { status: "COUNTER"; give: Cards; want: Cards };
+export type TradeChatMessage = {
+  seq: number;
+  player: string;
+  text: string;
+  at: number;
+};
 
-export type TradeOffer = {
+export type TradeSession = {
   id: string;
   from: string;
-  to: string | null;
-  /** Theo phía người đưa offer: đưa `give`, muốn nhận `want`. */
-  give: Cards;
-  want: Cards;
-  responses: Record<string, TradeResponse>;
-  expiresAt: number;
+  to: string;
+  status: "INVITED" | "OPEN";
+  expiresAt: number | null;
+  /** Chỉ gửi cho 2 người trong phiên (from / to). */
+  fromCards?: Cards;
+  toCards?: Cards;
+  fromReady?: boolean;
+  toReady?: boolean;
+  rev?: number;
+  chat?: TradeChatMessage[];
 };
 
 export type CatanLogEntry = { seq: number; type: string } & Record<
@@ -94,7 +101,8 @@ export type CatanLogEntry = { seq: number; type: string } & Record<
 
 export type CatanLegal = {
   discard: number;
-  respondTrade: boolean;
+  /** Danh sách người chơi có thể mời giao dịch lúc này (rỗng nếu không được mời). */
+  tradeWith: string[];
   setupVertices?: string[];
   setupEdges?: string[];
   roll?: boolean;
@@ -153,7 +161,7 @@ export type CatanView = {
   pendingDiscards: Record<string, number>;
   stealCandidates: string[];
   roadBuilding: { left: number; return: string } | null;
-  tradeOffer: TradeOffer | null;
+  trade: TradeSession | null;
   setup: { index: number; total: number; lastVertex: string | null };
   me: {
     hand: Record<Resource, number>;

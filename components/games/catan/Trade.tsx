@@ -1,8 +1,16 @@
 "use client";
 
-import React, { useState } from "react";
-import type { Cards, CatanView } from "../../../lib/games/catan/types";
-import { RESOURCES, cardTotal } from "../../../lib/games/catan/text";
+import React, { useEffect, useRef, useState } from "react";
+import type {
+  Cards,
+  CatanView,
+  TradeSession,
+} from "../../../lib/games/catan/types";
+import {
+  RESOURCES,
+  cardTotal,
+  playerColor,
+} from "../../../lib/games/catan/text";
 import { GameModal } from "../../ui/GameDialogs";
 import { CardPicker, CardsInline } from "./Cards";
 
@@ -18,8 +26,8 @@ const clean = (cards: Cards): Cards =>
 const overlaps = (a: Cards, b: Cards) =>
   RESOURCES.some((r) => (a[r] ?? 0) > 0 && (b[r] ?? 0) > 0);
 
-/** Hộp giao dịch của người đang tới lượt: mời người chơi khác (đổi với ngân hàng nằm ở BankShop). */
-export function TradeDialog({
+/** Hộp chọn người để mời mở phiên giao dịch 2 người (§7.1). */
+export function TradeInviteModal({
   view,
   nameOf,
   perform,
@@ -30,173 +38,126 @@ export function TradeDialog({
   perform: Perform;
   onClose: () => void;
 }) {
-  const hand = view.me?.hand;
-  const [give, setGive] = useState<Cards>({});
-  const [want, setWant] = useState<Cards>({});
-  const [to, setTo] = useState<string>("");
-  const others = view.players.filter(
-    (p) => p.id !== view.you && p.status === "ACTIVE",
-  );
+  const [busy, setBusy] = useState(false);
+  const targets = view.legal?.tradeWith ?? [];
+  const playerById = Object.fromEntries(view.players.map((p) => [p.id, p]));
 
-  const validOffer =
-    cardTotal(give) > 0 && cardTotal(want) > 0 && !overlaps(give, want);
-  const sendOffer = async () => {
-    await perform({
-      type: "OFFER_TRADE",
-      give: clean(give),
-      want: clean(want),
-      to: to || null,
-    });
-    onClose();
+  const invite = async (to: string) => {
+    setBusy(true);
+    try {
+      await perform({ type: "TRADE_REQUEST", to });
+      onClose();
+    } finally {
+      setBusy(false);
+    }
   };
+
   return (
-    <GameModal title="Giao dịch với người chơi" wide>
-      <div className="space-y-3 text-left">
-        <div>
-          <p className="ct-label">Bạn đưa</p>
-          <CardPicker
-            value={give}
-            onChange={setGive}
-            max={hand}
-            testId="ct-offer-give"
-          />
-        </div>
-        <div>
-          <p className="ct-label">Bạn muốn nhận</p>
-          <CardPicker value={want} onChange={setWant} testId="ct-offer-want" />
-        </div>
-        <label className="flex items-center justify-between gap-3 text-sm text-slate-200">
-          Gửi tới
-          <select
-            className="rounded-lg border border-slate-600 bg-slate-800 px-2 py-1.5 text-sm"
-            value={to}
-            onChange={(e) => setTo(e.target.value)}
-          >
-            <option value="">Mọi người</option>
-            {others.map((p) => (
-              <option key={p.id} value={p.id}>
-                {nameOf(p.id)}
-              </option>
-            ))}
-          </select>
-        </label>
-        {overlaps(give, want) && (
-          <p className="text-xs text-amber-300">
-            Không đổi cùng một loại tài nguyên.
-          </p>
-        )}
-        <div className="gu-actions">
-          <button type="button" onClick={onClose}>
-            Đóng
-          </button>
-          <button
-            type="button"
-            className="gu-primary"
-            disabled={!validOffer}
-            onClick={() => void sendOffer()}
-            data-testid="ct-send-offer"
-          >
-            Gửi lời mời
-          </button>
-        </div>
+    <GameModal title="Mời giao dịch">
+      <p className="text-sm text-slate-300">
+        Chọn người chơi để mở phiên thương lượng trực tiếp (có chọn bài và chat
+        riêng).
+      </p>
+      <div className="flex flex-col gap-2">
+        {targets.map((id) => {
+          const p = playerById[id];
+          return (
+            <button
+              key={id}
+              type="button"
+              className="ct-btn ct-btn-row"
+              disabled={busy}
+              onClick={() => void invite(id)}
+              data-testid={`ct-trade-invite-${id}`}
+            >
+              <span
+                className="h-3 w-3 shrink-0 rounded-full"
+                style={{ backgroundColor: playerColor(p?.seat ?? 0) }}
+              />
+              <span className="font-bold">{nameOf(id)}</span>
+              <span className="ml-auto text-xs text-slate-400">
+                {p?.handCount ?? 0} lá
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      <div className="gu-actions">
+        <button type="button" onClick={onClose}>
+          Đóng
+        </button>
       </div>
     </GameModal>
   );
 }
 
 /**
- * Lời mời đang mở. Người mời: xem trả lời, chốt hoặc huỷ. Người khác: đồng ý, từ chối hoặc trả giá.
- * Bên nhận thấy offer theo phía của mình: "Bạn đưa" = `want` của người mời.
+ * Thông báo nổi trên bản đồ cho lời mời đang chờ (INVITED) hoặc khi người ngoài xem 2 người khác đang giao dịch.
  */
-export function OfferPanel({
+export function TradeBanner({
   view,
   nameOf,
   perform,
   remainingMs,
+  disabled,
 }: {
   view: CatanView;
   nameOf: (id: string) => string;
   perform: Perform;
   remainingMs: number;
+  disabled?: boolean;
 }) {
-  const offer = view.tradeOffer;
-  const [countering, setCountering] = useState(false);
-  const [cGive, setCGive] = useState<Cards>({});
-  const [cWant, setCWant] = useState<Cards>({});
-  if (!offer) return null;
-  const mine = offer.from === view.you;
-  const hand = view.me?.hand;
-  const myResponse = offer.responses[view.you];
-  const seconds = Math.ceil(remainingMs / 1000);
-  const canAfford = (cards: Cards) =>
-    RESOURCES.every((r) => (hand?.[r] ?? 0) >= (cards[r] ?? 0));
+  const trade = view.trade;
+  if (!trade) return null;
 
-  if (mine) {
-    const responders = view.players.filter(
-      (p) =>
-        p.id !== view.you &&
-        p.status === "ACTIVE" &&
-        (offer.to === null || offer.to === p.id),
-    );
+  const isFrom = trade.from === view.you;
+  const isTo = trade.to === view.you;
+  const seconds = Math.ceil(remainingMs / 1000);
+
+  // Phiên đang mở của chính mình -> hiển thị TradeSessionModal đầy đủ thay vì banner.
+  if (trade.status === "OPEN" && (isFrom || isTo)) {
+    return null;
+  }
+
+  // Người ngoài chỉ biết ai đang giao dịch với ai (§7.1).
+  if (!isFrom && !isTo) {
     return (
-      <section className="ct-offer" data-testid="ct-offer-mine">
+      <section className="ct-offer is-watch" data-testid="ct-trade-watching">
         <header>
-          <strong>Lời mời của bạn</strong>
-          <span className="tabular-nums text-slate-400">{seconds}s</span>
+          <strong>
+            {nameOf(trade.from)}{" "}
+            {trade.status === "INVITED" ? "đang mời" : "đang giao dịch với"}{" "}
+            {nameOf(trade.to)}
+          </strong>
+          {trade.status === "INVITED" && seconds > 0 && (
+            <span className="tabular-nums text-slate-400">{seconds}s</span>
+          )}
         </header>
-        <p className="ct-offer-line">
-          Đưa <CardsInline cards={offer.give} /> · nhận{" "}
-          <CardsInline cards={offer.want} />
+      </section>
+    );
+  }
+
+  // Chính mình đã gửi lời mời, đang chờ bên kia trả lời.
+  if (isFrom) {
+    return (
+      <section className="ct-offer" data-testid="ct-trade-outgoing">
+        <header>
+          <strong>Đã mời {nameOf(trade.to)} giao dịch</strong>
+          {seconds > 0 && (
+            <span className="tabular-nums text-amber-300">{seconds}s</span>
+          )}
+        </header>
+        <p className="text-xs text-slate-300">
+          Đang chờ {nameOf(trade.to)} chấp nhận để mở phiên thương lượng…
         </p>
-        <ul className="space-y-1">
-          {responders.map((p) => {
-            const r = offer.responses[p.id];
-            return (
-              <li key={p.id} className="ct-offer-row">
-                <span className="truncate">{nameOf(p.id)}</span>
-                {!r ? (
-                  <span className="text-slate-500">đang xem…</span>
-                ) : r.status === "DECLINE" ? (
-                  <span className="text-slate-400">từ chối</span>
-                ) : (
-                  <>
-                    {r.status === "COUNTER" ? (
-                      <span className="text-xs text-amber-200">
-                        trả giá: bạn đưa <CardsInline cards={r.give} />, nhận{" "}
-                        <CardsInline cards={r.want} />
-                      </span>
-                    ) : (
-                      <span className="text-emerald-300">đồng ý</span>
-                    )}
-                    <button
-                      type="button"
-                      className="ct-btn ct-btn-go"
-                      disabled={
-                        !canAfford(r.status === "COUNTER" ? r.give : offer.give)
-                      }
-                      onClick={() =>
-                        void perform({
-                          type: "CONFIRM_TRADE",
-                          offerId: offer.id,
-                          withPlayer: p.id,
-                        })
-                      }
-                      data-testid={`ct-confirm-${p.id}`}
-                    >
-                      Chốt
-                    </button>
-                  </>
-                )}
-              </li>
-            );
-          })}
-        </ul>
         <button
           type="button"
           className="ct-btn"
+          disabled={disabled}
           onClick={() =>
-            void perform({ type: "CANCEL_TRADE", offerId: offer.id })
+            void perform({ type: "TRADE_CLOSE", tradeId: trade.id })
           }
+          data-testid="ct-trade-cancel"
         >
           Huỷ lời mời
         </button>
@@ -204,109 +165,292 @@ export function OfferPanel({
     );
   }
 
-  if (!view.legal?.respondTrade) return null;
+  // Chính mình nhận được lời mời giao dịch.
   return (
-    <section className="ct-offer" data-testid="ct-offer-incoming">
+    <section className="ct-offer is-incoming" data-testid="ct-trade-incoming">
       <header>
-        <strong>{nameOf(offer.from)} mời đổi</strong>
-        <span className="tabular-nums text-slate-400">{seconds}s</span>
+        <strong>{nameOf(trade.from)} mời bạn giao dịch</strong>
+        {seconds > 0 && (
+          <span className="tabular-nums text-amber-300">{seconds}s</span>
+        )}
       </header>
-      <p className="ct-offer-line">
-        Bạn đưa <CardsInline cards={offer.want} /> · nhận{" "}
-        <CardsInline cards={offer.give} />
+      <p className="text-xs text-slate-300">
+        Chấp nhận để mở bàn trao đổi và trò chuyện riêng với{" "}
+        {nameOf(trade.from)}.
       </p>
-      {myResponse && (
-        <p className="text-xs text-slate-400">
-          Bạn đã{" "}
-          {myResponse.status === "ACCEPT"
-            ? "đồng ý"
-            : myResponse.status === "DECLINE"
-              ? "từ chối"
-              : "trả giá"}
-          . Có thể đổi ý trước khi người mời chốt.
-        </p>
-      )}
-      {countering ? (
-        <div className="space-y-2">
-          <p className="ct-label">Bạn đưa</p>
-          <CardPicker value={cGive} onChange={setCGive} max={hand} />
-          <p className="ct-label">Bạn nhận</p>
-          <CardPicker value={cWant} onChange={setCWant} />
-          <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          className="ct-btn ct-btn-go flex-1"
+          disabled={disabled}
+          onClick={() =>
+            void perform({
+              type: "TRADE_ANSWER",
+              tradeId: trade.id,
+              accept: true,
+            })
+          }
+          data-testid="ct-trade-accept"
+        >
+          Chấp nhận
+        </button>
+        <button
+          type="button"
+          className="ct-btn flex-1"
+          disabled={disabled}
+          onClick={() =>
+            void perform({
+              type: "TRADE_ANSWER",
+              tradeId: trade.id,
+              accept: false,
+            })
+          }
+          data-testid="ct-trade-decline"
+        >
+          Từ chối
+        </button>
+      </div>
+    </section>
+  );
+}
+
+/**
+ * Phiên giao dịch trực tiếp 2 người (§7.1):
+ * - Mỗi bên tự chỉnh số lá đưa ra (`TRADE_SET`).
+ * - Chat thương lượng riêng (`TRADE_CHAT`).
+ * - Cả hai cùng bấm Đồng ý (`TRADE_READY` kèm `rev`) thì server đổi bài nguyên tử.
+ */
+export function TradeSessionModal({
+  view,
+  trade,
+  nameOf,
+  perform,
+  disabled,
+}: {
+  view: CatanView;
+  trade: TradeSession;
+  nameOf: (id: string) => string;
+  perform: Perform;
+  disabled?: boolean;
+}) {
+  const isFrom = trade.from === view.you;
+  const otherId = isFrom ? trade.to : trade.from;
+  const otherName = nameOf(otherId);
+  const myCards: Cards = (isFrom ? trade.fromCards : trade.toCards) ?? {};
+  const otherCards: Cards = (isFrom ? trade.toCards : trade.fromCards) ?? {};
+  const myReady = !!(isFrom ? trade.fromReady : trade.toReady);
+  const otherReady = !!(isFrom ? trade.toReady : trade.fromReady);
+  const rev = trade.rev ?? 0;
+  const chat = trade.chat ?? [];
+  const hand = view.me?.hand;
+
+  const [busy, setBusy] = useState(false);
+  const [draft, setDraft] = useState("");
+  const chatEndRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    chatEndRef.current?.scrollIntoView?.({ behavior: "smooth" });
+  }, [chat.length]);
+
+  const hasMine = cardTotal(myCards) > 0;
+  const hasOther = cardTotal(otherCards) > 0;
+  const sameResource = overlaps(myCards, otherCards);
+  const validShape = hasMine && hasOther && !sameResource;
+
+  const run = async (action: { type: string } & Record<string, unknown>) => {
+    setBusy(true);
+    try {
+      await perform(action);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const setMyCards = (next: Cards) => {
+    if (disabled || busy) return;
+    void run({
+      type: "TRADE_SET",
+      tradeId: trade.id,
+      cards: clean(next),
+    });
+  };
+
+  const toggleReady = () => {
+    if (disabled || busy) return;
+    void run({
+      type: "TRADE_READY",
+      tradeId: trade.id,
+      ready: !myReady,
+      rev,
+    });
+  };
+
+  const closeTrade = () => {
+    if (disabled || busy) return;
+    void run({ type: "TRADE_CLOSE", tradeId: trade.id });
+  };
+
+  const sendChat = (e: React.FormEvent) => {
+    e.preventDefault();
+    const text = draft.trim();
+    if (!text || disabled || busy) return;
+    setDraft("");
+    void run({ type: "TRADE_CHAT", tradeId: trade.id, text });
+  };
+
+  const hintText =
+    !hasMine || !hasOther
+      ? "Cả hai bên cần đặt ít nhất 1 lá (không được cho không)."
+      : sameResource
+        ? "Không được đổi cùng một loại tài nguyên."
+        : myReady && !otherReady
+          ? `Bạn đã đồng ý — đang chờ ${otherName} xác nhận.`
+          : !myReady && otherReady
+            ? `${otherName} đã đồng ý — nhấn Đồng ý để chốt giao dịch!`
+            : "Đề nghị hợp lệ — hai bên cùng bấm Đồng ý để hoàn tất.";
+
+  return (
+    <div
+      className="gu-overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Giao dịch với ${otherName}`}
+    >
+      <div className="ct-trade-modal" data-testid="ct-trade-session">
+        <header className="ct-shop-head">
+          <div>
+            <h2>Giao dịch với {otherName}</h2>
+            <p>
+              Mỗi lần đổi số lá sẽ huỷ trạng thái đồng ý của cả hai bên để đảm
+              bảo công bằng.
+            </p>
+          </div>
+          <button
+            type="button"
+            className="ct-shop-close"
+            onClick={closeTrade}
+            disabled={disabled || busy}
+            aria-label="Đóng phiên giao dịch"
+            data-testid="ct-trade-close-x"
+          >
+            ×
+          </button>
+        </header>
+
+        <div className="ct-trade-body">
+          {/* Cột trái: Bài bạn đưa */}
+          <section
+            className={`ct-trade-side ${myReady ? "is-ready" : ""}`}
+            data-testid="ct-trade-mine"
+          >
+            <div className="ct-trade-side-head">
+              <h3>Bạn đưa</h3>
+              <span className={`ct-trade-pill ${myReady ? "is-ready" : ""}`}>
+                {myReady ? "✓ Đã đồng ý" : "Chưa đồng ý"}
+              </span>
+            </div>
+            <CardPicker
+              value={myCards}
+              onChange={setMyCards}
+              max={hand}
+              testId="ct-trade-my-picker"
+            />
+          </section>
+
+          {/* Cột phải: Bài đối phương đưa */}
+          <section
+            className={`ct-trade-side ${otherReady ? "is-ready" : ""}`}
+            data-testid="ct-trade-partner"
+          >
+            <div className="ct-trade-side-head">
+              <h3>{otherName} đưa</h3>
+              <span className={`ct-trade-pill ${otherReady ? "is-ready" : ""}`}>
+                {otherReady ? "✓ Đã đồng ý" : "Đang chọn…"}
+              </span>
+            </div>
+            <div className="ct-trade-partner-cards">
+              {hasOther ? (
+                <CardsInline cards={otherCards} />
+              ) : (
+                <p className="text-sm text-slate-400">
+                  {otherName} chưa đặt lá nào…
+                </p>
+              )}
+            </div>
+
+            {/* Khung chat thương lượng riêng 2 người */}
+            <div className="ct-trade-chat">
+              <div className="ct-trade-chat-list" data-testid="ct-trade-chat">
+                {chat.length === 0 ? (
+                  <p className="text-xs text-slate-500">
+                    Chat riêng chỉ 2 người thấy — trao đổi nhanh tại đây.
+                  </p>
+                ) : (
+                  chat.map((msg) => {
+                    const mine = msg.player === view.you;
+                    return (
+                      <div
+                        key={msg.seq}
+                        className={`ct-trade-msg ${mine ? "is-mine" : ""}`}
+                      >
+                        <span className="ct-trade-msg-who">
+                          {mine ? "Bạn" : otherName}
+                        </span>
+                        <span className="ct-trade-msg-text">{msg.text}</span>
+                      </div>
+                    );
+                  })
+                )}
+                <div ref={chatEndRef} />
+              </div>
+              <form className="ct-trade-chat-form" onSubmit={sendChat}>
+                <input
+                  type="text"
+                  value={draft}
+                  maxLength={200}
+                  disabled={disabled || busy}
+                  onChange={(e) => setDraft(e.target.value)}
+                  placeholder="Nhắn thương lượng…"
+                  aria-label="Tin nhắn giao dịch"
+                  data-testid="ct-trade-chat-input"
+                />
+                <button
+                  type="submit"
+                  className="ct-btn"
+                  disabled={!draft.trim() || disabled || busy}
+                  data-testid="ct-trade-chat-send"
+                >
+                  Gửi
+                </button>
+              </form>
+            </div>
+          </section>
+        </div>
+
+        <footer className="ct-shop-foot">
+          <p className={sameResource ? "text-amber-300" : ""}>{hintText}</p>
+          <div className="flex items-center gap-2">
             <button
               type="button"
               className="ct-btn"
-              onClick={() => setCountering(false)}
+              disabled={disabled || busy}
+              onClick={closeTrade}
+              data-testid="ct-trade-close"
             >
-              Thôi
+              Huỷ phiên
             </button>
             <button
               type="button"
-              className="ct-btn ct-btn-go"
-              disabled={
-                cardTotal(cGive) === 0 ||
-                cardTotal(cWant) === 0 ||
-                overlaps(cGive, cWant)
-              }
-              onClick={() => {
-                // BE nhận give/want theo phía người mời: họ đưa cái bạn nhận.
-                void perform({
-                  type: "RESPOND_TRADE",
-                  offerId: offer.id,
-                  response: "COUNTER",
-                  give: clean(cWant),
-                  want: clean(cGive),
-                });
-                setCountering(false);
-              }}
+              className={`ct-shop-go ${myReady ? "is-cancel" : ""}`}
+              disabled={disabled || busy || (!myReady && !validShape)}
+              onClick={toggleReady}
+              data-testid="ct-trade-ready"
             >
-              Gửi trả giá
+              {myReady ? "Huỷ đồng ý" : "✓ Đồng ý giao dịch"}
             </button>
           </div>
-        </div>
-      ) : (
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            className="ct-btn ct-btn-go"
-            disabled={!canAfford(offer.want)}
-            onClick={() =>
-              void perform({
-                type: "RESPOND_TRADE",
-                offerId: offer.id,
-                response: "ACCEPT",
-              })
-            }
-            data-testid="ct-accept"
-          >
-            Đồng ý
-          </button>
-          <button
-            type="button"
-            className="ct-btn"
-            onClick={() =>
-              void perform({
-                type: "RESPOND_TRADE",
-                offerId: offer.id,
-                response: "DECLINE",
-              })
-            }
-          >
-            Từ chối
-          </button>
-          <button
-            type="button"
-            className="ct-btn"
-            onClick={() => {
-              setCGive(offer.want);
-              setCWant(offer.give);
-              setCountering(true);
-            }}
-          >
-            Trả giá
-          </button>
-        </div>
-      )}
-    </section>
+        </footer>
+      </div>
+    </div>
   );
 }

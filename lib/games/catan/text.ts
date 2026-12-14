@@ -142,8 +142,13 @@ export const CATAN_ERRORS: Record<string, string> = {
   INVALID_TRADE: "Giao dịch phải có cả hai chiều và không đổi cùng loại.",
   INVALID_TRADE_RATE: "Sai tỉ lệ đổi với ngân hàng.",
   BANK_EMPTY: "Ngân hàng không còn đủ lá đó.",
-  TRADE_GONE: "Lời mời giao dịch đã hết hạn hoặc bị huỷ.",
-  NOT_YOUR_TRADE: "Lời mời này không dành cho bạn.",
+  TRADE_GONE: "Phiên giao dịch đã hết hạn hoặc bị đóng.",
+  NOT_YOUR_TRADE: "Phiên giao dịch này không dành cho bạn.",
+  TRADE_NOT_ALLOWED: "Chỉ được giao dịch với người đang đến lượt.",
+  TRADE_BUSY: "Đang có phiên giao dịch khác trên bàn.",
+  TRADE_CHANGED: "Đề nghị vừa thay đổi, hãy xem lại rồi bấm đồng ý.",
+  TRADE_NOT_OPEN: "Phiên giao dịch chưa được mở.",
+  INVALID_MESSAGE: "Tin nhắn không hợp lệ (tối đa 200 ký tự).",
   TRADE_NOT_ACCEPTED: "Người này chưa đồng ý giao dịch.",
   INVALID_RESPONSE: "Câu trả lời không hợp lệ.",
   WRONG_DISCARD_COUNT: "Số lá bỏ chưa đúng.",
@@ -154,7 +159,7 @@ export const CATAN_ERRORS: Record<string, string> = {
   GAME_OVER: "Ván đấu đã kết thúc.",
   INVALID_ACTION: "Hành động không hợp lệ.",
   INVALID_OPTIONS: "Tùy chọn không hợp lệ.",
-  INVALID_PLAYER_COUNT: " cần từ 2 đến 4 người chơi.",
+  INVALID_PLAYER_COUNT: "Catan cần từ 2 đến 4 người chơi.",
   VERSION_CONFLICT: "Trạng thái vừa thay đổi, đang đồng bộ lại.",
   HOST_ONLY: "Chỉ chủ phòng làm được việc này.",
 };
@@ -258,6 +263,10 @@ export function describeNotice(
       return `${nameOf(entry.thief as string)} lấy mất 1 ${resource} của bạn`;
     case "DEV_BOUGHT":
       return `Bạn mua được lá ${DEV_NAME[entry.card as DevCard] ?? ""}`;
+    case "TRADE_DECLINED":
+      return `${nameOf(entry.player as string)} đã từ chối lời mời giao dịch`;
+    case "TRADE_CLOSED":
+      return `${nameOf(entry.player as string)} đã đóng phiên giao dịch`;
     default:
       return entry.type;
   }

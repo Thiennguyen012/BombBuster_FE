@@ -2255,3 +2255,155 @@ button.ct-card:focus-visible {
     height: 20px;
   }
 }
+
+/* ---------- phiên giao dịch 2 người (§7.1) ---------- */
+.ct-offer.is-incoming {
+  border-color: #f2c14e;
+  box-shadow:
+    0 0 0 1px #f2c14e66,
+    0 12px 30px #000a;
+}
+.ct-offer.is-watch {
+  width: auto;
+  max-width: min(320px, calc(100% - 20px));
+  padding: 8px 12px;
+}
+.ct-trade-modal {
+  display: flex;
+  width: min(780px, calc(100vw - 24px));
+  max-height: calc(100dvh - 28px);
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid #2b4459;
+  border-radius: 18px;
+  background: #0d1a26;
+  color: #e6edf2;
+  box-shadow: 0 24px 60px #000c;
+}
+.ct-trade-body {
+  display: grid;
+  min-height: 0;
+  flex: 1;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  overflow-y: auto;
+  padding: 14px 18px;
+}
+.ct-trade-side {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 1.5px solid #22384c;
+  border-radius: 14px;
+  background: #102030;
+  transition: border-color 0.15s ease;
+}
+.ct-trade-side.is-ready {
+  border-color: #3fb950;
+  box-shadow: 0 0 0 1px #3fb95055;
+}
+.ct-trade-side-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ct-trade-side-head h3 {
+  font-size: 14px;
+  font-weight: 800;
+  color: #f2f6fa;
+}
+.ct-trade-pill {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #1a2d3f;
+  color: #9fb3c2;
+  font-size: 11px;
+  font-weight: 700;
+}
+.ct-trade-pill.is-ready {
+  background: #1c4c2c;
+  color: #7ee787;
+}
+.ct-trade-partner-cards {
+  display: flex;
+  min-height: 46px;
+  align-items: center;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #0b1622;
+}
+.ct-trade-chat {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: auto;
+}
+.ct-trade-chat-list {
+  display: flex;
+  height: 120px;
+  flex-direction: column;
+  gap: 6px;
+  overflow-y: auto;
+  padding: 8px 10px;
+  border: 1px solid #1e3345;
+  border-radius: 10px;
+  background: #09131d;
+}
+.ct-trade-msg {
+  display: flex;
+  flex-direction: column;
+  align-self: flex-start;
+  max-width: 85%;
+  padding: 5px 9px;
+  border-radius: 10px;
+  background: #182b3d;
+  font-size: 12px;
+  line-height: 1.35;
+}
+.ct-trade-msg.is-mine {
+  align-self: flex-end;
+  background: #243b2a;
+}
+.ct-trade-msg-who {
+  color: #8ea5b8;
+  font-size: 10px;
+  font-weight: 700;
+}
+.ct-trade-msg-text {
+  color: #eef3f7;
+  word-break: break-word;
+}
+.ct-trade-chat-form {
+  display: flex;
+  gap: 6px;
+}
+.ct-trade-chat-form input {
+  min-width: 0;
+  flex: 1;
+  padding: 6px 10px;
+  border: 1px solid #2b4459;
+  border-radius: 9px;
+  background: #09131d;
+  color: #e6edf2;
+  font-size: 13px;
+}
+.ct-trade-chat-form input:focus {
+  border-color: #f2c14e;
+  outline: none;
+}
+.ct-shop-go.is-cancel {
+  background: #2b3f52;
+  color: #e6edf2;
+}
+.ct-shop-go.is-cancel:hover:not(:disabled) {
+  background: #385168;
+}
+@media (max-width: 700px) {
+  .ct-trade-body {
+    grid-template-columns: 1fr;
+  }
+}

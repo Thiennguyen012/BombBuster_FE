@@ -339,7 +339,7 @@ describe("Catan board", () => {
   it("places a setup settlement on a legal corner", () => {
     const view = makeView({
       phase: "SETUP_SETTLEMENT",
-      legal: { discard: 0, respondTrade: false, setupVertices: ["V40"] },
+      legal: { discard: 0, tradeWith: [], setupVertices: ["V40"] },
     });
     setup(view);
     render(<CatanBoard />);
@@ -356,7 +356,7 @@ describe("Catan board", () => {
       phase: "DISCARD",
       turn: { ...base.turn, playerId: "p2" },
       pendingDiscards: { p1: 2 },
-      legal: { discard: 2, respondTrade: false },
+      legal: { discard: 2, tradeWith: [] },
     });
     setup(view);
     render(<CatanBoard />);
@@ -422,46 +422,118 @@ describe("Catan board", () => {
     expect(perform).toHaveBeenCalledWith({ type: "BUY_DEV_CARD" });
   });
 
-  it("lets another player accept or counter an open offer", () => {
-    const view = makeView({
-      you: "p2",
-      tradeOffer: {
-        id: "T1",
-        from: "p1",
-        to: null,
-        give: { BRICK: 1 },
-        want: { WOOL: 2 },
-        responses: {},
-        expiresAt: Date.now() + 60000,
-      },
-      me: {
-        hand: { BRICK: 0, WOOD: 0, WOOL: 3, WHEAT: 0, ORE: 1 },
-        devCards: [],
-        devBought: [],
-        ports: [],
-      },
-      legal: { discard: 0, respondTrade: true },
+  it("invites a player, accepts an invite, and negotiates in an open 2-player trade session", async () => {
+    // 1. Người đang tới lượt chọn người để mời giao dịch
+    setup(makeView());
+    const { unmount } = render(<CatanBoard />);
+    fireEvent.click(screen.getByTestId("ct-trade"));
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("ct-trade-invite-p2"));
     });
-    setup(view, "p2");
-    render(<CatanBoard />);
-    const panel = screen.getByTestId("ct-offer-incoming");
-    expect(panel).toHaveTextContent("Bình mời đổi");
-    fireEvent.click(within(panel).getByTestId("ct-accept"));
-    expect(perform).toHaveBeenCalledWith({
-      type: "RESPOND_TRADE",
-      offerId: "T1",
-      response: "ACCEPT",
+    expect(perform).toHaveBeenCalledWith({ type: "TRADE_REQUEST", to: "p2" });
+    unmount();
+
+    // 2. Bên được mời thấy lời mời và bấm Chấp nhận
+    setup(
+      makeView({
+        you: "p2",
+        trade: {
+          id: "T1",
+          from: "p1",
+          to: "p2",
+          status: "INVITED",
+          expiresAt: Date.now() + 60000,
+        },
+        legal: { discard: 0, tradeWith: [] },
+      }),
+      "p2",
+    );
+    const { unmount: unmountInvite } = render(<CatanBoard />);
+    const incoming = screen.getByTestId("ct-trade-incoming");
+    expect(incoming).toHaveTextContent("Bình mời bạn giao dịch");
+    await act(async () => {
+      fireEvent.click(within(incoming).getByTestId("ct-trade-accept"));
     });
-    // Trả giá: bên nhận đưa 1 Len thay vì 2; BE nhận theo phía người mời.
-    fireEvent.click(within(panel).getByText("Trả giá"));
-    fireEvent.click(within(panel).getAllByLabelText("Bớt Len")[0]);
-    fireEvent.click(within(panel).getByText("Gửi trả giá"));
     expect(perform).toHaveBeenLastCalledWith({
-      type: "RESPOND_TRADE",
-      offerId: "T1",
-      response: "COUNTER",
-      give: { BRICK: 1 },
-      want: { WOOL: 1 },
+      type: "TRADE_ANSWER",
+      tradeId: "T1",
+      accept: true,
+    });
+    unmountInvite();
+
+    // 3. Phiên đang mở: chỉnh bài đưa ra, nhắn chat riêng và bấm Đồng ý theo rev
+    setup(
+      makeView({
+        you: "p2",
+        trade: {
+          id: "T1",
+          from: "p1",
+          to: "p2",
+          status: "OPEN",
+          expiresAt: null,
+          fromCards: { BRICK: 1 },
+          toCards: { WOOL: 1 },
+          fromReady: true,
+          toReady: false,
+          rev: 4,
+          chat: [
+            {
+              seq: 1,
+              player: "p1",
+              text: "Đổi 1 Gạch lấy 1 Len nhé",
+              at: Date.now() - 2000,
+            },
+          ],
+        },
+        me: {
+          hand: { BRICK: 0, WOOD: 0, WOOL: 3, WHEAT: 0, ORE: 1 },
+          devCards: [],
+          devBought: [],
+          ports: [],
+        },
+        legal: { discard: 0, tradeWith: [] },
+      }),
+      "p2",
+    );
+    render(<CatanBoard />);
+    const session = screen.getByTestId("ct-trade-session");
+    expect(within(session).getByTestId("ct-trade-chat")).toHaveTextContent(
+      "Đổi 1 Gạch lấy 1 Len nhé",
+    );
+    // Đặt thêm 1 Len
+    await act(async () => {
+      fireEvent.click(
+        within(
+          within(session).getByTestId("ct-trade-my-picker"),
+        ).getByLabelText("Thêm Len"),
+      );
+    });
+    expect(perform).toHaveBeenLastCalledWith({
+      type: "TRADE_SET",
+      tradeId: "T1",
+      cards: { WOOL: 2 },
+    });
+    // Gửi tin nhắn riêng
+    fireEvent.change(within(session).getByTestId("ct-trade-chat-input"), {
+      target: { value: "Ok chốt luôn!" },
+    });
+    await act(async () => {
+      fireEvent.click(within(session).getByTestId("ct-trade-chat-send"));
+    });
+    expect(perform).toHaveBeenLastCalledWith({
+      type: "TRADE_CHAT",
+      tradeId: "T1",
+      text: "Ok chốt luôn!",
+    });
+    // Đồng ý giao dịch kèm rev
+    await act(async () => {
+      fireEvent.click(within(session).getByTestId("ct-trade-ready"));
+    });
+    expect(perform).toHaveBeenLastCalledWith({
+      type: "TRADE_READY",
+      tradeId: "T1",
+      ready: true,
+      rev: 4,
     });
   });
 
