@@ -90,9 +90,11 @@ describe("Catan board", () => {
     const cards = screen.getAllByTestId(/^ct-player-/);
     expect(cards[0]).toHaveAttribute("data-testid", "ct-player-p1");
     const p2 = base.players.find((p) => p.id === "p2")!;
-    expect(screen.getByTestId("ct-player-p2")).toHaveTextContent(
-      `${p2.handCount}lá TN`,
-    );
+    expect(
+      within(screen.getByTestId("ct-player-p2")).getByLabelText(
+        `${p2.handCount} Lá tài nguyên`,
+      ),
+    ).toHaveTextContent(String(p2.handCount));
   });
 
   it("builds a road by tapping a highlighted edge and confirming", () => {

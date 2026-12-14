@@ -88,6 +88,46 @@ function CostDots({ cards }: { cards: Cards }) {
 
 export { CostDots };
 
+type StatKind = "cards" | "dev" | "knight" | "route";
+
+/** Biểu tượng nhỏ cho 4 chỉ số trên thẻ người chơi. */
+function PlayerStatIcon({ kind }: { kind: StatKind }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width="15"
+      height="15"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {kind === "cards" && (
+        <>
+          <rect x="8" y="3" width="11" height="14" rx="2" />
+          <path d="M5 7v11a2 2 0 0 0 2 2h8" />
+        </>
+      )}
+      {kind === "dev" && (
+        <>
+          <rect x="5" y="3" width="14" height="18" rx="2.5" />
+          <path d="M12 8l1.1 2.3 2.5.4-1.8 1.8.4 2.5-2.2-1.2-2.2 1.2.4-2.5-1.8-1.8 2.5-.4z" />
+        </>
+      )}
+      {kind === "knight" && (
+        <>
+          <path d="M4.5 4.5L7.8 7.8" />
+          <path d="M12 5.5l5.5 2.2v4.3c0 3.7-2.4 6.4-5.5 7.7-3.1-1.3-5.5-4-5.5-7.7V7.7z" />
+          <path d="M15.6 15.6l3.9 3.9M15.6 18.8l3.2-3.2" />
+        </>
+      )}
+      {kind === "route" && <path d="M4 16l5-7 5.5 5.5L20 7" />}
+    </svg>
+  );
+}
+
 /** Thẻ người chơi ở cột trái: tên, trạng thái, điểm và 4 ô số liệu. */
 export function PlayerCard({
   player,
@@ -124,11 +164,11 @@ export function PlayerCard({
       : isTurn
         ? "Đang đến lượt"
         : "Đang chờ";
-  const stats: [number, string][] = [
-    [player.handCount, "lá TN"],
-    [player.devCount, "lá PT"],
-    [player.knightsPlayed, "hiệp sĩ"],
-    [player.routeLength, "đường"],
+  const stats: [StatKind, number, string][] = [
+    ["cards", player.handCount, "Lá tài nguyên"],
+    ["dev", player.devCount, "Lá phát triển"],
+    ["knight", player.knightsPlayed, "Hiệp sĩ"],
+    ["route", player.routeLength, "Đường"],
   ];
   return (
     <li
@@ -216,10 +256,14 @@ export function PlayerCard({
         </span>
       </div>
       <div className="ct-pcard-stats">
-        {stats.map(([value, label]) => (
-          <span key={label}>
+        {stats.map(([kind, value, label]) => (
+          <span
+            key={kind}
+            title={`${label}: ${value}`}
+            aria-label={`${value} ${label}`}
+          >
+            <PlayerStatIcon kind={kind} />
             <b>{value}</b>
-            {label}
           </span>
         ))}
       </div>

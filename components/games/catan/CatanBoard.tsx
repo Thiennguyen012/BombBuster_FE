@@ -25,6 +25,7 @@ import {
   PIECE_NAME,
   PORT_NAME,
   RESOURCES,
+  RESOURCE_NAME,
   cardTotal,
   catanError,
   describeCards,
@@ -32,6 +33,7 @@ import {
   describeNotice,
   playerColor,
 } from "../../../lib/games/catan/text";
+import { resourceCardImage } from "../../../lib/games/catan/assets";
 import {
   AlertBanner,
   ConfirmLeaveDialog,
@@ -965,28 +967,105 @@ function DiscardDialog({
 }) {
   const [cards, setCards] = useState<Cards>({});
   const total = cardTotal(cards);
+  const ready = total === need;
+
+  const step = (r: Resource, delta: number) => {
+    const have = hand[r] ?? 0;
+    const cur = cards[r] ?? 0;
+    const maxAllowed = Math.min(have, cur + Math.max(0, need - total));
+    const next = Math.max(0, Math.min(maxAllowed, cur + delta));
+    if (next === cur) return;
+    const updated: Cards = { ...cards };
+    if (next > 0) updated[r] = next;
+    else delete updated[r];
+    setCards(updated);
+  };
+
   return (
-    <GameModal title={`Bỏ ${need} lá`} tone="red">
-      <p>Ra 7 và bạn có hơn giới hạn. Chọn {need} lá trả về ngân hàng.</p>
-      <CardPicker
-        value={cards}
-        onChange={setCards}
-        max={hand}
-        limit={need}
-        testId="ct-discard-picker"
-      />
-      <div className="gu-actions">
-        <button
-          type="button"
-          className="gu-primary"
-          disabled={total !== need}
-          onClick={() => onSubmit(cards)}
-          data-testid="ct-discard-submit"
-        >
-          Bỏ {total}/{need} lá
-        </button>
+    <div
+      className="gu-overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Bỏ ${need} lá`}
+    >
+      <div className="ct-discard-modal" data-testid="ct-discard-modal">
+        <header className="ct-shop-head">
+          <div>
+            <h2>Bỏ {need} lá bài</h2>
+            <p>
+              Ra 7 và bạn đang cầm quá giới hạn. Chọn {need} lá trả về ngân
+              hàng.
+            </p>
+          </div>
+          <span className={`ct-trade-pill ${ready ? "is-ready" : ""}`}>
+            {total}/{need} lá
+          </span>
+        </header>
+
+        <div className="ct-discard-body">
+          <div className="ct-trade-cards" data-testid="ct-discard-picker">
+            {RESOURCES.map((r) => {
+              const have = hand[r] ?? 0;
+              const qty = cards[r] ?? 0;
+              return (
+                <div
+                  key={r}
+                  className={`ct-trade-card is-pick ${qty > 0 ? "is-on" : ""} ${have === 0 ? "is-empty" : ""}`}
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element -- ảnh lá tài nguyên tĩnh */}
+                  <img
+                    src={resourceCardImage(r)}
+                    alt=""
+                    aria-hidden="true"
+                    className="ct-shop-card-img"
+                  />
+                  <button
+                    type="button"
+                    className="ct-trade-card-step is-minus"
+                    disabled={qty <= 0}
+                    onClick={() => step(r, -1)}
+                    aria-label={`Bớt ${RESOURCE_NAME[r]}`}
+                  >
+                    −
+                  </button>
+                  <button
+                    type="button"
+                    className="ct-trade-card-step is-plus"
+                    disabled={qty >= have || total >= need}
+                    onClick={() => step(r, 1)}
+                    aria-label={`Thêm ${RESOURCE_NAME[r]}`}
+                  >
+                    +
+                  </button>
+                  {qty > 0 && <span className="ct-trade-card-qty">×{qty}</span>}
+                  <span className="ct-shop-tile-info">
+                    <b>{RESOURCE_NAME[r]}</b>
+                    <small>có {have}</small>
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        <footer className="ct-shop-foot">
+          <p>
+            {ready
+              ? `Đã chọn đủ ${need} lá — nhấn xác nhận để bỏ.`
+              : `Còn cần chọn thêm ${need - total} lá.`}
+          </p>
+          <button
+            type="button"
+            className="ct-shop-go is-danger"
+            disabled={!ready}
+            onClick={() => onSubmit(cards)}
+            data-testid="ct-discard-submit"
+          >
+            Bỏ {total}/{need} lá
+          </button>
+        </footer>
       </div>
-    </GameModal>
+    </div>
   );
 }
 

@@ -138,14 +138,19 @@
 }
 .ct-pcard-stats span {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  padding: 4px 0;
+  justify-content: center;
+  gap: 4px;
+  padding: 5px 2px;
+  border: 1px solid #1e3144;
   border-radius: 7px;
   background: #0b1520;
-  color: #7f93a3;
-  font-size: 10px;
-  line-height: 1.2;
+  color: #e6edf2;
+  line-height: 1;
+}
+.ct-pcard-stats svg {
+  flex: none;
+  color: #dce7f0;
 }
 .ct-pcard-stats b {
   color: #e6edf2;
@@ -907,8 +912,12 @@
     height: 16px;
   }
   .ct-pcard-stats span {
-    padding: 1px 0;
-    font-size: 0;
+    gap: 2px;
+    padding: 2px 1px;
+  }
+  .ct-pcard-stats svg {
+    width: 11px;
+    height: 11px;
   }
   .ct-pcard-stats b {
     font-size: 10px;
@@ -2878,29 +2887,60 @@ button.ct-card:focus-visible {
   }
 }
 
+/* ---------- hộp bỏ bài khi ra 7 ---------- */
+.ct-discard-modal {
+  display: flex;
+  width: min(740px, calc(100vw - 24px));
+  max-height: calc(100dvh - 28px);
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid #22364a;
+  border-radius: 18px;
+  background: #0f1a25;
+  color: #e6edf2;
+  box-shadow: 0 24px 60px #000c;
+}
+.ct-discard-body {
+  padding: 16px 20px;
+  overflow-y: auto;
+}
+.ct-shop-go.is-danger {
+  background: #d9443f;
+  color: #fff;
+}
+.ct-shop-go.is-danger:hover:not(:disabled) {
+  background: #e5534b;
+}
+
 /* ---------- Thanh cuộn: cùng kiểu với chat / soundboard (voice.css) ---------- */
 .ct-table,
 .ct-shop,
-.ct-trade-modal {
+.ct-trade-modal,
+.ct-discard-modal {
   scrollbar-width: thin;
   scrollbar-color: #426174 #0a1721;
 }
-:is(.ct-table, .ct-shop, .ct-trade-modal) ::-webkit-scrollbar {
+:is(.ct-table, .ct-shop, .ct-trade-modal, .ct-discard-modal)
+  ::-webkit-scrollbar {
   width: 7px;
   height: 7px;
 }
-:is(.ct-table, .ct-shop, .ct-trade-modal) ::-webkit-scrollbar-track {
+:is(.ct-table, .ct-shop, .ct-trade-modal, .ct-discard-modal)
+  ::-webkit-scrollbar-track {
   border-radius: 8px;
   background: #0a1721;
 }
-:is(.ct-table, .ct-shop, .ct-trade-modal) ::-webkit-scrollbar-thumb {
+:is(.ct-table, .ct-shop, .ct-trade-modal, .ct-discard-modal)
+  ::-webkit-scrollbar-thumb {
   border: 2px solid #0a1721;
   border-radius: 8px;
   background: #426174;
 }
-:is(.ct-table, .ct-shop, .ct-trade-modal) ::-webkit-scrollbar-thumb:hover {
+:is(.ct-table, .ct-shop, .ct-trade-modal, .ct-discard-modal)
+  ::-webkit-scrollbar-thumb:hover {
   background: #68889b;
 }
-:is(.ct-table, .ct-shop, .ct-trade-modal) ::-webkit-scrollbar-button {
+:is(.ct-table, .ct-shop, .ct-trade-modal, .ct-discard-modal)
+  ::-webkit-scrollbar-button {
   display: none;
 }

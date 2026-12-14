@@ -46,6 +46,22 @@ function scenario(name: string): CatanView {
             .slice(0, 20),
         },
       };
+    case "discard":
+      return {
+        ...base,
+        phase: "DISCARD",
+        turn: { ...base.turn, dice: [3, 4] },
+        me: base.me
+          ? {
+              ...base.me,
+              hand: { BRICK: 2, WOOD: 3, WOOL: 2, WHEAT: 2, ORE: 0 },
+            }
+          : base.me,
+        legal: {
+          discard: 4,
+          tradeWith: [],
+        },
+      };
     case "robber":
       return {
         ...base,
