@@ -92,10 +92,10 @@ export const PLAYER_COLORS = ["#D7263D", "#2D7DD2", "#F2EEE8", "#F28C28"];
 export const playerColor = (seat: number) =>
   PLAYER_COLORS[seat % PLAYER_COLORS.length];
 
-/** Tên cảng dễ hiểu: "Cảng đổi 2 Lúa : 1 tài nguyên bất kì" / "Cảng đổi 3 lá cùng loại : 1 tài nguyên bất kì". */
+/** Tên cảng dễ hiểu: "Cảng đổi 2 Lúa : 1 tài nguyên bất kì" / "Cảng đổi 3 tài nguyên cùng loại : 1 tài nguyên bất kì". */
 export const PORT_NAME = (type: string): string => {
   if (type === "GENERIC_3_1")
-    return "Cảng đổi 3 lá cùng loại : 1 tài nguyên bất kì";
+    return "Cảng đổi 3 tài nguyên cùng loại : 1 tài nguyên bất kì";
   const resource = type.replace("_2_1", "") as Resource;
   return `Cảng đổi 2 ${RESOURCE_NAME[resource] ?? ""} : 1 tài nguyên bất kì`;
 };
