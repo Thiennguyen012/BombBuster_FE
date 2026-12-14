@@ -2912,6 +2912,41 @@ button.ct-card:focus-visible {
   background: #e5534b;
 }
 
+/* ---------- nút & hộp xem bảng công thức ---------- */
+.ct-costs-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.ct-costs-modal {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  max-width: calc(100vw - 24px);
+  max-height: calc(100dvh - 28px);
+}
+.ct-costs-close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 2;
+  background: #0d1a26e6;
+  box-shadow: 0 4px 12px #000a;
+}
+.ct-costs-img {
+  display: block;
+  max-width: min(440px, calc(100vw - 28px));
+  max-height: calc(100dvh - 36px);
+  width: auto;
+  height: auto;
+  border: 2px solid #2b4459;
+  border-radius: 14px;
+  box-shadow: 0 24px 60px #000d;
+  object-fit: contain;
+}
+
 /* ---------- Thanh cuộn: cùng kiểu với chat / soundboard (voice.css) ---------- */
 .ct-table,
 .ct-shop,

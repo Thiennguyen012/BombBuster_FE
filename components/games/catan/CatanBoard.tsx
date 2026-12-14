@@ -33,7 +33,10 @@ import {
   describeNotice,
   playerColor,
 } from "../../../lib/games/catan/text";
-import { resourceCardImage } from "../../../lib/games/catan/assets";
+import {
+  SPECIAL_CARD_IMAGE,
+  resourceCardImage,
+} from "../../../lib/games/catan/assets";
 import {
   AlertBanner,
   ConfirmLeaveDialog,
@@ -46,13 +49,7 @@ import HexMap, {
   type MapTargets,
   type PendingBuild,
 } from "./HexMap";
-import {
-  AwardsGroup,
-  CostDots,
-  DevPlayedPanel,
-  HandPanel,
-  PlayerCard,
-} from "./Panels";
+import { AwardsGroup, DevPlayedPanel, HandPanel, PlayerCard } from "./Panels";
 import CatanRules from "./CatanRules";
 import { TradeBanner, TradeInviteModal, TradeSessionModal } from "./Trade";
 import { BankShop } from "./BankShop";
@@ -176,6 +173,7 @@ function Table({
   } | null>(null);
   const closeShop = useCallback(() => setShop(null), []);
   const [devPick, setDevPick] = useState<"INVENTION" | "MONOPOLY" | null>(null);
+  const [showCosts, setShowCosts] = useState(false);
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [resultsClosed, setResultsClosed] = useState(false);
 
@@ -270,6 +268,15 @@ function Table({
         : targets.vertices?.includes(pending.id))
       ? pending
       : null;
+
+  useEffect(() => {
+    if (!showCosts) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setShowCosts(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [showCosts]);
 
   useEffect(() => {
     if (!pending) return;
@@ -665,31 +672,29 @@ function Table({
           </button>
           {/* Cuối cột phải: hành động */}
           <section className="ct-panel ct-actions" aria-label="Hành động">
-            <div className="ct-build">
-              {(["ROAD", "SETTLEMENT", "CITY"] as const).map((piece) => (
-                <span
-                  key={piece}
-                  className={`ct-price ${canBuild && build?.[piece] ? "is-ok" : ""}`}
-                  title={`${PIECE_NAME[piece]}: ${describeCards(COST[piece])}`}
-                  data-testid={`ct-price-${piece}`}
-                >
-                  <span>{piece === "CITY" ? "T.phố" : PIECE_NAME[piece]}</span>
-                  <CostDots cards={COST[piece]} />
-                </span>
-              ))}
+            <div className="ct-trade-row">
               <button
                 type="button"
-                className="ct-btn ct-build-btn"
-                disabled={!canAct || paused || !build?.DEV_CARD}
-                onClick={() => act({ type: "BUY_DEV_CARD" })}
-                data-testid="ct-buy-dev"
-                title={`${PIECE_NAME.DEV_CARD}: ${describeCards(COST.DEV_CARD)}`}
+                className="ct-btn ct-costs-btn"
+                onClick={() => setShowCosts(true)}
+                data-testid="ct-building-costs-btn"
               >
-                <span>Mua lá</span>
-                <CostDots cards={COST.DEV_CARD} />
+                <svg
+                  viewBox="0 0 24 24"
+                  width="15"
+                  height="15"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                  <path d="M14 2v6h6M8 13h8M8 17h6M8 9h2" />
+                </svg>
+                Bảng công thức
               </button>
-            </div>
-            <div className="ct-trade-row">
               <button
                 type="button"
                 className="ct-btn"
@@ -853,6 +858,35 @@ function Table({
           perform={perform}
           disabled={paused}
         />
+      )}
+
+      {showCosts && (
+        <div
+          className="gu-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Bảng công thức xây dựng"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setShowCosts(false);
+          }}
+        >
+          <div className="ct-costs-modal" data-testid="ct-building-costs-modal">
+            <button
+              type="button"
+              className="ct-shop-close ct-costs-close"
+              onClick={() => setShowCosts(false)}
+              aria-label="Đóng bảng công thức"
+            >
+              ×
+            </button>
+            {/* eslint-disable-next-line @next/next/no-img-element -- ảnh thẻ bảng công thức tĩnh */}
+            <img
+              src={SPECIAL_CARD_IMAGE.BUILDING_COSTS}
+              alt="Bảng công thức xây dựng Catan"
+              className="ct-costs-img"
+            />
+          </div>
+        </div>
       )}
 
       {shop && !view.finished && (
