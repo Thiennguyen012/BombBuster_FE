@@ -17,6 +17,8 @@ function scenario(name: string): CatanView {
     phaseDeadline: now + 45000,
   };
   // Vài lần chơi lá phát triển để xem khung "Lá phát triển đã chơi".
+  // Danh hiệu mẫu để xem icon trên thẻ người chơi.
+  base.awards = { longestRoute: "p2", largestArmy: "p3" };
   base.log = [
     ...base.log,
     { seq: 9001, type: "PLAY_DEV", player: "p2", card: "KNIGHT" },

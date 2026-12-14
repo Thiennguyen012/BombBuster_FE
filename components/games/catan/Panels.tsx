@@ -184,6 +184,30 @@ export function PlayerCard({
           </span>
           <span className="ct-pcard-status">{status}</span>
         </span>
+        {(longestRoute || largestArmy) && (
+          <span className="ct-pcard-awards">
+            {longestRoute && (
+              <span
+                title="Đường dài nhất (+2 điểm)"
+                aria-label="Đường dài nhất"
+                role="img"
+                data-testid={`ct-pcard-award-ROUTE-${player.id}`}
+              >
+                <AwardBadge kind="ROUTE" size={26} />
+              </span>
+            )}
+            {largestArmy && (
+              <span
+                title="Đạo quân mạnh nhất (+2 điểm)"
+                aria-label="Đạo quân mạnh nhất"
+                role="img"
+                data-testid={`ct-pcard-award-ARMY-${player.id}`}
+              >
+                <AwardBadge kind="ARMY" size={26} />
+              </span>
+            )}
+          </span>
+        )}
         <span className="ct-pcard-vp">
           <b data-testid={`ct-vp-${player.id}`}>
             {player.vp ?? player.publicVP}
@@ -212,12 +236,6 @@ export function PlayerCard({
               <ResourceGlyph resource={r} size={12} />
             </span>
           ))}
-        </div>
-      )}
-      {(longestRoute || largestArmy) && (
-        <div className="ct-pcard-badges">
-          {largestArmy && <span>Đạo quân mạnh nhất</span>}
-          {longestRoute && <span>Đường dài nhất</span>}
         </div>
       )}
     </li>

@@ -50,8 +50,12 @@
   flex-direction: column;
   gap: 8px;
   /* nằm trong nền bản đồ, chừa nút cài đặt ở góc trên trái */
-  padding: 58px 0 10px 10px;
+  /* Lề phải 96px (bù margin âm) là chỗ cho chip "+n" bay ra ngoài cạnh phải thẻ; vùng đó không nhận click
+     để bản đồ bên dưới vẫn bấm được. */
+  margin-right: -96px;
+  padding: 58px 96px 10px 10px;
   overflow-y: auto;
+  pointer-events: none;
   scrollbar-width: thin;
 }
 .ct-pcard {
@@ -63,6 +67,7 @@
   border: 1px solid var(--ct-line);
   border-radius: 14px;
   background: var(--ct-panel);
+  pointer-events: auto;
 }
 .ct-pcard.is-turn {
   border-color: var(--ct-accent);
@@ -147,19 +152,19 @@
   font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
-.ct-pcard-badges {
+.ct-pcard-awards {
   display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 2px;
 }
-.ct-pcard-badges span {
-  padding: 1px 8px;
-  border: 1px solid #b8891f;
-  border-radius: 999px;
-  background: #3a2c0c;
-  color: var(--ct-accent);
-  font-size: 10px;
-  font-weight: 700;
+.ct-pcard-awards > span {
+  display: block;
+  line-height: 0;
+  filter: drop-shadow(0 2px 3px #0008);
+}
+.ct-pcard-awards svg {
+  display: block;
 }
 
 /* ---------- cột phải: xúc xắc, ngân hàng, danh hiệu, nhật ký ---------- */
@@ -869,7 +874,8 @@
   }
   .ct-col-players {
     gap: 4px;
-    padding: 44px 0 6px 6px;
+    margin-right: -64px;
+    padding: 44px 64px 6px 6px;
   }
   .ct-map {
     padding-left: 138px;
@@ -893,9 +899,12 @@
   .ct-pcard-vp b {
     font-size: 15px;
   }
-  .ct-pcard-vp small,
-  .ct-pcard-badges {
+  .ct-pcard-vp small {
     display: none;
+  }
+  .ct-pcard-awards svg {
+    width: 16px;
+    height: 16px;
   }
   .ct-pcard-stats span {
     padding: 1px 0;
@@ -2069,13 +2078,12 @@ button.ct-card:focus-visible {
 /* ---------- chia tài nguyên: "+n" trên thẻ người chơi ---------- */
 .ct-pgain {
   position: absolute;
-  right: 8px;
-  bottom: 8px;
-  left: 8px;
+  top: 6px;
+  left: calc(100% + 6px);
   z-index: 2;
   display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
+  flex-direction: column;
+  align-items: flex-start;
   gap: 4px;
   pointer-events: none;
   animation: ct-pgain 3s ease-out forwards;
@@ -2116,9 +2124,9 @@ button.ct-card:focus-visible {
 }
 @media (orientation: landscape) and (max-height: 540px) {
   .ct-pgain {
-    right: 4px;
-    bottom: 4px;
-    left: 4px;
+    top: 2px;
+    left: calc(100% + 4px);
+    gap: 2px;
   }
   .ct-pgain-chip {
     padding: 1px 5px;
