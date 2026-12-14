@@ -2753,9 +2753,8 @@ button.ct-card:focus-visible {
   flex: 1;
   align-items: center;
   gap: 10px;
-  padding: 6px;
+  padding: 6px 8px;
   border: 1px solid #2b4459;
-  border-left: 4px solid var(--pc, #567);
   border-radius: 10px;
   background: #0d1923;
   text-align: left;
@@ -2764,10 +2763,9 @@ button.ct-card:focus-visible {
 }
 .ct-devplayed-latest:hover {
   border-color: #f2c14e;
-  border-left-color: var(--pc, #567);
 }
 .ct-devplayed-img {
-  width: 40px;
+  width: 58px;
   flex-shrink: 0;
   aspect-ratio: 2 / 3;
   border-radius: 5px;
@@ -2790,7 +2788,7 @@ button.ct-card:focus-visible {
 }
 .ct-devplayed-text b {
   color: #f4f1e8;
-  font-size: 14px;
+  font-size: 15px;
 }
 .ct-devplayed-text small {
   color: #9fb3c4;
@@ -2808,9 +2806,9 @@ button.ct-card:focus-visible {
 }
 .ct-devplayed-mini {
   display: block;
-  width: 22px;
+  width: 27px;
   overflow: hidden;
-  border: 2px solid var(--pc, #567);
+  border: 1px solid #2b4459;
   border-radius: 5px;
   aspect-ratio: 2 / 3;
   transition: transform 120ms ease;
@@ -2848,9 +2846,6 @@ button.ct-card:focus-visible {
   }
   .ct-devplayed-img {
     display: none;
-  }
-  .ct-devplayed-latest {
-    border-left-width: 3px;
   }
   .ct-devplayed-text {
     flex-direction: row;
