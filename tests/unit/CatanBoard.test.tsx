@@ -699,6 +699,29 @@ describe("Catan module", () => {
     expect([2, 6, 8, 12].map(pips)).toEqual([1, 5, 5, 1]);
   });
 
+  it("tells bank trades apart from port trades in the log", () => {
+    const nameOf = (id: string | null | undefined) => (id ? `#${id}` : "?");
+    const trade = (give: object, want: object, rates?: object) =>
+      describeLog(
+        { seq: 1, type: "TRADE_BANK", player: "p1", give, want, rates },
+        nameOf,
+      );
+    expect(trade({ WOOL: 4 }, { WOOD: 1 }, { WOOL: 4 })).toBe(
+      "#p1 đổi 4 Len lấy 1 Gỗ với ngân hàng",
+    );
+    expect(trade({ WOOL: 3 }, { WOOD: 1 }, { WOOL: 3 })).toBe(
+      "#p1 đổi 3 Len lấy 1 Gỗ qua cảng 3:1",
+    );
+    expect(trade({ ORE: 2 }, { WHEAT: 1 }, { ORE: 2 })).toBe(
+      "#p1 đổi 2 Quặng lấy 1 Lúa qua cảng 2:1 Quặng",
+    );
+    // Log cũ chưa có rates: suy ra từ số lá
+    expect(trade({ WOOL: 3 }, { WOOD: 1 })).toContain("qua cảng 3:1");
+    expect(
+      trade({ ORE: 2, BRICK: 4 }, { WHEAT: 2 }, { ORE: 2, BRICK: 4 }),
+    ).toContain("qua cảng 2:1 Quặng và ngân hàng");
+  });
+
   it("shows room options to the host", () => {
     useGameStore.setState({
       isHost: true,

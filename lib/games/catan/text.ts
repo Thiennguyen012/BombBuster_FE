@@ -172,6 +172,38 @@ export function catanError(codeOrMessage: string | null): string | null {
 const asCards = (value: unknown): Cards =>
   value && typeof value === "object" ? (value as Cards) : {};
 
+/**
+ * Đổi với ngân hàng hay qua cảng: theo tỉ lệ log ghi lại (`rates`: 4 = ngân hàng, 3 = cảng 3:1,
+ * 2 = cảng 2:1 của loại đó). Log cũ không có `rates` thì suy ra khi chỉ đưa 1 loại (số lá đưa / số lá nhận).
+ */
+function bankTradeVia(entry: CatanLogEntry): string {
+  const give = asCards(entry.give);
+  let rates = (entry.rates ?? null) as Partial<Record<Resource, number>> | null;
+  if (!rates) {
+    const types = RESOURCES.filter((r) => (give[r] ?? 0) > 0);
+    const got = cardTotal(asCards(entry.want));
+    if (types.length === 1 && got > 0) {
+      rates = { [types[0]]: (give[types[0]] ?? 0) / got };
+    }
+  }
+  const used = RESOURCES.filter((r) => rates?.[r] !== undefined).map((r) => ({
+    resource: r,
+    rate: rates?.[r] as number,
+  }));
+  if (!used.length || used.every((u) => u.rate >= 4)) return "với ngân hàng";
+  const ports = [
+    ...new Set(
+      used
+        .filter((u) => u.rate < 4)
+        .map((u) =>
+          u.rate <= 2 ? `cảng 2:1 ${RESOURCE_NAME[u.resource]}` : "cảng 3:1",
+        ),
+    ),
+  ];
+  const viaBank = used.some((u) => u.rate >= 4) ? " và ngân hàng" : "";
+  return `qua ${ports.join(", ")}${viaBank}`;
+}
+
 /** Diễn giải một dòng log công khai. */
 export function describeLog(
   entry: CatanLogEntry,
@@ -225,7 +257,7 @@ export function describeLog(
       return `${who} chơi ${card}`;
     }
     case "TRADE_BANK":
-      return `${who} đổi ${describeCards(asCards(entry.give))} lấy ${describeCards(asCards(entry.want))} với ngân hàng`;
+      return `${who} đổi ${describeCards(asCards(entry.give))} lấy ${describeCards(asCards(entry.want))} ${bankTradeVia(entry)}`;
     case "OFFER":
       return `${who} mời đổi ${describeCards(asCards(entry.give))} lấy ${describeCards(asCards(entry.want))}${entry.to ? ` với ${nameOf(entry.to as string)}` : ""}`;
     case "TRADE":
