@@ -2769,10 +2769,10 @@ button.ct-card:focus-visible {
   min-width: 0;
   flex: 1;
   align-items: center;
-  gap: 10px;
-  padding: 6px 8px;
+  gap: 12px;
+  padding: 8px 10px;
   border: 1px solid #2b4459;
-  border-radius: 10px;
+  border-radius: 12px;
   background: #0d1923;
   text-align: left;
   animation: ct-devplayed-in 420ms ease-out;
@@ -2782,51 +2782,52 @@ button.ct-card:focus-visible {
   border-color: #f2c14e;
 }
 .ct-devplayed-img {
-  width: 58px;
+  width: 92px;
   flex-shrink: 0;
   aspect-ratio: 2 / 3;
-  border-radius: 5px;
+  border-radius: 7px;
   object-fit: cover;
-  box-shadow: 0 2px 6px #0008;
+  box-shadow: 0 4px 10px #0009;
 }
 .ct-devplayed-text {
   display: flex;
   min-width: 0;
   flex-direction: column;
+  gap: 2px;
   line-height: 1.25;
 }
 .ct-devplayed-who {
   overflow: hidden;
   color: var(--pc, #9fb3c4);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .ct-devplayed-text b {
   color: #f4f1e8;
-  font-size: 15px;
+  font-size: 16px;
 }
 .ct-devplayed-text small {
   color: #9fb3c4;
-  font-size: 11px;
+  font-size: 12px;
 }
 .ct-devplayed-strip {
   display: grid;
   grid-auto-flow: column;
   grid-template-rows: repeat(2, auto);
   align-content: center;
-  gap: 4px;
+  gap: 5px;
 }
 .ct-devplayed-strip li:nth-child(n + 5) {
   display: none;
 }
 .ct-devplayed-mini {
   display: block;
-  width: 27px;
+  width: 44px;
   overflow: hidden;
   border: 1px solid #2b4459;
-  border-radius: 5px;
+  border-radius: 6px;
   aspect-ratio: 2 / 3;
   transition: transform 120ms ease;
 }
@@ -2913,11 +2914,39 @@ button.ct-card:focus-visible {
 }
 
 /* ---------- nút & hộp xem bảng công thức ---------- */
-.ct-costs-btn {
-  display: inline-flex;
+.ct-action-bar {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.ct-action-btn {
+  display: flex;
+  min-width: 0;
+  min-height: 52px;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 4px;
+  padding: 6px 4px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+.ct-action-btn svg {
+  flex: none;
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  .ct-action-btn {
+    min-height: 32px;
+    gap: 2px;
+    padding: 3px 2px;
+    font-size: 9px;
+  }
+  .ct-action-btn svg {
+    width: 13px;
+    height: 13px;
+  }
 }
 .ct-costs-modal {
   position: relative;

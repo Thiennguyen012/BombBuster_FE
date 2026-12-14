@@ -677,19 +677,20 @@ function Table({
               </svg>
             </span>
           </button>
-          {/* Cuối cột phải: hành động */}
+          {/* Cuối cột phải: 3 nút hành động trên 1 hàng */}
           <section className="ct-panel ct-actions" aria-label="Hành động">
-            <div className="ct-trade-row">
+            <div className="ct-action-bar">
               <button
                 type="button"
-                className="ct-btn ct-costs-btn"
+                className="ct-btn ct-action-btn"
                 onClick={() => setShowCosts(true)}
+                title="Bảng công thức xây dựng"
                 data-testid="ct-building-costs-btn"
               >
                 <svg
                   viewBox="0 0 24 24"
-                  width="15"
-                  height="15"
+                  width="18"
+                  height="18"
                   fill="none"
                   stroke="currentColor"
                   strokeWidth="2"
@@ -700,11 +701,11 @@ function Table({
                   <path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z" />
                   <path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z" />
                 </svg>
-                Bảng công thức
+                <span>Công thức</span>
               </button>
               <button
                 type="button"
-                className="ct-btn"
+                className="ct-btn ct-action-btn"
                 disabled={!canTradeWithPlayer}
                 onClick={() => {
                   if (tradeWith.length === 1) {
@@ -713,30 +714,75 @@ function Table({
                     setTrading(true);
                   }
                 }}
+                title="Giao dịch với người chơi khác"
                 data-testid="ct-trade"
               >
-                Giao dịch người chơi
+                <svg
+                  viewBox="0 0 24 24"
+                  width="18"
+                  height="18"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M4 8h14l-3.5-3.5" />
+                  <path d="M20 16H6l3.5 3.5" />
+                </svg>
+                <span>Giao dịch</span>
               </button>
+              {view.phase === "ROAD_BUILDING" && myTurn ? (
+                <button
+                  type="button"
+                  className="ct-btn ct-btn-go ct-action-btn"
+                  onClick={() => act({ type: "FINISH_ROAD_BUILDING" })}
+                  title="Dừng xây đường miễn phí"
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    width="18"
+                    height="18"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M5 13l4 4L19 7" />
+                  </svg>
+                  <span>Dừng xây</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="ct-btn ct-btn-go ct-action-btn"
+                  disabled={!canAct || paused}
+                  onClick={() => act({ type: "END_TURN" })}
+                  title="Kết thúc lượt"
+                  data-testid="ct-end-turn"
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    width="18"
+                    height="18"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M4 12h11" />
+                    <path d="M11 7l5 5-5 5" />
+                    <path d="M20 6v12" />
+                  </svg>
+                  <span>Hết lượt</span>
+                </button>
+              )}
             </div>
-            {view.phase === "ROAD_BUILDING" && myTurn ? (
-              <button
-                type="button"
-                className="ct-btn ct-btn-go ct-btn-block ct-btn-lg"
-                onClick={() => act({ type: "FINISH_ROAD_BUILDING" })}
-              >
-                Dừng xây
-              </button>
-            ) : (
-              <button
-                type="button"
-                className="ct-btn ct-btn-go ct-btn-block ct-btn-lg"
-                disabled={!canAct || paused}
-                onClick={() => act({ type: "END_TURN" })}
-                data-testid="ct-end-turn"
-              >
-                Kết thúc lượt
-              </button>
-            )}
           </section>
         </div>
 
