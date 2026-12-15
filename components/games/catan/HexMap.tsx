@@ -59,6 +59,8 @@ type Props = {
   quietTargets?: boolean;
   /** Ô vừa ra số (sáng lên một nhịp). */
   litNumber?: number | null;
+  /** Công trình xây trong lượt hiện tại (góc / cạnh): có quầng sáng để dễ nhận ra. */
+  fresh?: { vertices: Set<string>; edges: Set<string> };
 };
 
 const corner = (cx: number, cy: number, r: number, i: number) => {
@@ -133,6 +135,7 @@ export default function HexMap({
   quietTargets = false,
   onPort,
   litNumber,
+  fresh,
 }: Props) {
   const {
     ref: mapRef,
@@ -400,12 +403,14 @@ export default function HexMap({
           const mx = ((a.x + b.x) / 2) * S;
           const my = ((a.y + b.y) / 2) * S;
           const angle = (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI;
+          const isFresh = !!fresh?.edges.has(edgeId);
           return (
             <g
               key={edgeId}
               data-testid={`ct-road-${edgeId}`}
+              data-fresh={isFresh || undefined}
               transform={`translate(${mx.toFixed(1)} ${my.toFixed(1)}) rotate(${angle.toFixed(1)})`}
-              className="ct-road"
+              className={`ct-road ${isFresh ? "is-fresh" : ""}`}
             >
               <image
                 href={pieceImage(setOf(owner), "ROAD")}
@@ -461,15 +466,19 @@ export default function HexMap({
         {Object.entries(view.buildings).map(([vertexId, building]) => {
           const v = vertex[vertexId];
           if (!v) return null;
+          const isFresh = !!fresh?.vertices.has(vertexId);
           return (
             <g
               key={vertexId}
               transform={`translate(${v.x * S} ${v.y * S})`}
               data-testid={`ct-building-${vertexId}`}
               data-type={building.type}
+              data-fresh={isFresh || undefined}
+              className={isFresh ? "is-fresh" : undefined}
             >
               {building.type === "CITY" ? (
                 <image
+                  key="CITY"
                   href={pieceImage(setOf(building.owner), "CITY")}
                   x="-19"
                   y="-14"
@@ -479,6 +488,7 @@ export default function HexMap({
                 />
               ) : (
                 <image
+                  key="SETTLEMENT"
                   href={pieceImage(setOf(building.owner), "SETTLEMENT")}
                   x="-13"
                   y="-14"

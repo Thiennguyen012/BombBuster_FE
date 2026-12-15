@@ -208,6 +208,19 @@ function Table({
     [...view.log]
       .reverse()
       .find((e) => e.type === "TURN" || e.type === "PAIRED_TURN")?.seq ?? 0;
+  // Công trình xây trong lượt (pha) hiện tại: mục BUILD sau mục TURN / PAIRED_TURN gần nhất.
+  const fresh = useMemo(() => {
+    const vertices = new Set<string>();
+    const edges = new Set<string>();
+    if (view.finished) return { vertices, edges };
+    for (const e of view.log) {
+      if (e.type !== "BUILD" || e.seq <= lastTurnSeq) continue;
+      const at = String(e.at ?? "");
+      if (e.piece === "ROAD") edges.add(at);
+      else vertices.add(at);
+    }
+    return { vertices, edges };
+  }, [view.log, view.finished, lastTurnSeq]);
   const turnKey = `${roomCode}:${inSetup ? `s${view.setup.index}` : lastTurnSeq}`;
   useEffect(() => {
     if (!myTurn || paused || view.phase === "ROLL_ORDER") {
@@ -637,6 +650,7 @@ function Table({
             quietTargets={actionPhase}
             onPort={view.me ? onPort : undefined}
             litNumber={lit}
+            fresh={fresh}
           />
           {view.phase === "ROLL_ORDER" && view.orderRoll ? (
             <div

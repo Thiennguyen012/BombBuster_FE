@@ -700,6 +700,32 @@ describe("Catan board", () => {
     });
   });
 
+  it("marks pieces built during the current turn", () => {
+    const view = makeView();
+    view.log = [
+      ...view.log,
+      { seq: 9100, type: "BUILD", player: "p1", piece: "ROAD", at: "E22" },
+      {
+        seq: 9101,
+        type: "BUILD",
+        player: "p1",
+        piece: "SETTLEMENT",
+        at: "V20",
+      },
+    ];
+    setup(view);
+    const { unmount } = render(<CatanBoard />);
+    expect(screen.getByTestId("ct-road-E22")).toHaveAttribute("data-fresh");
+    expect(screen.getByTestId("ct-building-V20")).toHaveAttribute("data-fresh");
+    expect(screen.getByTestId("ct-road-E21")).not.toHaveAttribute("data-fresh");
+    unmount();
+    // Sang lượt mới thì hết đánh dấu.
+    view.log = [...view.log, { seq: 9102, type: "TURN", player: "p2" }];
+    setup(view);
+    render(<CatanBoard />);
+    expect(screen.getByTestId("ct-road-E22")).not.toHaveAttribute("data-fresh");
+  });
+
   it("opens a trade invite from the player card menu", async () => {
     setup(makeView());
     render(<CatanBoard />);

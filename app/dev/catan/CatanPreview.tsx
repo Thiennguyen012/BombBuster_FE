@@ -25,6 +25,9 @@ function scenario(name: string): CatanView {
   base.log = [
     ...base.log,
     { seq: 9001, type: "PLAY_DEV", player: "p2", card: "KNIGHT" },
+    // Công trình vừa xây trong lượt này (có quầng sáng trên bản đồ).
+    { seq: 9004, type: "BUILD", player: "p1", piece: "ROAD", at: "E22" },
+    { seq: 9005, type: "BUILD", player: "p1", piece: "SETTLEMENT", at: "V20" },
     { seq: 9002, type: "PLAY_DEV", player: "p1", card: "ROAD_BUILDING" },
     {
       seq: 9003,
