@@ -252,8 +252,12 @@ function Dice3DCanvas({
       typeof window !== "undefined" &&
       window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
-    const W = 420;
-    const H = 210;
+    // Canvas trải hết bề ngang màn hình (CSS quyết định kích thước): xúc xắc lăn vào từ ngoài
+    // mép màn hình và nảy lên vẫn nằm trong canvas, nên không bị cắt ở biên. k = tỉ lệ so với
+    // khung gốc cao 300px (điện thoại nhỏ hơn).
+    const W = canvas.clientWidth || window.innerWidth;
+    const H = canvas.clientHeight || 300;
+    const k = H / 300;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = W * dpr;
     canvas.height = H * dpr;
@@ -265,9 +269,9 @@ function Dice3DCanvas({
       const dir = i === 0 ? 1 : -1;
       return {
         delay: i * 110,
-        startX: i === 0 ? -90 : W + 90,
-        endX: i === 0 ? W / 2 - 72 : W / 2 + 72,
-        endY: H / 2 + 8,
+        startX: i === 0 ? -90 * k : W + 90 * k,
+        endX: i === 0 ? W / 2 - 72 * k : W / 2 + 72 * k,
+        endY: H - 105 * k,
         trx,
         try_,
         trz: (r(4) - 0.5) * 0.28,
@@ -294,9 +298,9 @@ function Dice3DCanvas({
         // Hai nhịp nảy giảm dần khi xúc xắc chạm bàn.
         const bounce =
           t < 0.62
-            ? Math.sin((t / 0.62) * Math.PI) * 58
+            ? Math.sin((t / 0.62) * Math.PI) * 58 * k
             : t < 0.88
-              ? Math.sin(((t - 0.62) / 0.26) * Math.PI) * 18
+              ? Math.sin(((t - 0.62) / 0.26) * Math.PI) * 18 * k
               : 0;
 
         const cx = sp.startX + (sp.endX - sp.startX) * ease;
@@ -306,7 +310,7 @@ function Dice3DCanvas({
         const ry = sp.try_ + (1 - ease) * sp.spinY;
         const rz = sp.trz + (1 - ease) * sp.spinZ;
 
-        drawDie3D(ctx, cx, cy, 44, rx, ry, rz, bounce, scale);
+        drawDie3D(ctx, cx, cy, 44 * k, rx, ry, rz, bounce, scale);
       }
 
       if (stillMoving) {
@@ -323,7 +327,7 @@ function Dice3DCanvas({
       ref={canvasRef}
       className="ct-roll-canvas"
       width={420}
-      height={210}
+      height={300}
       aria-hidden="true"
     />
   );

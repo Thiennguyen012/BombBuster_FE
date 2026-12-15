@@ -1811,9 +1811,10 @@ button.ct-shop-row:disabled {
 }
 .ct-roll-canvas {
   display: block;
-  width: min(420px, 92vw);
-  height: auto;
-  aspect-ratio: 2 / 1;
+  flex: none;
+  /* Trải hết bề ngang để xúc xắc lăn vào từ mép màn hình không bị cắt; chiều cao chừa chỗ nảy. */
+  width: 100vw;
+  height: 300px;
   pointer-events: none;
 }
 .ct-roll-total {
@@ -1855,7 +1856,7 @@ button.ct-shop-row:disabled {
     gap: 6px;
   }
   .ct-roll-canvas {
-    width: min(290px, 75vw);
+    height: 207px;
   }
   .ct-roll-total b {
     font-size: 40px;
