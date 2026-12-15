@@ -5,10 +5,11 @@ import CatanBoard from "../../components/games/catan/CatanBoard";
 import CatanRoomPanel from "../../components/games/catan/CatanRoomPanel";
 import { useGameStore } from "../../store/gameStore";
 import { getGame } from "../../lib/games/registry";
-import { CATALOG, gameByPath } from "../../lib/games/catalog";
+import { CATALOG, gameByPath, gameTags } from "../../lib/games/catalog";
 import { describeLog, pips } from "../../lib/games/catan/text";
 import type { Cards, CatanView, Resource } from "../../lib/games/catan/types";
 import fixture from "./fixtures/catanView.json";
+import fixtureExt from "./fixtures/catanViewExt.json";
 
 /** View thật sinh từ PlayerView (be) — xem tests/unit/fixtures/catanView.json. */
 const base = fixture as unknown as CatanView;
@@ -648,6 +649,57 @@ describe("Catan board", () => {
     expect(screen.getByTestId("ct-trade-other-ORE")).toHaveTextContent("+1");
   });
 
+  it("opens the trade picker next to the trade button, leftmost in the action bar", () => {
+    const view = makeView();
+    view.players = view.players.map((p) =>
+      p.id === "p3" ? { ...p, handCount: 0 } : p,
+    );
+    setup(view);
+    render(<CatanBoard />);
+    const bar = screen.getByTestId("ct-trade").parentElement!;
+    const ids = [...bar.querySelectorAll("button")].map((b) =>
+      b.getAttribute("data-testid"),
+    );
+    expect(ids).toEqual(["ct-trade", "ct-building-costs-btn", "ct-end-turn"]);
+    fireEvent.click(screen.getByTestId("ct-trade"));
+    const picker = screen.getByTestId("ct-trade-picker");
+    expect(picker).toHaveTextContent("Giao dịch với");
+    expect(screen.getByTestId("ct-trade-invite-p2")).toBeEnabled();
+    expect(screen.getByTestId("ct-trade-invite-p3")).toBeDisabled();
+    expect(screen.getByTestId("ct-trade-invite-p3")).toHaveTextContent(
+      "Hết bài · không thể đổi",
+    );
+    expect(screen.queryByTestId("ct-trade-invite-p1")).toBeNull();
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByTestId("ct-trade-picker")).toBeNull();
+  });
+
+  it("picks whom to rob from a small popup next to the robber hex", () => {
+    const view = makeView({
+      phase: "STEAL",
+      stealCandidates: ["p2"],
+      legal: { discard: 0, tradeWith: [], stealFrom: ["p2"] },
+    });
+    view.board.robberHex = "H4";
+    view.players = view.players.map((p) =>
+      p.id === "p3" ? { ...p, handCount: 0 } : p,
+    );
+    setup(view);
+    render(<CatanBoard />);
+    const picker = screen.getByTestId("ct-steal-picker");
+    expect(picker).toHaveTextContent("Cướp tài nguyên của");
+    // Cả 2 người có công trình trên ô đều hiện; người hết bài thì mờ.
+    expect(screen.getByTestId("ct-steal-p3")).toBeDisabled();
+    expect(screen.getByTestId("ct-steal-p3")).toHaveTextContent(
+      "Hết bài · không lấy được",
+    );
+    fireEvent.click(screen.getByTestId("ct-steal-p2"));
+    expect(perform).toHaveBeenCalledWith({
+      type: "STEAL_FROM",
+      targetPlayerId: "p2",
+    });
+  });
+
   it("opens a trade invite from the player card menu", async () => {
     setup(makeView());
     render(<CatanBoard />);
@@ -730,6 +782,53 @@ describe("Catan board", () => {
     }
   });
 
+  it("plays the paired-turn side phase on the 30-hex board", () => {
+    const now = Date.now();
+    const view = {
+      ...structuredClone(fixtureExt as unknown as CatanView),
+      serverNow: now,
+      phaseDeadline: now + 45000,
+    };
+    useGameStore.setState({
+      playerId: "p1",
+      gameType: "catan",
+      genericState: view,
+      version: 3,
+      error: null,
+      room: {
+        roomId: 1,
+        code: "ABCDEF",
+        hostId: "p1",
+        gameType: "catan",
+        players: view.order.map((id) => ({ id, nickname: id, ready: true })),
+        gameId: 4,
+      },
+      performGameAction: perform,
+      fetchGameState: vi.fn().mockResolvedValue(undefined),
+    });
+    render(<CatanBoard />);
+    const map = screen.getByTestId("ct-map");
+    expect(map.querySelectorAll("[data-testid^='ct-hex-']")).toHaveLength(30);
+    expect(map.querySelectorAll("[data-testid^='ct-port-']")).toHaveLength(11);
+    expect(screen.getByTestId("ct-pair-2-p1")).toHaveTextContent("2");
+    expect(screen.getByTestId(`ct-pair-1-${view.turn.p1}`)).toHaveTextContent(
+      "1",
+    );
+    expect(screen.getByTestId("ct-paired-banner")).toHaveTextContent(
+      "Lượt phụ của bạn: chỉ đổi với ngân hàng",
+    );
+    expect(screen.getByTestId("ct-trade")).toBeDisabled();
+    const end = screen.getByTestId("ct-end-turn");
+    expect(end).toHaveTextContent("Hết lượt phụ");
+    fireEvent.click(end);
+    expect(perform).toHaveBeenCalledWith({ type: "END_PAIRED_TURN" });
+    expect(
+      describeLog({ seq: 1, type: "PAIRED_TURN", player: "p1" }, (id) =>
+        id ? `#${id}` : "?",
+      ),
+    ).toContain("Lượt phụ của #p1");
+  });
+
   it("shows the ranking when the game ends", () => {
     setup(
       makeView({
@@ -757,7 +856,20 @@ describe("Catan module", () => {
     const game = getGame("catan");
     expect(game.title).toBe("Catan");
     expect(game.Board).toBe(CatanBoard);
-    expect(game.maxPlayers).toBe(4);
+    expect(game.maxPlayers).toBe(6);
+    // Mỗi game khai báo số người ở danh mục; registry và nhãn trang chủ đọc từ đó.
+    expect(getGame("bombbusters").maxPlayers).toBe(5);
+    expect(getGame("exploding-kittens").maxPlayers).toBe(5);
+    expect(gameTags(gameByPath("catan")!)).toEqual([
+      "Đối kháng",
+      "2–6 người",
+      "~60 phút",
+    ]);
+    expect(game.roomMaxPlayers?.({})).toBe(6);
+    expect(game.roomMaxPlayers?.({ autoExpand: false })).toBe(4);
+    expect(
+      game.roomMaxPlayers?.({ autoExpand: false, ruleset: "EXT_5_6" }),
+    ).toBe(6);
     expect(gameByPath("catan")?.slug).toBe("catan");
     expect(
       CATALOG.some(
@@ -822,5 +934,35 @@ describe("Catan module", () => {
     });
     render(<CatanRoomPanel />);
     expect(screen.getByDisplayValue("12 điểm")).toBeEnabled();
+    expect(screen.getByTestId("catan-ruleset")).toBeEnabled();
+    expect(screen.getByTestId("catan-auto-expand")).toBeChecked();
+  });
+
+  it("locks the extension ruleset when 5–6 players are in the room", () => {
+    const setRoomOptions = vi.fn().mockResolvedValue(undefined);
+    useGameStore.setState({
+      isHost: true,
+      setRoomOptions,
+      room: {
+        roomId: 1,
+        code: "ABCDEF",
+        hostId: "p1",
+        gameType: "catan",
+        players: ["p1", "p2", "p3", "p4", "p5"].map((id) => ({
+          id,
+          nickname: id,
+          ready: false,
+        })),
+        gameId: null,
+        options: { ruleset: "EXT_5_6" },
+      },
+    });
+    render(<CatanRoomPanel />);
+    expect(screen.getByTestId("catan-ruleset")).toBeDisabled();
+    expect(screen.getByTestId("catan-ruleset-locked")).toHaveTextContent(
+      "chỉ chơi được bản mở rộng",
+    );
+    expect(screen.queryByTestId("catan-auto-expand")).toBeNull();
+    expect(screen.getByDisplayValue(/cân bằng/)).toBeDisabled();
   });
 });

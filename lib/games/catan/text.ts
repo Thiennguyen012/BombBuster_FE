@@ -88,7 +88,14 @@ export const PIECE_NAME = {
 } as const;
 
 /** Màu quân của người chơi theo ghế (khớp màu ảnh quân, xem assets.ts). */
-export const PLAYER_COLORS = ["#D7263D", "#2D7DD2", "#F2EEE8", "#F28C28"];
+export const PLAYER_COLORS = [
+  "#D7263D",
+  "#2D7DD2",
+  "#F2EEE8",
+  "#F28C28",
+  "#3FA34D",
+  "#8E4FC9",
+];
 export const playerColor = (seat: number) =>
   PLAYER_COLORS[seat % PLAYER_COLORS.length];
 
@@ -123,6 +130,7 @@ export const PHASE_LABEL: Record<CatanPhase, string> = {
   MOVE_ROBBER: "Dời Kẻ cướp",
   STEAL: "Chọn người để lấy bài",
   MAIN: "Xây dựng và giao dịch",
+  PAIRED_ACTION: "Lượt phụ: đổi với ngân hàng và xây dựng",
   ROAD_BUILDING: "Xây đường miễn phí",
   GAME_OVER: "Ván đã kết thúc",
 };
@@ -163,7 +171,10 @@ export const CATAN_ERRORS: Record<string, string> = {
   GAME_OVER: "Ván đấu đã kết thúc.",
   INVALID_ACTION: "Hành động không hợp lệ.",
   INVALID_OPTIONS: "Tùy chọn không hợp lệ.",
-  INVALID_PLAYER_COUNT: "Catan cần từ 2 đến 4 người chơi.",
+  INVALID_PLAYER_COUNT:
+    "Cần từ 2 đến 4 người (bản gốc) hoặc 3 đến 6 người (bản mở rộng).",
+  RULESET_REQUIRES_EXT_5_6: "Phòng có 5–6 người nên chỉ chơi được bản mở rộng.",
+  RULESET_EXT_NEEDS_3: "Bản mở rộng cần ít nhất 3 người chơi.",
   VERSION_CONFLICT: "Trạng thái vừa thay đổi, đang đồng bộ lại.",
   HOST_ONLY: "Chỉ chủ phòng làm được việc này.",
 };
@@ -243,6 +254,8 @@ export function describeLog(
       return `${who} đặt đường khởi đầu`;
     case "TURN":
       return `Lượt ${entry.number} của ${who}`;
+    case "PAIRED_TURN":
+      return `Lượt phụ của ${who}: chỉ đổi với ngân hàng, xây và dùng lá phát triển`;
     case "ROLL": {
       const dice = (entry.dice as number[] | undefined) ?? [];
       return `${who} tung ${dice.join(" + ")} = ${entry.total}`;

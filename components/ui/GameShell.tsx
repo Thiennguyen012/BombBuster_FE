@@ -16,6 +16,7 @@ export default function GameShell({
   sidebar,
   sidebarLabel = "Thông tin ván",
   revealSidebar,
+  sidebarPhoneOnly = false,
   children,
   testId,
 }: {
@@ -30,6 +31,8 @@ export default function GameShell({
   sidebarLabel?: string;
   /** Đổi giá trị (khác rỗng) để tự mở ngăn kéo trên điện thoại, vd. khi có thông tin mới. */
   revealSidebar?: string;
+  /** Cột phụ chỉ dùng trên điện thoại (ngăn kéo); màn lớn không có cột này (game tự hiện nội dung đó). */
+  sidebarPhoneOnly?: boolean;
   children: React.ReactNode;
   testId?: string;
 }) {
@@ -68,7 +71,7 @@ export default function GameShell({
       </GameSettings>
 
       <div
-        className={`grid flex-1 gap-3 md:min-h-0 md:grid-rows-[minmax(0,1fr)] phone:min-h-0 phone:grid-cols-1 phone:grid-rows-[minmax(0,1fr)] ${sidebar ? "md:grid-cols-[minmax(0,1fr)_260px] xl:grid-cols-[minmax(0,1fr)_340px]" : ""}`}
+        className={`grid flex-1 gap-3 md:min-h-0 md:grid-rows-[minmax(0,1fr)] phone:min-h-0 phone:grid-cols-1 phone:grid-rows-[minmax(0,1fr)] ${sidebar && !sidebarPhoneOnly ? "md:grid-cols-[minmax(0,1fr)_260px] xl:grid-cols-[minmax(0,1fr)_340px]" : ""}`}
       >
         <main className="flex min-h-[560px] min-w-0 flex-col md:min-h-0 phone:min-h-0">
           {children}
@@ -76,7 +79,7 @@ export default function GameShell({
         {sidebar && (
           // Điện thoại xoay ngang: cột phụ thành ngăn kéo trượt từ cạnh phải.
           <aside
-            className={`flex min-h-0 min-w-0 flex-col gap-3 pb-[84px] md:overflow-hidden md:pb-[100px] phone:fixed phone:inset-y-0 phone:right-0 phone:z-[96] phone:w-[min(320px,85vw)] phone:gap-2 phone:overflow-y-auto phone:bg-[#06121b] phone:p-2 phone:pr-[max(8px,env(safe-area-inset-right))] phone:shadow-[-12px_0_30px_#000a] phone:transition-transform ${drawerOpen ? "" : "phone:translate-x-full phone:shadow-none"}`}
+            className={`${sidebarPhoneOnly ? "hidden phone:flex" : "flex"} min-h-0 min-w-0 flex-col gap-3 pb-[84px] md:overflow-hidden md:pb-[100px] phone:fixed phone:inset-y-0 phone:right-0 phone:z-[96] phone:w-[min(320px,85vw)] phone:gap-2 phone:overflow-y-auto phone:bg-[#06121b] phone:p-2 phone:pr-[max(8px,env(safe-area-inset-right))] phone:shadow-[-12px_0_30px_#000a] phone:transition-transform ${drawerOpen ? "" : "phone:translate-x-full phone:shadow-none"}`}
             data-testid="game-sidebar"
           >
             <button

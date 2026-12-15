@@ -142,7 +142,12 @@ export default function WaitingRoom() {
     playerId,
     gameType,
   } = useGameStore();
-  const GamePanel = getGame(gameType).RoomPanel;
+  const gameModule = getGame(gameType);
+  const GamePanel = gameModule.RoomPanel;
+  const roomMax =
+    gameModule.roomMaxPlayers?.(
+      (room?.options ?? {}) as Record<string, unknown>,
+    ) ?? gameModule.maxPlayers;
 
   const [copied, setCopied] = useState(false);
   const [showDisbandConfirm, setShowDisbandConfirm] = useState(false);
@@ -286,7 +291,8 @@ export default function WaitingRoom() {
         </div>
 
         <span className="wr-hint text-xs text-slate-400 hidden sm:inline">
-          Chia sẻ mã phòng để mời đồng đội (2–5 người)
+          Chia sẻ mã phòng để mời đồng đội ({gameModule.minPlayers}–{roomMax}{" "}
+          người)
         </span>
       </div>
 
@@ -304,7 +310,7 @@ export default function WaitingRoom() {
               <h2 className="text-base font-extrabold text-white tracking-tight">
                 Người chơi{" "}
                 <span className="text-amber-400" data-testid="player-count">
-                  {playerCount}/5
+                  {playerCount}/{roomMax}
                 </span>
               </h2>
             </div>

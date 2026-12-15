@@ -9,6 +9,8 @@ import {
 
 const VP_CHOICES = [8, 10, 12, 14];
 const DISCARD_CHOICES = [7, 8, 9, 10];
+/** Bản gốc tối đa 4 người; phòng đông hơn bắt buộc chơi bản mở rộng (rule 2.0 §16.1). */
+const BASE_MAX = 4;
 
 /** Panel phòng chờ của : host chỉnh luật phòng, người khác chỉ xem. */
 export default function CatanRoomPanel() {
@@ -21,6 +23,9 @@ export default function CatanRoomPanel() {
   };
   const change = (patch: Partial<CatanOptions>) =>
     void setRoomOptions({ ...options, ...patch });
+  const count = room?.players.length ?? 0;
+  const ext = options.ruleset === "EXT_5_6";
+  const locked = count > BASE_MAX;
   const select =
     "rounded-lg border border-slate-600 bg-slate-800 px-2 py-1.5 text-sm text-white disabled:opacity-60";
   const row = "flex items-center justify-between gap-3 text-sm text-slate-200";
@@ -39,16 +44,64 @@ export default function CatanRoomPanel() {
         )}
       </div>
       <p className="text-sm text-slate-300">
-        Từ 2 đến 4 người (luật gốc dành cho 3–4 người). Xây làng, thành phố và
-        đường; ai đủ điểm trong lượt của mình trước thì thắng.
+        {ext
+          ? "Bản mở rộng cho 3–6 người: bàn 30 ô, 2 sa mạc, 11 cảng. Từ 5 người, mỗi lượt có thêm lượt phụ cho người thứ 2 (chỉ đổi với ngân hàng)."
+          : "Từ 2 đến 4 người (luật gốc dành cho 3–4 người). Xây làng, thành phố và đường; ai đủ điểm trong lượt của mình trước thì thắng."}
       </p>
+
+      <label className={row}>
+        <span>Bộ luật</span>
+        <select
+          className={select}
+          disabled={!isHost || locked}
+          value={options.ruleset}
+          onChange={(e) =>
+            change({ ruleset: e.target.value as CatanOptions["ruleset"] })
+          }
+          data-testid="catan-ruleset"
+        >
+          <option value="BASE">Bản gốc (2–4 người)</option>
+          <option value="EXT_5_6">Mở rộng 5–6 người (3–6 người)</option>
+        </select>
+      </label>
+      {locked && (
+        <p
+          className="-mt-2 text-xs text-amber-300"
+          data-testid="catan-ruleset-locked"
+        >
+          Phòng có 5–6 người nên chỉ chơi được bản mở rộng.
+        </p>
+      )}
+      {ext && count > 0 && count < 3 && (
+        <p className="-mt-2 text-xs text-amber-300">
+          Bản mở rộng cần ít nhất 3 người chơi.
+        </p>
+      )}
+      {!ext && (
+        <label className={row}>
+          <span title="Khi người thứ 5 vào phòng, tự chuyển sang bản mở rộng thay vì báo phòng đầy.">
+            Tự chuyển sang bản mở rộng khi có người thứ 5
+          </span>
+          <input
+            type="checkbox"
+            className="h-5 w-5 accent-amber-400"
+            disabled={!isHost}
+            checked={options.autoExpand}
+            onChange={(e) => change({ autoExpand: e.target.checked })}
+            data-testid="catan-auto-expand"
+          />
+        </label>
+      )}
 
       <label className={row}>
         <span>Bản đồ</span>
         <select
           className={select}
-          disabled={!isHost}
-          value={options.mapMode}
+          disabled={!isHost || ext}
+          title={
+            ext ? "Bản mở rộng luôn xếp số ngẫu nhiên cân bằng." : undefined
+          }
+          value={ext ? "RANDOM_BALANCED" : options.mapMode}
           onChange={(e) =>
             change({ mapMode: e.target.value as CatanOptions["mapMode"] })
           }

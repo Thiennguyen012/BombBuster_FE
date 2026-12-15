@@ -5,7 +5,14 @@ import type { DevCard, Resource, Terrain } from "./types";
 const BASE = "/games/catan/catan-assets/catan-assets";
 
 /** Bộ màu quân theo ghế; thứ tự khớp PLAYER_COLORS trong text.ts. */
-export const PIECE_SETS = ["red", "blue", "white", "orange"] as const;
+export const PIECE_SETS = [
+  "red",
+  "blue",
+  "white",
+  "orange",
+  "green",
+  "purple",
+] as const;
 export type PieceSet = (typeof PIECE_SETS)[number];
 
 export const pieceSet = (seat: number): PieceSet =>

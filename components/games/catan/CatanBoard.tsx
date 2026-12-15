@@ -44,6 +44,7 @@ import {
   GameModal,
 } from "../../ui/GameDialogs";
 import GameShell from "../../ui/GameShell";
+import StealPicker from "./StealPicker";
 import HexMap, {
   type BuildKind,
   type MapTargets,
@@ -51,7 +52,7 @@ import HexMap, {
 } from "./HexMap";
 import { AwardsGroup, DevPlayedPanel, HandPanel, PlayerCard } from "./Panels";
 import CatanRules from "./CatanRules";
-import { TradeBanner, TradeInviteModal, TradeSessionModal } from "./Trade";
+import { TradeBanner, TradePicker, TradeSessionModal } from "./Trade";
 import { BankShop } from "./BankShop";
 import { DiceRollOverlay, PRODUCE_MS } from "./DiceRoll";
 import { CardPicker, Die, ResourceChoice } from "./Cards";
@@ -164,6 +165,7 @@ function Table({
   const now = useServerClock(view, fetchGameState);
   const [pending, setPending] = useState<PendingBuild | null>(null);
   const [trading, setTrading] = useState(false);
+  const closeTrading = useCallback(() => setTrading(false), []);
   // Hộp ngân hàng: mở từ khung Ngân hàng (không cảng) hoặc từ một cảng của mình.
   const [shop, setShop] = useState<{
     give: Resource | null;
@@ -188,6 +190,13 @@ function Table({
   const legal = view.legal;
   const myTurn = view.turn.playerId === view.you && !view.finished;
   const paused = disconnected.length > 0 && !view.finished;
+  // Lượt đôi (mod 5–6): PAIRED_ACTION là pha phụ của P2, hành động như MAIN nhưng không giao dịch với người.
+  const pairedPhase = view.phase === "PAIRED_ACTION";
+  const actionPhase = view.phase === "MAIN" || pairedPhase;
+  const pairedTurns = !!view.options.pairedTurns;
+  const pairP1 = pairedTurns ? (view.turn.p1 ?? null) : null;
+  const pairP2 = pairedTurns ? (view.turn.p2 ?? null) : null;
+  const inPairedSegment = view.turn.segment === "P2" && !view.finished;
 
   // "Lượt của bạn" khoảng 2 giây mỗi khi tới lượt mình (như Mèo nổ / Bomb Busters).
   // Khoá lượt: lượt thường theo mục log TURN; lượt đặt quân khởi đầu theo setup.index
@@ -196,7 +205,9 @@ function Table({
   const inSetup =
     view.phase === "SETUP_SETTLEMENT" || view.phase === "SETUP_ROAD";
   const lastTurnSeq =
-    [...view.log].reverse().find((e) => e.type === "TURN")?.seq ?? 0;
+    [...view.log]
+      .reverse()
+      .find((e) => e.type === "TURN" || e.type === "PAIRED_TURN")?.seq ?? 0;
   const turnKey = `${roomCode}:${inSetup ? `s${view.setup.index}` : lastTurnSeq}`;
   useEffect(() => {
     if (!myTurn || paused || view.phase === "ROLL_ORDER") {
@@ -241,7 +252,7 @@ function Table({
     void perform(action);
 
   // Mục tiêu trên bản đồ theo phase. Trong MAIN: mọi chỗ hợp lệ mà mình đủ tài nguyên để xây.
-  const canBuild = view.phase === "MAIN" && myTurn && !paused;
+  const canBuild = actionPhase && myTurn && !paused;
   const targets: MapTargets = {};
   if (legal?.setupVertices) targets.vertices = legal.setupVertices;
   if (legal?.setupEdges) targets.edges = legal.setupEdges;
@@ -456,6 +467,10 @@ function Table({
         return pendingLive
           ? `Xác nhận ${pendingLive.kind === "CITY" ? "nâng lên thành phố" : `xây ${PIECE_NAME[pendingLive.kind].toLowerCase()}`} (✓) hoặc huỷ (✕).`
           : "Nhấn chỗ sáng trên bản đồ để xây, hoặc giao dịch / kết thúc lượt.";
+      case "PAIRED_ACTION":
+        return pendingLive
+          ? `Xác nhận ${pendingLive.kind === "CITY" ? "nâng lên thành phố" : `xây ${PIECE_NAME[pendingLive.kind].toLowerCase()}`} (✓) hoặc huỷ (✕).`
+          : "Lượt phụ: chỉ đổi với ngân hàng/cảng, xây hoặc dùng lá phát triển.";
       default:
         return "";
     }
@@ -493,13 +508,49 @@ function Table({
     (view.trade.from === view.you || view.trade.to === view.you)
       ? view.trade
       : null;
-  const canAct = view.phase === "MAIN" && myTurn && !!build;
+  const canAct = actionPhase && myTurn && !!build;
   // Khung xúc xắc ở cột phải chỉ hiện kết quả khi hiệu ứng tung giữa màn hình đã xong.
   const shownDice = rolling
     ? null
     : (view.turn.dice ??
       (view.phase === "ROLL_ORDER" ? (orderRollEvent?.dice ?? null) : null));
   const diceTotal = shownDice ? shownDice[0] + shownDice[1] : null;
+
+  // Nhật ký: cột phải trên màn lớn; trên điện thoại nằm trong ngăn kéo mở bằng nút (như Mèo nổ).
+  const renderLog = (testId: string) => (
+    <ol className="ct-log" data-testid={testId}>
+      {[
+        ...view.log.map((e) => ({ ...e, mine: false })),
+        ...view.notices.map((e) => ({ ...e, mine: true })),
+      ]
+        .sort((a, b) => b.seq - a.seq || Number(b.mine) - Number(a.mine))
+        .slice(0, 30)
+        .map((entry) => {
+          const data = entry as Record<string, unknown>;
+          const actor = (data.player ?? data.thief ?? data.from) as
+            string | undefined;
+          return (
+            <li
+              key={`${entry.mine ? "n" : "l"}${entry.seq}-${entry.type}`}
+              className={entry.mine ? "is-mine" : ""}
+            >
+              <span
+                className="ct-log-dot"
+                style={{
+                  backgroundColor: actor ? colorOf(actor) : "#567",
+                }}
+                aria-hidden="true"
+              />
+              <span>
+                {entry.mine
+                  ? describeNotice(entry, nameOf)
+                  : describeLog(entry, nameOf)}
+              </span>
+            </li>
+          );
+        })}
+    </ol>
+  );
 
   return (
     <GameShell
@@ -508,6 +559,19 @@ function Table({
       subtitle={`Phòng #${roomCode} · ${view.players.length} người · ${view.options.vpToWin} điểm để thắng`}
       rules={<CatanRules />}
       onLeave={view.finished ? undefined : () => setConfirmLeave(true)}
+      sidebarPhoneOnly
+      sidebarLabel="Nhật ký ván"
+      sidebar={
+        <section
+          className="ct-panel ct-log-drawer"
+          aria-label="Nhật ký ván đấu (điện thoại)"
+        >
+          <header className="ct-panel-head">
+            <h2>Nhật ký</h2>
+          </header>
+          {renderLog("ct-log-drawer")}
+        </section>
+      }
     >
       {error && (
         <div className="fixed left-16 right-4 top-3 z-[90] mx-auto max-w-xl">
@@ -521,7 +585,11 @@ function Table({
 
       <section className="ct-table" data-testid="ct-table">
         {/* Cột trái: người chơi */}
-        <ul className="ct-col-players" aria-label="Người chơi">
+        <ul
+          className="ct-col-players"
+          style={{ "--n": seated.length } as React.CSSProperties}
+          aria-label="Người chơi"
+        >
           {seated.map((p) => {
             const pendingGain = rolling ? cardTotal(produceGains[p.id]) : 0;
             const shownPlayer =
@@ -539,6 +607,9 @@ function Table({
                 discarding={view.pendingDiscards[p.id] ?? 0}
                 longestRoute={view.awards.longestRoute === p.id}
                 largestArmy={view.awards.largestArmy === p.id}
+                pairBadge={
+                  p.id === pairP1 ? "1" : p.id === pairP2 ? "2" : undefined
+                }
                 gain={produce?.[p.id]}
                 onTrade={
                   tradeWith.includes(p.id) && !paused && !view.finished
@@ -563,7 +634,7 @@ function Table({
             onConfirm={confirmBuild}
             onCancel={() => setPending(null)}
             onLocked={onLocked}
-            quietTargets={view.phase === "MAIN"}
+            quietTargets={actionPhase}
             onPort={view.me ? onPort : undefined}
             litNumber={lit}
           />
@@ -646,11 +717,30 @@ function Table({
                 </div>
               )}
             </div>
+            {/* Lượt phụ (P2): dòng trạng thái thay bằng thông báo lượt phụ, không thêm dòng để khung không bị tràn. */}
             <div className="ct-status" role="status" data-testid="ct-status">
-              {myTurn && (
-                <strong className="ct-status-you">Lượt của bạn · </strong>
+              {inPairedSegment && !pendingLive ? (
+                <span
+                  className="ct-paired-banner"
+                  data-testid="ct-paired-banner"
+                >
+                  <span className="ct-pair-badge is-p2" aria-hidden="true">
+                    2
+                  </span>
+                  {myTurn
+                    ? "Lượt phụ của bạn: chỉ đổi với ngân hàng"
+                    : `Lượt phụ của ${current}: chỉ đổi với ngân hàng`}
+                </span>
+              ) : (
+                <>
+                  {myTurn && (
+                    <strong className="ct-status-you">
+                      {pairedPhase ? "Lượt phụ của bạn · " : "Lượt của bạn · "}
+                    </strong>
+                  )}
+                  <span>{hint}</span>
+                </>
               )}
-              <span>{hint}</span>
               {remaining !== null && !view.finished && (
                 <span
                   className={`ct-timer ${remaining < 10_000 ? "is-low" : ""}`}
@@ -676,40 +766,7 @@ function Table({
             <header className="ct-panel-head">
               <h2>Nhật ký</h2>
             </header>
-            <ol className="ct-log" data-testid="ct-log">
-              {[
-                ...view.log.map((e) => ({ ...e, mine: false })),
-                ...view.notices.map((e) => ({ ...e, mine: true })),
-              ]
-                .sort(
-                  (a, b) => b.seq - a.seq || Number(b.mine) - Number(a.mine),
-                )
-                .slice(0, 30)
-                .map((entry) => {
-                  const data = entry as Record<string, unknown>;
-                  const actor = (data.player ?? data.thief ?? data.from) as
-                    string | undefined;
-                  return (
-                    <li
-                      key={`${entry.mine ? "n" : "l"}${entry.seq}-${entry.type}`}
-                      className={entry.mine ? "is-mine" : ""}
-                    >
-                      <span
-                        className="ct-log-dot"
-                        style={{
-                          backgroundColor: actor ? colorOf(actor) : "#567",
-                        }}
-                        aria-hidden="true"
-                      />
-                      <span>
-                        {entry.mine
-                          ? describeNotice(entry, nameOf)
-                          : describeLog(entry, nameOf)}
-                      </span>
-                    </li>
-                  );
-                })}
-            </ol>
+            {renderLog("ct-log")}
           </section>
           {/* Lối vào ngân hàng (shop): luôn mở được để xem; đổi/mua chỉ trong lượt mình. */}
           <button
@@ -746,7 +803,49 @@ function Table({
           </button>
           {/* Cuối cột phải: 3 nút hành động trên 1 hàng */}
           <section className="ct-panel ct-actions" aria-label="Hành động">
+            {trading && canTradeWithPlayer && (
+              <>
+                {/* Chạm ra ngoài để đóng popup chọn người giao dịch. */}
+                <div
+                  className="ct-trade-picker-backdrop"
+                  aria-hidden="true"
+                  onClick={() => setTrading(false)}
+                />
+                <TradePicker
+                  view={view}
+                  nameOf={nameOf}
+                  perform={perform}
+                  onClose={closeTrading}
+                />
+              </>
+            )}
             <div className="ct-action-bar">
+              <button
+                type="button"
+                className={`ct-btn ct-action-btn ${trading && canTradeWithPlayer ? "is-open" : ""}`}
+                disabled={!canTradeWithPlayer}
+                onClick={() => setTrading((open) => !open)}
+                aria-expanded={trading && canTradeWithPlayer}
+                aria-haspopup="dialog"
+                title="Giao dịch với người chơi khác"
+                data-testid="ct-trade"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  width="18"
+                  height="18"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M4 8h14l-3.5-3.5" />
+                  <path d="M20 16H6l3.5 3.5" />
+                </svg>
+                <span>Giao dịch</span>
+              </button>
               <button
                 type="button"
                 className="ct-btn ct-action-btn"
@@ -769,36 +868,6 @@ function Table({
                   <path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z" />
                 </svg>
                 <span>Công thức</span>
-              </button>
-              <button
-                type="button"
-                className="ct-btn ct-action-btn"
-                disabled={!canTradeWithPlayer}
-                onClick={() => {
-                  if (tradeWith.length === 1) {
-                    act({ type: "TRADE_REQUEST", to: tradeWith[0] });
-                  } else {
-                    setTrading(true);
-                  }
-                }}
-                title="Giao dịch với người chơi khác"
-                data-testid="ct-trade"
-              >
-                <svg
-                  viewBox="0 0 24 24"
-                  width="18"
-                  height="18"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <path d="M4 8h14l-3.5-3.5" />
-                  <path d="M20 16H6l3.5 3.5" />
-                </svg>
-                <span>Giao dịch</span>
               </button>
               {view.phase === "ROAD_BUILDING" && myTurn ? (
                 <button
@@ -827,8 +896,10 @@ function Table({
                   type="button"
                   className="ct-btn ct-btn-go ct-action-btn"
                   disabled={!canAct || paused}
-                  onClick={() => act({ type: "END_TURN" })}
-                  title="Kết thúc lượt"
+                  onClick={() =>
+                    act({ type: pairedPhase ? "END_PAIRED_TURN" : "END_TURN" })
+                  }
+                  title={pairedPhase ? "Kết thúc lượt phụ" : "Kết thúc lượt"}
                   data-testid="ct-end-turn"
                 >
                   <svg
@@ -846,7 +917,7 @@ function Table({
                     <path d="M11 7l5 5-5 5" />
                     <path d="M20 6v12" />
                   </svg>
-                  <span>Hết lượt</span>
+                  <span>{pairedPhase ? "Hết lượt phụ" : "Hết lượt"}</span>
                 </button>
               )}
             </div>
@@ -913,7 +984,7 @@ function Table({
             >
               {nameOf(view.you).trim().charAt(0).toUpperCase() || "?"}
             </span>
-            <strong>Lượt của bạn</strong>
+            <strong>{pairedPhase ? "Lượt phụ của bạn" : "Lượt của bạn"}</strong>
           </div>
         </div>
       )}
@@ -943,30 +1014,13 @@ function Table({
           />
         )}
 
-      {/* Chọn người để lấy bài */}
-      {myTurn && view.phase === "STEAL" && legal?.stealFrom && (
-        <GameModal title="Lấy 1 lá của ai?">
-          <div className="flex flex-col gap-2">
-            {legal.stealFrom.map((id) => (
-              <button
-                key={id}
-                type="button"
-                className="ct-btn ct-btn-row"
-                onClick={() => act({ type: "STEAL_FROM", targetPlayerId: id })}
-                data-testid={`ct-steal-${id}`}
-              >
-                <span
-                  className="h-3 w-3 rounded-full"
-                  style={{ backgroundColor: colorOf(id) }}
-                />
-                {nameOf(id)}
-                <span className="ml-auto text-xs text-slate-400">
-                  {playerById[id]?.handCount ?? 0} lá
-                </span>
-              </button>
-            ))}
-          </div>
-        </GameModal>
+      {/* Chọn người để lấy bài: popup nhỏ ngay cạnh ô Kẻ cướp */}
+      {myTurn && view.phase === "STEAL" && legal?.stealFrom && !paused && (
+        <StealPicker
+          view={view}
+          nameOf={nameOf}
+          onSteal={(id) => act({ type: "STEAL_FROM", targetPlayerId: id })}
+        />
       )}
 
       {devPick && (
@@ -977,15 +1031,6 @@ function Table({
             act(payload);
             setDevPick(null);
           }}
-        />
-      )}
-
-      {trading && canTradeWithPlayer && (
-        <TradeInviteModal
-          view={view}
-          nameOf={nameOf}
-          perform={perform}
-          onClose={() => setTrading(false)}
         />
       )}
 

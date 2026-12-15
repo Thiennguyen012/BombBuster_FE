@@ -5,14 +5,17 @@ import CatanBoard from "../../../components/games/catan/CatanBoard";
 import { useGameStore } from "../../../store/gameStore";
 import type { CatanView } from "../../../lib/games/catan/types";
 import fixture from "../../../tests/unit/fixtures/catanView.json";
+import fixtureExt from "../../../tests/unit/fixtures/catanViewExt.json";
 
-const names = ["Bình", "An", "Chi"];
+const names = ["Bình", "An", "Chi", "Dũng", "Hà", "Khoa"];
 
 /** Các tình huống dựng từ view thật (fixture sinh bởi PlayerView bên BE). */
 function scenario(name: string): CatanView {
   const now = Date.now();
+  // ?s=ext: bàn mở rộng 6 người, bạn đang ở lượt phụ (P2) của lượt đôi.
+  const source = name === "ext" ? fixtureExt : fixture;
   const base = {
-    ...structuredClone(fixture as unknown as CatanView),
+    ...structuredClone(source as unknown as CatanView),
     serverNow: now,
     phaseDeadline: now + 45000,
   };
@@ -91,6 +94,15 @@ function scenario(name: string): CatanView {
             .map((h) => h.id)
             .filter((id) => id !== base.board.robberHex),
         },
+      };
+    case "steal":
+      return {
+        ...base,
+        phase: "STEAL",
+        turn: { ...base.turn, dice: [3, 4] },
+        board: { ...base.board, robberHex: "H4" },
+        stealCandidates: ["p2", "p3"],
+        legal: { discard: 0, tradeWith: [], stealFrom: ["p2", "p3"] },
       };
     case "offer":
       return {

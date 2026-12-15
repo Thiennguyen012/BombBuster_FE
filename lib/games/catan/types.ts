@@ -17,6 +17,7 @@ export type CatanPhase =
   | "STEAL"
   | "MAIN"
   | "ROAD_BUILDING"
+  | "PAIRED_ACTION"
   | "GAME_OVER";
 
 export type CatanOptions = {
@@ -26,7 +27,15 @@ export type CatanOptions = {
   mapMode: "VARIABLE_SPIRAL" | "RANDOM_BALANCED";
   hideBankCards: boolean;
   gameSpeed: "NORMAL" | "SLOW" | "RELAXED";
+  /** BASE: bản gốc 2–4 người; EXT_5_6: mod mở rộng tới 6 người (rule 2.0 §16). */
+  ruleset: CatanRuleset;
+  /** Người thứ 5 vào phòng bản gốc thì tự chuyển sang mod. */
+  autoExpand: boolean;
+  /** Server tự tính khi bắt đầu ván (mod và ≥ 5 người); chỉ có trong state ván. */
+  pairedTurns?: boolean;
 };
+
+export type CatanRuleset = "BASE" | "EXT_5_6";
 
 export const CATAN_DEFAULT_OPTIONS: CatanOptions = {
   vpToWin: 10,
@@ -35,6 +44,8 @@ export const CATAN_DEFAULT_OPTIONS: CatanOptions = {
   mapMode: "VARIABLE_SPIRAL",
   hideBankCards: true,
   gameSpeed: "NORMAL",
+  ruleset: "BASE",
+  autoExpand: true,
 };
 
 export type CatanHex = {
@@ -121,6 +132,8 @@ export type CatanLegal = {
   roadEdges?: string[];
   roadBuildingLeft?: number;
   endTurn?: boolean;
+  /** P2 kết thúc pha phụ của lượt đôi. */
+  endPairedTurn?: boolean;
   trade?: boolean;
   bankRates?: Record<Resource, number>;
   build?: Record<"ROAD" | "SETTLEMENT" | "CITY" | "DEV_CARD", boolean>;
@@ -150,6 +163,8 @@ export type CatanView = {
     edges: CatanEdge[];
     ports: CatanPort[];
     robberHex: string;
+    /** Bàn gốc 19 ô hoặc bàn 30 ô của mod 5–6. */
+    layout?: "BASE" | "EXT_5_6";
   };
   roads: Record<string, string>;
   buildings: Record<string, Building>;
@@ -162,6 +177,10 @@ export type CatanView = {
     dice: [number, number] | null;
     playedDev: boolean;
     tradeExtended: boolean;
+    /** Lượt đôi (mod 5–6): P1 tung xúc xắc, P2 chỉ có pha hành động. Lượt đơn thì p2 = null. */
+    p1?: string | null;
+    p2?: string | null;
+    segment?: "P1" | "P2";
   };
   bank:
     | { hidden: true; total: number; empty: Resource[] }

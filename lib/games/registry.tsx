@@ -3,6 +3,7 @@ import ExplodingKittensBoard from "../../components/games/exploding-kittens/Expl
 import EkRoomPanel from "../../components/games/exploding-kittens/EkRoomPanel";
 import CatanBoard from "../../components/games/catan/CatanBoard";
 import CatanRoomPanel from "../../components/games/catan/CatanRoomPanel";
+import { playerLimits } from "./catalog";
 
 /**
  * Module phía FE của một game. Hạ tầng dùng chung (lobby, phòng chờ, chat, voice, realtime,
@@ -16,6 +17,8 @@ export type GameModule = {
   emoji: string;
   minPlayers: number;
   maxPlayers: number;
+  /** Sức chứa phòng theo luật phòng hiện tại (khớp RoomSizeAware bên BE); thiếu thì là maxPlayers. */
+  roomMaxPlayers?: (options: Record<string, unknown>) => number;
   /** Bàn chơi; thiếu nghĩa là game cũ do app/page.tsx tự render (Bomb Busters). */
   Board?: ComponentType;
   /** Panel thay cho khối "Nhiệm vụ" trong phòng chờ. */
@@ -28,16 +31,14 @@ export const GAMES: GameModule[] = [
     title: "Bomb Busters",
     tagline: "Hợp tác gỡ bom bằng thông tin ẩn",
     emoji: "💣",
-    minPlayers: 2,
-    maxPlayers: 5,
+    ...playerLimits("bombbusters"),
   },
   {
     slug: "exploding-kittens",
     title: "Exploding Kitten",
     tagline: "Rút bài, tránh Exploding Kitten — người cuối cùng sống sót thắng",
     emoji: "😼",
-    minPlayers: 2,
-    maxPlayers: 5,
+    ...playerLimits("exploding-kittens"),
     Board: ExplodingKittensBoard,
     RoomPanel: EkRoomPanel,
   },
@@ -46,8 +47,10 @@ export const GAMES: GameModule[] = [
     title: "Catan",
     tagline: "Xây làng, mở đường, giao thương — đủ điểm trước thì thắng",
     emoji: "🏝️",
-    minPlayers: 2,
-    maxPlayers: 4,
+    ...playerLimits("catan"),
+    // Bản gốc tối đa 4; bản mở rộng (hoặc bật tự chuyển khi có người thứ 5) tối đa 6.
+    roomMaxPlayers: (options) =>
+      options.ruleset === "EXT_5_6" || options.autoExpand !== false ? 6 : 4,
     Board: CatanBoard,
     RoomPanel: CatanRoomPanel,
   },

@@ -16,7 +16,13 @@ export type GameInfo = {
   banner: string;
   description: string;
   categories: GameCategory[];
-  /** Nhãn hiện dưới mô tả (thể loại, số người, thời lượng). */
+  /**
+   * Số người chơi của game: chỗ duy nhất khai báo ở FE (nhãn trang chủ, phòng chờ, registry đều đọc từ đây).
+   * Phải khớp playerRange() của engine bên BE.
+   */
+  minPlayers: number;
+  maxPlayers: number;
+  /** Nhãn hiện dưới mô tả (thể loại, thời lượng); nhãn số người sinh từ min/maxPlayers. */
   tags: string[];
   isNew?: boolean;
   /** Từ khoá tìm kiếm thêm (tên tiếng Anh, tên gọi khác). */
@@ -40,7 +46,9 @@ export const CATALOG: GameInfo[] = [
     banner: "BOMB BUSTER",
     description: "Cùng đồng đội cắt đúng dây để gỡ bom. Nói ít, đoán nhiều.",
     categories: ["coop"],
-    tags: ["Hợp tác", "2–5 người", "~30 phút"],
+    minPlayers: 2,
+    maxPlayers: 5,
+    tags: ["Hợp tác", "~30 phút"],
     keywords: ["bomb busters", "gỡ bom", "cắt dây"],
   },
   {
@@ -52,7 +60,9 @@ export const CATALOG: GameInfo[] = [
     description:
       "Rút bài, né Mèo Nổ, chơi xấu bạn bè. Người cuối cùng còn sống thắng.",
     categories: ["versus", "cards", "quick"],
-    tags: ["Đối kháng", "2–5 người", "~15 phút"],
+    minPlayers: 2,
+    maxPlayers: 5,
+    tags: ["Đối kháng", "~15 phút"],
     isNew: true,
     keywords: ["exploding kittens", "exploding kitten", "mèo nổ"],
   },
@@ -65,11 +75,37 @@ export const CATALOG: GameInfo[] = [
     description:
       "Chiếm đất, xây làng, mở đường và mặc cả tài nguyên. Ai đủ điểm trước thì thắng.",
     categories: ["versus"],
-    tags: ["Đối kháng", "2–4 người", "~60 phút"],
+    // Bản gốc 2–4 người, bản mở rộng tới 6 người.
+    minPlayers: 2,
+    maxPlayers: 6,
+    tags: ["Đối kháng", "~60 phút"],
     isNew: true,
     keywords: ["catan", "khai hoang", "đảo", "xây làng", "giao thương"],
   },
 ];
+
+/** Nhãn số người, vd "2–5 người". */
+export const playersLabel = (game: GameInfo) =>
+  `${game.minPlayers}–${game.maxPlayers} người`;
+
+/** Nhãn hiện dưới mô tả: thể loại, số người, rồi các nhãn còn lại. */
+export const gameTags = (game: GameInfo) => [
+  ...game.tags.slice(0, 1),
+  playersLabel(game),
+  ...game.tags.slice(1),
+];
+
+/** Số người chơi của game theo slug (game chưa có trong danh mục thì 2–5). */
+export function playerLimits(slug: string): {
+  minPlayers: number;
+  maxPlayers: number;
+} {
+  const game = CATALOG.find((item) => item.slug === slug);
+  return {
+    minPlayers: game?.minPlayers ?? 2,
+    maxPlayers: game?.maxPlayers ?? 5,
+  };
+}
 
 export function gameByPath(path: string): GameInfo | undefined {
   return CATALOG.find((game) => game.path === path);
@@ -94,7 +130,10 @@ export function normalizeSearch(text: string): string {
 export function matchesSearch(game: GameInfo, query: string): boolean {
   const q = normalizeSearch(query);
   if (!q) return true;
-  return [game.name, game.description, ...game.tags, ...game.keywords].some(
-    (text) => normalizeSearch(text).includes(q),
-  );
+  return [
+    game.name,
+    game.description,
+    ...gameTags(game),
+    ...game.keywords,
+  ].some((text) => normalizeSearch(text).includes(q));
 }

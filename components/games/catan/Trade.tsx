@@ -14,7 +14,6 @@ import {
   playerColor,
 } from "../../../lib/games/catan/text";
 import { resourceCardImage } from "../../../lib/games/catan/assets";
-import { GameModal } from "../../ui/GameDialogs";
 
 type Perform = (
   action: { type: string } & Record<string, unknown>,
@@ -53,8 +52,11 @@ function DeltaBadge({ n, flashKey }: { n: number; flashKey: number }) {
 const overlaps = (a: Cards, b: Cards) =>
   RESOURCES.some((r) => (a[r] ?? 0) > 0 && (b[r] ?? 0) > 0);
 
-/** Hộp chọn người để mời mở phiên giao dịch 2 người (§7.1). */
-export function TradeInviteModal({
+/**
+ * Popup chọn người để mời mở phiên giao dịch 2 người (§7.1): bật ra ngay cạnh nút "Giao dịch",
+ * sổ sang bên trái. Người hết bài hoặc không được mời lúc này hiện mờ kèm lý do.
+ */
+export function TradePicker({
   view,
   nameOf,
   perform,
@@ -66,8 +68,22 @@ export function TradeInviteModal({
   onClose: () => void;
 }) {
   const [busy, setBusy] = useState(false);
-  const targets = view.legal?.tradeWith ?? [];
-  const playerById = Object.fromEntries(view.players.map((p) => [p.id, p]));
+  const targets = new Set(view.legal?.tradeWith ?? []);
+  const pairedTurns = !!view.options.pairedTurns;
+  const others = view.order
+    .map((id) => view.players.find((p) => p.id === id))
+    .filter(
+      (p): p is CatanView["players"][number] =>
+        !!p && p.id !== view.you && p.status === "ACTIVE",
+    );
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
 
   const invite = async (to: string) => {
     setBusy(true);
@@ -80,41 +96,104 @@ export function TradeInviteModal({
   };
 
   return (
-    <GameModal title="Mời giao dịch">
-      <p className="text-sm text-slate-300">
-        Chọn người chơi để mở phiên thương lượng trực tiếp (có chọn bài và chat
-        riêng).
-      </p>
-      <div className="flex flex-col gap-2">
-        {targets.map((id) => {
-          const p = playerById[id];
+    <div
+      className="ct-trade-picker"
+      role="dialog"
+      aria-label="Chọn người để giao dịch"
+      data-testid="ct-trade-picker"
+    >
+      <header className="ct-trade-picker-head">
+        <b>Giao dịch với</b>
+        <small>chạm 1 người để mở bảng đổi</small>
+      </header>
+      <ul className="ct-trade-picker-list">
+        {others.map((p) => {
+          const role = !pairedTurns
+            ? ""
+            : p.id === view.turn.p1
+              ? " · Người 1"
+              : p.id === view.turn.p2
+                ? " · Người 2"
+                : "";
+          const reason =
+            p.handCount === 0
+              ? "Hết bài · không thể đổi"
+              : !targets.has(p.id)
+                ? "Chưa mời được lúc này"
+                : null;
+          const name = nameOf(p.id);
           return (
-            <button
-              key={id}
-              type="button"
-              className="ct-btn ct-btn-row"
-              disabled={busy}
-              onClick={() => void invite(id)}
-              data-testid={`ct-trade-invite-${id}`}
-            >
-              <span
-                className="h-3 w-3 shrink-0 rounded-full"
-                style={{ backgroundColor: playerColor(p?.seat ?? 0) }}
-              />
-              <span className="font-bold">{nameOf(id)}</span>
-              <span className="ml-auto text-xs text-slate-400">
-                {p?.handCount ?? 0} lá
-              </span>
-            </button>
+            <li key={p.id}>
+              <button
+                type="button"
+                className="ct-trade-picker-row"
+                disabled={busy || reason !== null}
+                onClick={() => void invite(p.id)}
+                data-testid={`ct-trade-invite-${p.id}`}
+                style={{ "--pc": playerColor(p.seat) } as React.CSSProperties}
+              >
+                <span className="ct-trade-picker-avatar" aria-hidden="true">
+                  {name.trim().charAt(0).toUpperCase() || "?"}
+                </span>
+                <span className="ct-trade-picker-who">
+                  <b>
+                    {name}
+                    {role}
+                  </b>
+                  <small>{reason ?? `${p.publicVP} điểm`}</small>
+                </span>
+                <span
+                  className="ct-trade-picker-cards"
+                  title={`${p.handCount} lá tài nguyên`}
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    width="13"
+                    height="13"
+                    aria-hidden="true"
+                  >
+                    <rect
+                      x="4"
+                      y="6"
+                      width="11"
+                      height="15"
+                      rx="2"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                    />
+                    <path
+                      d="M9 3h9a2 2 0 0 1 2 2v12"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                    />
+                  </svg>
+                  <b>{p.handCount}</b>
+                </span>
+                <svg
+                  className="ct-trade-picker-chev"
+                  viewBox="0 0 24 24"
+                  width="14"
+                  height="14"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="M9 6l6 6-6 6"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.4"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </button>
+            </li>
           );
         })}
-      </div>
-      <div className="gu-actions">
-        <button type="button" onClick={onClose}>
-          Đóng
-        </button>
-      </div>
-    </GameModal>
+      </ul>
+    </div>
   );
 }
 

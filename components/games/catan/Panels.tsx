@@ -136,6 +136,7 @@ export function PlayerCard({
   largestArmy,
   gain,
   onTrade,
+  pairBadge,
 }: {
   player: CatanPlayer;
   name: string;
@@ -149,6 +150,8 @@ export function PlayerCard({
   gain?: Cards;
   /** Có thì nhấn vào thẻ sẽ hiện menu "Trao đổi" để mời người này giao dịch. */
   onTrade?: () => void;
+  /** Lượt đôi (mod 5–6): huy hiệu "1" cho người tung xúc xắc, "2" cho người có lượt phụ. */
+  pairBadge?: "1" | "2";
 }) {
   const [menu, setMenu] = useState(false);
   const menuOpen = menu && !!onTrade;
@@ -159,7 +162,11 @@ export function PlayerCard({
       ? `Đang bỏ ${discarding} lá`
       : isTurn
         ? "Đang đến lượt"
-        : "Đang chờ";
+        : pairBadge === "1"
+          ? "Người chơi chính"
+          : pairBadge === "2"
+            ? "Chờ lượt phụ"
+            : "Đang chờ";
   const stats: [StatKind, number, string][] = [
     ["cards", player.handCount, "Lá tài nguyên"],
     ["dev", player.devCount, "Lá phát triển"],
@@ -168,7 +175,7 @@ export function PlayerCard({
   ];
   return (
     <li
-      className={`ct-pcard ${isTurn ? "is-turn" : ""} ${left ? "is-left" : ""} ${onTrade ? "is-tradable" : ""}`}
+      className={`ct-pcard ${isTurn ? "is-turn" : ""} ${pairBadge ? "is-pair" : ""} ${left ? "is-left" : ""} ${onTrade ? "is-tradable" : ""}`}
       style={{ "--pc": color } as React.CSSProperties}
       data-testid={`ct-player-${player.id}`}
       onClick={onTrade ? () => setMenu((v) => !v) : undefined}
@@ -209,9 +216,27 @@ export function PlayerCard({
           </button>
         </div>
       )}
+      {/* Lượt đôi: khung vàng cho cả 2 người, số 1 (chính) / 2 (phụ) ở góc thẻ. */}
+      {pairBadge && (
+        <span
+          className={`ct-pair-badge ct-pcard-pairnum ${pairBadge === "1" ? "is-p1" : "is-p2"}`}
+          title={
+            pairBadge === "1"
+              ? "Người chơi chính (1): tung xúc xắc, giao dịch, xây dựng"
+              : "Người chơi phụ (2): có lượt phụ, chỉ đổi với ngân hàng"
+          }
+          role="img"
+          aria-label={pairBadge === "1" ? "Người chơi chính" : "Người chơi phụ"}
+          data-testid={`ct-pair-${pairBadge}-${player.id}`}
+        >
+          {pairBadge}
+        </span>
+      )}
       <div className="ct-pcard-head">
-        <span className="ct-avatar" aria-hidden="true">
-          {name.trim().charAt(0).toUpperCase() || "?"}
+        <span className="ct-avatar-wrap">
+          <span className="ct-avatar" aria-hidden="true">
+            {name.trim().charAt(0).toUpperCase() || "?"}
+          </span>
         </span>
         <span className="ct-pcard-who">
           <span className="ct-pcard-name">

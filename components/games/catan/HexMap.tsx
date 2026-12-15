@@ -81,6 +81,34 @@ const BASE_BOX = {
   h: EXTENT * 1.86,
 };
 
+/**
+ * Bàn 30 ô của mod 5–6 (hàng 3-4-5-6-5-4-3): tâm lệch trái nửa ô (x = -√3/2), rộng hơn bàn gốc
+ * khoảng 6/5 lần. Biển là lục giác đầu bằng kéo giãn: nửa rộng SEA_W, nửa cao SEA_H (đơn vị = cạnh ô).
+ */
+const EXT_CX = -Math.sqrt(3) / 2;
+const EXT_SEA = { w: 6.3, h: 6.0 };
+const EXT_BOX = {
+  x: (EXT_CX - 6.38) * S,
+  y: -6.1 * S,
+  w: 12.76 * S,
+  h: 12.2 * S,
+};
+
+/** Lục giác đầu bằng tâm (cx, 0), nửa rộng w, nửa cao h, cạnh xiên 60°. */
+const seaPoints = (cx: number, w: number, h: number) => {
+  const d = h / Math.sqrt(3);
+  return [
+    [w, 0],
+    [w - d, h],
+    [-w + d, h],
+    [-w, 0],
+    [-w + d, -h],
+    [w - d, -h],
+  ]
+    .map(([x, y]) => `${((cx + x) * S).toFixed(1)},${(y * S).toFixed(1)}`)
+    .join(" ");
+};
+
 /** Kẻ cướp: ảnh meeple trong bộ asset. */
 function Robber() {
   return (
@@ -114,8 +142,11 @@ export default function HexMap({
     zoomOut,
     reset,
     handlers,
-  } = useMapZoom(BASE_BOX);
+  } = useMapZoom(view.board.layout === "EXT_5_6" ? EXT_BOX : BASE_BOX);
   const { board } = view;
+  const ext = board.layout === "EXT_5_6";
+  // Tâm bàn (đơn vị ô): cảng đặt ra phía ngoài tính từ tâm này.
+  const centerX = ext ? EXT_CX : 0;
   const vertex = useMemo(
     () => Object.fromEntries(board.vertices.map((v) => [v.id, v])),
     [board.vertices],
@@ -166,7 +197,7 @@ export default function HexMap({
   const setOf = (playerId: string) => pieceSet(seatOf[playerId] ?? 0);
   const P = (x: number, y: number) => [x * S, y * S] as const;
 
-  const extent = EXTENT;
+  const box = ext ? EXT_BOX : BASE_BOX;
 
   // Kích thước ảnh ô lục giác (tỉ lệ 478×540, đầu nhọn).
   const hexW = S * Math.sqrt(3) * 1.01;
@@ -210,12 +241,11 @@ export default function HexMap({
 
         {/* Biển: lục giác lớn đầu bằng bao quanh đảo. */}
         <polygon
-          points={[0, 1, 2, 3, 4, 5]
-            .map((i) => {
-              const a = (60 * i * Math.PI) / 180;
-              return `${(Math.cos(a) * 5.38 * S).toFixed(1)},${(Math.sin(a) * 5.38 * S).toFixed(1)}`;
-            })
-            .join(" ")}
+          points={
+            ext
+              ? seaPoints(centerX, EXT_SEA.w, EXT_SEA.h)
+              : seaPoints(0, 5.38, 5.38 * (Math.sqrt(3) / 2))
+          }
           fill="url(#ct-sea-pattern)"
           className="ct-sea"
         />
@@ -228,8 +258,8 @@ export default function HexMap({
           const b = vertex[e.b];
           const mx = (a.x + b.x) / 2;
           const my = (a.y + b.y) / 2;
-          const len = Math.hypot(mx, my) || 1;
-          const px = mx + (mx / len) * 0.56;
+          const len = Math.hypot(mx - centerX, my) || 1;
+          const px = mx + ((mx - centerX) / len) * 0.56;
           const py = my + (my / len) * 0.56;
           const [cx, cy] = P(px, py);
           const owned = [a.id, b.id].some(
@@ -564,7 +594,7 @@ export default function HexMap({
                 );
             }
             // Nút nằm phía trên vị trí; sát mép trên thì lật xuống dưới.
-            const top = -extent * 0.93;
+            const top = box.y;
             const dy = y - 46 < top + 20 ? 44 : -44;
             return (
               <g className="ct-pending" data-testid="ct-pending">

@@ -27,7 +27,16 @@ const JOIN_ERRORS: Record<string, string> = {
   GAME_ALREADY_STARTED: "Phòng đang chơi, vui lòng thử lại sau!",
   ROOM_FULL: "Phòng đã đủ người, vui lòng thử lại sau!",
   INVALID_NICKNAME: "Tên không hợp lệ.",
+  ROOM_FULL_BASE: "Phòng đang chơi bản gốc (tối đa 4 người).",
 };
+
+/** Lỗi khi chủ phòng đổi luật / bắt đầu ván. */
+const ROOM_ERRORS: Record<string, string> = {
+  RULESET_REQUIRES_EXT_5_6: "Phòng có 5–6 người nên chỉ chơi được bản mở rộng.",
+  RULESET_EXT_NEEDS_3: "Bản mở rộng cần ít nhất 3 người chơi.",
+  INVALID_PLAYER_COUNT: "Số người chơi chưa phù hợp với trò chơi này.",
+};
+const roomError = (message: string) => ROOM_ERRORS[message] ?? message;
 
 const realtimeChannels = new WeakMap<object, Set<string>>();
 const FALLBACK_POLL_MS = 1500;
@@ -497,7 +506,9 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       await get().fetchGameState();
     } catch (err: unknown) {
       const msg =
-        err instanceof Error ? err.message : "Không thể bắt đầu trò chơi";
+        err instanceof Error
+          ? roomError(err.message)
+          : "Không thể bắt đầu trò chơi";
       set({ error: msg, isLoading: false });
       throw err;
     }
@@ -702,7 +713,10 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       if (get().roomCode === roomCode) set({ room });
     } catch (err: unknown) {
       set({
-        error: err instanceof Error ? err.message : "Không thể lưu tùy chọn",
+        error:
+          err instanceof Error
+            ? roomError(err.message)
+            : "Không thể lưu tùy chọn",
       });
     }
   },

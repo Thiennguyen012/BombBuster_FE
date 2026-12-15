@@ -7,6 +7,7 @@ import { useGameStore } from "../../store/gameStore";
 import {
   CATALOG,
   CATEGORY_FILTERS,
+  gameTags,
   matchesSearch,
   pathOfGame,
   type GameCategory,
@@ -268,7 +269,7 @@ export default function HomePage() {
                 </h3>
                 <p>{game.description}</p>
                 <ul className="home-tags">
-                  {game.tags.map((tag) => (
+                  {gameTags(game).map((tag) => (
                     <li key={tag}>{tag}</li>
                   ))}
                 </ul>

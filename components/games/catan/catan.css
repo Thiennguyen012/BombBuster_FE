@@ -95,6 +95,44 @@
   font-weight: 800;
   text-shadow: 0 1px 2px #0008;
 }
+/* Lượt đôi (mod 5–6): huy hiệu 1/2 cạnh avatar */
+.ct-avatar-wrap {
+  position: relative;
+  flex-shrink: 0;
+}
+.ct-pair-badge {
+  display: inline-grid;
+  width: 16px;
+  height: 16px;
+  place-items: center;
+  border: 1.5px solid #0b1620;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 900;
+  line-height: 1;
+}
+.ct-avatar-wrap .ct-pair-badge {
+  position: absolute;
+  right: -5px;
+  bottom: -4px;
+}
+.ct-pair-badge.is-p1 {
+  background: #f3c44b;
+  color: #2a1d00;
+}
+.ct-pair-badge.is-p2 {
+  background: #7fd0f0;
+  color: #062233;
+}
+.ct-paired-banner {
+  color: #cfeefb;
+  font-weight: 700;
+}
+.ct-paired-banner .ct-pair-badge {
+  /* không cao hơn dòng chữ để 2 dòng vẫn vừa khung trạng thái */
+  margin-right: 5px;
+  vertical-align: top;
+}
 .ct-pcard-who {
   display: flex;
   min-width: 0;
@@ -987,6 +1025,20 @@
   .ct-status {
     height: 28px;
     font-size: 10px;
+    /* 2 dòng chữ phải lọt trong 28px */
+    line-height: 1.3;
+  }
+  .ct-paired-banner .ct-pair-badge {
+    width: 12px;
+    height: 12px;
+    margin-right: 3px;
+    border-width: 1px;
+    font-size: 8px;
+  }
+  .ct-avatar-wrap .ct-pair-badge {
+    width: 12px;
+    height: 12px;
+    font-size: 8px;
   }
   .ct-log {
     font-size: 10px;
@@ -2851,41 +2903,72 @@ button.ct-card:focus-visible {
     animation: none;
   }
 }
+/* Điện thoại: nhật ký chuyển vào ngăn kéo (nút ở góc trên trái), chỗ đó dành để hiện to lá phát triển vừa chơi. */
+.ct-log-drawer {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+}
 @media (orientation: landscape) and (max-height: 540px) {
-  .ct-devplayed .ct-panel-head {
+  .ct-log-panel {
     display: none;
-  }
-  .ct-devplayed-latest {
-    gap: 6px;
-    padding: 4px;
   }
   .ct-devplayed {
-    height: 36px;
-    padding: 4px 6px;
+    height: auto;
+    min-height: 0;
+    flex: 1 1 0;
+    padding: 5px 6px;
+  }
+  .ct-devplayed .ct-panel-head {
+    margin-bottom: 3px;
+  }
+  .ct-devplayed .ct-panel-head h2 {
+    font-size: 10px;
+  }
+  .ct-devplayed-body {
+    gap: 4px;
+  }
+  .ct-devplayed-latest {
+    gap: 7px;
+    padding: 4px;
+    border-radius: 9px;
   }
   .ct-devplayed-img {
-    display: none;
+    width: auto;
+    height: 100%;
+    max-height: 150px;
+    border-radius: 6px;
   }
   .ct-devplayed-text {
-    flex-direction: row;
-    align-items: baseline;
-    gap: 5px;
-    overflow: hidden;
-    white-space: nowrap;
+    min-width: 0;
+    gap: 2px;
+    line-height: 1.2;
   }
-  .ct-devplayed-who,
-  .ct-devplayed-text b {
-    flex-shrink: 0;
+  .ct-devplayed-who {
+    font-size: 10px;
   }
   .ct-devplayed-text b {
-    font-size: 12px;
+    font-size: 13px;
   }
   .ct-devplayed-text small {
+    display: -webkit-box;
     overflow: hidden;
-    text-overflow: ellipsis;
+    font-size: 10px;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 5;
   }
   .ct-devplayed-strip {
     display: none;
+  }
+  .ct-devplayed-empty {
+    border-radius: 9px;
+  }
+  .ct-log-drawer {
+    padding: 6px 8px;
+  }
+  .ct-log-drawer .ct-log {
+    font-size: 11px;
   }
 }
 
@@ -3132,4 +3215,340 @@ button.ct-card:focus-visible {
 :is(.ct-table, .ct-shop, .ct-trade-modal, .ct-discard-modal)
   ::-webkit-scrollbar-button {
   display: none;
+}
+
+/* ---------- Cột người chơi co giãn theo chiều cao ----------
+   Mọi thẻ (tới 6 người) luôn vừa cột ở mọi tỉ lệ màn hình, không phải cuộn.
+   --n = số người (đặt inline); --c = chiều cao dành cho mỗi thẻ, mọi kích thước bên trong tính theo --c
+   và không vượt cỡ mặc định (--*-max). Thẻ thấp thì ẩn dòng trạng thái, rất thấp thì ẩn hàng số liệu. */
+.ct-col-players {
+  container: ctplayers / size;
+  --gap: 8px;
+  --pad-max: 10px;
+  --avatar-max: 30px;
+  --name-max: 13px;
+  --status-max: 11px;
+  --vp-max: 22px;
+  --stat-max: 15px;
+  --statnum-max: 13px;
+  --award-max: 26px;
+  gap: var(--gap);
+}
+.ct-col-players .ct-pcard {
+  --c: min(
+    120px,
+    calc((100cqh - (var(--n, 4) - 1) * var(--gap)) / var(--n, 4))
+  );
+  flex-shrink: 0;
+  gap: clamp(1px, calc(var(--c) * 0.06), 8px);
+  padding: clamp(2px, calc(var(--c) * 0.07), var(--pad-max))
+    clamp(4px, calc(var(--c) * 0.1), var(--pad-max));
+}
+.ct-col-players .ct-avatar {
+  width: clamp(13px, calc(var(--c) * 0.34), var(--avatar-max));
+  height: clamp(13px, calc(var(--c) * 0.34), var(--avatar-max));
+  border-width: clamp(1px, calc(var(--c) * 0.025), 2px);
+  font-size: clamp(7px, calc(var(--c) * 0.15), 13px);
+}
+.ct-col-players .ct-pcard-who {
+  line-height: 1.15;
+}
+.ct-col-players .ct-pcard-name {
+  font-size: clamp(9px, calc(var(--c) * 0.17), var(--name-max));
+}
+.ct-col-players .ct-pcard-status {
+  /* Thẻ cao dưới ~54px thì dòng trạng thái thu về 0 (viền vàng vẫn báo ai đang đến lượt). */
+  max-height: clamp(0px, calc((var(--c) - 50px) * 4), 16px);
+  overflow: hidden;
+  font-size: clamp(8px, calc(var(--c) * 0.13), var(--status-max));
+}
+.ct-col-players .ct-pcard-vp b {
+  font-size: clamp(11px, calc(var(--c) * 0.26), var(--vp-max));
+}
+.ct-col-players .ct-pcard-vp small {
+  max-height: clamp(0px, calc((var(--c) - 50px) * 4), 14px);
+  overflow: hidden;
+}
+.ct-col-players .ct-pcard-awards svg {
+  width: clamp(12px, calc(var(--c) * 0.3), var(--award-max));
+  height: clamp(12px, calc(var(--c) * 0.3), var(--award-max));
+}
+.ct-col-players .ct-pcard-stats {
+  /* Thẻ cao dưới ~36px: bỏ hàng số liệu, chỉ giữ tên và điểm. */
+  max-height: clamp(0px, calc((var(--c) - 34px) * 6), 40px);
+  overflow: hidden;
+}
+.ct-col-players .ct-pcard-stats span {
+  padding: clamp(0px, calc(var(--c) * 0.05), 5px) 2px;
+}
+.ct-col-players .ct-pcard-stats svg {
+  width: clamp(8px, calc(var(--c) * 0.17), var(--stat-max));
+  height: clamp(8px, calc(var(--c) * 0.17), var(--stat-max));
+}
+.ct-col-players .ct-pcard-stats b {
+  font-size: clamp(8px, calc(var(--c) * 0.16), var(--statnum-max));
+}
+.ct-col-players .ct-avatar-wrap .ct-pair-badge {
+  width: clamp(10px, calc(var(--c) * 0.18), 16px);
+  height: clamp(10px, calc(var(--c) * 0.18), 16px);
+  font-size: clamp(7px, calc(var(--c) * 0.11), 10px);
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  .ct-col-players {
+    --gap: 4px;
+    --pad-max: 6px;
+    --avatar-max: 20px;
+    --name-max: 11px;
+    --status-max: 9px;
+    --vp-max: 15px;
+    --stat-max: 11px;
+    --statnum-max: 10px;
+    --award-max: 16px;
+  }
+}
+
+/* Lượt đôi: cả 2 người của lượt được tô khung vàng; số 1/2 nằm ở góc trên trái thẻ. */
+.ct-pcard.is-pair {
+  border-color: var(--ct-accent);
+  box-shadow: 0 0 0 1px var(--ct-accent);
+}
+.ct-pcard.is-pair:not(.is-turn) {
+  box-shadow: none;
+}
+.ct-col-players .ct-pcard-pairnum {
+  position: absolute;
+  z-index: 1;
+  top: -6px;
+  left: -6px;
+  width: clamp(13px, calc(var(--c) * 0.28), 20px);
+  height: clamp(13px, calc(var(--c) * 0.28), 20px);
+  font-size: clamp(8px, calc(var(--c) * 0.14), 12px);
+  box-shadow: 0 1px 3px #0009;
+}
+
+/* ---------- Popup chọn người giao dịch: bật ra bên trái nút "Giao dịch" ---------- */
+.ct-actions {
+  position: relative;
+}
+.ct-action-btn.is-open {
+  border-color: var(--ct-accent);
+  color: var(--ct-accent);
+}
+.ct-trade-picker-backdrop {
+  position: fixed;
+  z-index: 70;
+  inset: 0;
+}
+.ct-trade-picker {
+  position: absolute;
+  z-index: 71;
+  right: calc(100% + 8px);
+  bottom: 0;
+  display: flex;
+  width: 300px;
+  max-height: min(420px, calc(100dvh - 24px));
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 10px 10px;
+  border: 1px solid #2b4459;
+  border-radius: 14px;
+  background: #0f1c28;
+  box-shadow: 0 14px 40px #000b;
+  animation: ct-picker-in 160ms ease-out;
+}
+.ct-trade-picker-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 0 4px;
+}
+.ct-trade-picker-head b {
+  flex-shrink: 0;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.ct-trade-picker-head small {
+  overflow: hidden;
+  color: #7f93a3;
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ct-trade-picker-list {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  gap: 4px;
+  overflow-y: auto;
+}
+.ct-trade-picker-row {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 8px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: #e6edf2;
+  text-align: left;
+  cursor: pointer;
+}
+.ct-trade-picker-row:hover:not(:disabled),
+.ct-trade-picker-row:focus-visible {
+  border-color: #35546c;
+  background: #162839;
+}
+.ct-trade-picker-row:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+.ct-trade-picker-avatar {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  place-items: center;
+  border: 2px solid #ffffff2e;
+  border-radius: 999px;
+  background: var(--pc);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 800;
+  text-shadow: 0 1px 2px #0008;
+}
+.ct-trade-picker-who {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  line-height: 1.25;
+}
+.ct-trade-picker-who b {
+  overflow: hidden;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ct-trade-picker-who small {
+  color: #7f93a3;
+  font-size: 11px;
+}
+.ct-trade-picker-cards {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 7px;
+  border: 1px solid #1e3144;
+  border-radius: 7px;
+  background: #0b1520;
+  font-size: 12px;
+}
+.ct-trade-picker-chev {
+  flex-shrink: 0;
+  color: #7f93a3;
+}
+@keyframes ct-picker-in {
+  from {
+    opacity: 0;
+    transform: translateX(8px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ct-trade-picker {
+    animation: none;
+  }
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  .ct-trade-picker {
+    width: 230px;
+    max-height: calc(100dvh - 16px);
+    gap: 5px;
+    padding: 8px 6px 6px;
+    border-radius: 11px;
+  }
+  .ct-trade-picker-head b {
+    font-size: 12px;
+  }
+  .ct-trade-picker-head small {
+    font-size: 9px;
+  }
+  .ct-trade-picker-row {
+    gap: 7px;
+    padding: 4px 6px;
+  }
+  .ct-trade-picker-avatar {
+    width: 22px;
+    height: 22px;
+    font-size: 10px;
+  }
+  .ct-trade-picker-who b {
+    font-size: 11px;
+  }
+  .ct-trade-picker-who small {
+    font-size: 9px;
+  }
+  .ct-trade-picker-cards {
+    padding: 2px 5px;
+    font-size: 10px;
+  }
+}
+
+/* Popup chọn người bị cướp: nhỏ gọn, nổi cạnh ô Kẻ cướp (toạ độ màn hình đo từ ô). */
+.ct-steal-picker {
+  position: fixed;
+  right: auto;
+  bottom: auto;
+  width: 180px;
+  max-height: calc(100dvh - 16px);
+  gap: 4px;
+  padding: 7px 6px 6px;
+  border-radius: 11px;
+}
+.ct-steal-picker .ct-trade-picker-head {
+  padding: 0 3px;
+}
+.ct-steal-picker .ct-trade-picker-head b {
+  font-size: 12px;
+}
+.ct-steal-picker .ct-trade-picker-head small {
+  display: none;
+}
+.ct-steal-picker .ct-trade-picker-list {
+  gap: 2px;
+}
+.ct-steal-picker .ct-trade-picker-row {
+  gap: 6px;
+  padding: 4px 5px;
+  border-radius: 8px;
+}
+.ct-steal-picker .ct-trade-picker-avatar {
+  width: 22px;
+  height: 22px;
+  border-width: 1.5px;
+  font-size: 10px;
+}
+.ct-steal-picker .ct-trade-picker-who b {
+  font-size: 12px;
+}
+.ct-steal-picker .ct-trade-picker-who small {
+  font-size: 9px;
+}
+.ct-steal-picker .ct-trade-picker-cards {
+  padding: 1px 5px;
+  border-radius: 6px;
+  font-size: 10px;
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  .ct-steal-picker {
+    width: 160px;
+  }
+  .ct-steal-picker .ct-trade-picker-avatar {
+    width: 18px;
+    height: 18px;
+    font-size: 9px;
+  }
+  .ct-steal-picker .ct-trade-picker-who b {
+    font-size: 11px;
+  }
 }
