@@ -61,10 +61,15 @@ export type AuthResponse = {
 export async function createRoom(
   nickname: string,
   gameType?: string,
+  password?: string,
 ): Promise<AuthResponse> {
   return request<AuthResponse>("/api/rooms", {
     method: "POST",
-    body: JSON.stringify(gameType ? { nickname, gameType } : { nickname }),
+    body: JSON.stringify({
+      nickname,
+      ...(gameType ? { gameType } : {}),
+      ...(password ? { password } : {}),
+    }),
   });
 }
 

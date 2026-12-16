@@ -31,6 +31,7 @@ test("room chat reaches another player through Reverb", async ({
     await host.goto("/");
     await host.getByLabel("Tên của bạn").fill("Host test");
     await host.getByRole("button", { name: "Tạo phòng mới" }).click();
+    await host.getByTestId("create-password-skip").click();
     await expect(host.getByTestId("room-code")).toBeVisible();
     code = (await host.getByTestId("room-code").innerText()).replace(/\s/g, "");
     token = await host.evaluate(

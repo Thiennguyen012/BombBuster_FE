@@ -7,6 +7,7 @@ import BombLogo from "./BombLogo";
 import CatLogo from "./CatLogo";
 import { DEFAULT_GAME, getGame } from "../lib/games/registry";
 import { INVITE_PARAM, inviteCodeFrom } from "../lib/games/catalog";
+import CreateRoomPasswordDialog from "./CreateRoomPasswordDialog";
 import "./lobby.css";
 
 const CODE_LENGTH = 6;
@@ -35,6 +36,8 @@ export default function Lobby({
   const [joinAttempted, setJoinAttempted] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
   const [roomPassword, setRoomPassword] = useState("");
+  /** Đang hiện hộp hỏi mật khẩu khi tạo phòng. */
+  const [askPassword, setAskPassword] = useState(false);
   const passwordInput = useRef<HTMLInputElement | null>(null);
   /** Mã phòng lấy từ link mời (?room=…), điền sẵn vào ô mã. */
   const [invitedCode, setInvitedCode] = useState<string | null>(null);
@@ -77,12 +80,21 @@ export default function Lobby({
     setLocalError(null);
     setJoinAttempted(false);
   };
-  const handleCreateRoom = async (event: React.FormEvent) => {
+  // Bấm TẠO PHÒNG: hỏi mật khẩu trước (có thể bỏ qua) rồi mới tạo.
+  const handleCreateRoom = (event: React.FormEvent) => {
     event.preventDefault();
     clearFeedback();
     if (!validName || isLoading) return;
+    setAskPassword(true);
+  };
+  const doCreateRoom = async (password?: string) => {
+    setAskPassword(false);
     try {
-      await createRoom(nickname.trim(), game.slug);
+      if (password) {
+        await createRoom(nickname.trim(), game.slug, password);
+      } else {
+        await createRoom(nickname.trim(), game.slug);
+      }
     } catch {
       /* The store reports the error. */
     }
@@ -357,6 +369,13 @@ export default function Lobby({
           )}
         </div>
       </div>
+      {askPassword && (
+        <CreateRoomPasswordDialog
+          onConfirm={(password) => void doCreateRoom(password)}
+          onSkip={() => void doCreateRoom()}
+          onCancel={() => setAskPassword(false)}
+        />
+      )}
     </div>
   );
 }

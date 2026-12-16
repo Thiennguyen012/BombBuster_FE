@@ -30,6 +30,7 @@ test("two players complete setup and a real dual cut", async ({
   await hostPage.getByPlaceholder(/Chuyên viên/).fill("An");
   const create = responseFor(hostPage, /\/api\/rooms$/);
   await hostPage.getByRole("button", { name: /Tạo phòng mới/ }).click();
+  await hostPage.getByTestId("create-password-skip").click();
   const host = await (await create).json();
   await expect(hostPage.getByText(host.code)).toBeVisible();
   await guestPage.goto("/");

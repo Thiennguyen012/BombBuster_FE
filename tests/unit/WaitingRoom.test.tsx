@@ -205,8 +205,21 @@ describe("WaitingRoom Component", () => {
       "true",
     );
     expect(screen.getByTestId("mission-title")).toBeInTheDocument();
+    expect(screen.getByTestId("settings-pane-room")).toHaveAttribute(
+      "aria-hidden",
+      "true",
+    );
     fireEvent.click(screen.getByTestId("settings-tab-room"));
-    expect(screen.queryByTestId("mission-title")).toBeNull();
+    // Cả hai tab vẫn nằm trong khung (để giữ chiều cao), tab không chọn bị ẩn.
+    expect(screen.getByTestId("settings-pane-game")).toHaveAttribute(
+      "aria-hidden",
+      "true",
+    );
+    expect(screen.getByTestId("settings-pane-game")).toHaveClass("invisible");
+    expect(screen.getByTestId("settings-pane-room")).toHaveAttribute(
+      "aria-hidden",
+      "false",
+    );
     expect(screen.getByTestId("room-lock-status")).toHaveTextContent(
       "Phòng đang mở",
     );

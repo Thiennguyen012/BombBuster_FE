@@ -115,12 +115,13 @@
   }
 
   /* Tab Cài đặt game / Cài đặt phòng */
-  .wr-side {
-    gap: 6px;
+  /* Cột có chiều cao cố định theo màn hình: tab nào dài thì tự cuộn bên trong. */
+  .wr-tabpanels {
+    grid-template-rows: minmax(0, 1fr);
   }
   .wr-tabs {
-    padding: 3px;
-    border-radius: 10px;
+    padding: 4px;
+    border-radius: 12px 12px 0 0;
   }
   .wr-tab {
     min-height: 26px;
@@ -129,7 +130,14 @@
     font-size: 11px;
   }
   .wr-room-settings {
-    gap: 10px;
+    gap: 8px;
+  }
+  .wr-room-settings form {
+    gap: 5px;
+  }
+  .wr-room-settings svg.w-5 {
+    width: 15px;
+    height: 15px;
   }
   .wr-room-settings h2 {
     font-size: 12px;
@@ -139,14 +147,24 @@
     padding: 6px 10px;
   }
   .wr-room-settings .text-sm {
-    font-size: 12px;
+    font-size: 11px;
+    line-height: 1.3;
   }
   .wr-room-settings .text-xs {
-    font-size: 10px;
+    font-size: 9.5px;
+    line-height: 1.35;
   }
   .wr-room-settings input,
   .wr-room-settings button {
-    min-height: 32px;
+    min-height: 28px;
+    height: 28px;
+    border-radius: 7px;
+  }
+  .wr-room-settings input {
+    font-size: 11px;
+  }
+  .wr-room-settings button {
+    padding-inline: 10px;
   }
 
   /* Người chơi: 5 hàng gọn */
@@ -434,8 +452,19 @@
   }
 }
 
-/* Panel trong tab cài đặt lấp đầy chiều cao cột (thay cho ô lưới cũ). */
-.wr-tabpanel > .wr-panel {
+/* Hai tab cài đặt chồng lên nhau trong cùng ô lưới: khung cao bằng tab dài hơn,
+   panel của mỗi tab lấp đầy chiều cao đó. */
+.wr-tabpane {
+  grid-area: 1 / 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.wr-tabpane > .wr-panel {
   flex: 1 1 auto;
   min-height: 0;
+  /* Liền với thanh tab phía trên: bỏ bo góc và viền trên. */
+  border-top-width: 0;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
 }

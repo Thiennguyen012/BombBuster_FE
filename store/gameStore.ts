@@ -141,7 +141,12 @@ interface GameStoreState {
   clearError: () => void;
   clearRoomNotice: () => void;
 
-  createRoom: (nickname: string, gameType?: string) => Promise<void>;
+  /** Tạo phòng; có `password` thì phòng bị khóa ngay khi tạo. */
+  createRoom: (
+    nickname: string,
+    gameType?: string,
+    password?: string,
+  ) => Promise<void>;
   setRoomOptions: (options: Record<string, unknown>) => Promise<void>;
   /** Chủ phòng khóa phòng bằng mật khẩu (null = mở khóa). Trả về true nếu lưu được. */
   setRoomPassword: (password: string | null) => Promise<boolean>;
@@ -259,11 +264,11 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
   clearError: () => set({ error: null }),
   clearRoomNotice: () => set({ roomNotice: null }),
 
-  createRoom: async (nickname, gameType = DEFAULT_GAME_TYPE) => {
+  createRoom: async (nickname, gameType = DEFAULT_GAME_TYPE, password) => {
     set({ isLoading: true, error: null });
     try {
       const res = await withRoomLock(async () => {
-        const created = await api.createRoom(nickname, gameType);
+        const created = await api.createRoom(nickname, gameType, password);
         saveSession({
           token: created.token,
           playerId: created.playerId,
@@ -294,7 +299,8 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       get().startPolling("room");
       await get().fetchRoom();
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Không thể tạo phòng";
+      const msg =
+        err instanceof Error ? roomError(err.message) : "Không thể tạo phòng";
       set({ error: msg, isLoading: false });
       throw err;
     }

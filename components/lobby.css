@@ -584,3 +584,78 @@ html:has(.room-background.lobby-theme-exploding-kittens),
 html:has(.room-background.lobby-theme-exploding-kittens) body {
   background: #ec4f7d;
 }
+
+/* Hộp hỏi mật khẩu khi tạo phòng: dùng lại khung thẻ sảnh (theo theme từng game). */
+.lobby-dialog-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: #020a10b3;
+  backdrop-filter: blur(3px);
+}
+.lobby-dialog.lobby-card {
+  width: min(440px, 100%);
+  margin: 0;
+  padding: 26px 28px 28px;
+}
+.lobby-dialog-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-top: 16px;
+}
+.lobby-dialog-ok,
+.lobby-dialog-skip {
+  height: 56px;
+  border-radius: 18px;
+  font-size: 20px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.lobby-dialog-ok {
+  border: 0;
+  color: #081521;
+  background: linear-gradient(110deg, #ffaf18, #ff8011);
+}
+.lobby-dialog-ok:not(:disabled):hover {
+  filter: brightness(1.12);
+}
+/* Chưa đủ 4 ký tự: nút OK xám, không bấm được. */
+.lobby-dialog-ok:disabled {
+  color: #8696a3;
+  background: #26343f;
+  cursor: not-allowed;
+}
+.lobby-dialog-skip {
+  border: 3px solid #2a3c47;
+  color: #d5dee5;
+  background: transparent;
+}
+.lobby-dialog-skip:hover {
+  border-color: #3d5463;
+  color: #fff;
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  .lobby-dialog.lobby-card {
+    width: min(380px, 100%);
+    padding: 16px;
+  }
+  .lobby-dialog-actions {
+    gap: 8px;
+    margin-top: 10px;
+  }
+  .lobby-dialog-ok,
+  .lobby-dialog-skip {
+    height: 42px;
+    border-radius: 14px;
+    border-width: 2px;
+    font-size: 16px;
+  }
+  .lobby-dialog-ok {
+    border-width: 0;
+  }
+}

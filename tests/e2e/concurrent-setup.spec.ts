@@ -39,6 +39,7 @@ test("four players place initial tokens concurrently", async ({
     await pages[0].goto("/");
     await pages[0].getByPlaceholder(/Chuyên viên/).fill("Host");
     await pages[0].getByRole("button", { name: /Tạo phòng mới/ }).click();
+    await pages[0].getByTestId("create-password-skip").click();
     const members = [{ ...(await (await created).json()), page: pages[0] }];
     for (let i = 1; i < 4; i++) {
       const page = pages[i];

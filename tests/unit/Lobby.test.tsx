@@ -133,7 +133,7 @@ describe("Lobby Component", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
-  it("creates a room with the entered nickname", () => {
+  it("creates an open room when the password prompt is skipped", () => {
     const createRoom = vi.fn().mockResolvedValue(undefined);
     useGameStore.setState({ createRoom });
     render(<Lobby />);
@@ -141,7 +141,47 @@ describe("Lobby Component", () => {
       target: { value: "Player1" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Tạo phòng mới" }));
+    // Hỏi mật khẩu trước khi tạo.
+    expect(screen.getByTestId("create-password-dialog")).toBeInTheDocument();
+    expect(createRoom).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId("create-password-skip"));
     expect(createRoom).toHaveBeenCalledWith("Player1", "bombbusters");
+    expect(screen.queryByTestId("create-password-dialog")).toBeNull();
+  });
+
+  it("creates a locked room once a valid password is entered", () => {
+    const createRoom = vi.fn().mockResolvedValue(undefined);
+    useGameStore.setState({ createRoom });
+    render(<Lobby />);
+    fireEvent.change(screen.getByLabelText("Tên của bạn"), {
+      target: { value: "Player1" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Tạo phòng mới" }));
+    const ok = screen.getByTestId("create-password-ok");
+    expect(ok).toBeDisabled();
+    fireEvent.change(screen.getByTestId("create-password-input"), {
+      target: { value: "ab" },
+    });
+    expect(ok).toBeDisabled();
+    fireEvent.change(screen.getByTestId("create-password-input"), {
+      target: { value: " meo123 " },
+    });
+    expect(ok).toBeEnabled();
+    fireEvent.click(ok);
+    expect(createRoom).toHaveBeenCalledWith("Player1", "bombbusters", "meo123");
+  });
+
+  it("closes the password prompt with Escape without creating a room", () => {
+    const createRoom = vi.fn().mockResolvedValue(undefined);
+    useGameStore.setState({ createRoom });
+    render(<Lobby />);
+    fireEvent.change(screen.getByLabelText("Tên của bạn"), {
+      target: { value: "Player1" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Tạo phòng mới" }));
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByTestId("create-password-dialog")).toBeNull();
+    expect(createRoom).not.toHaveBeenCalled();
   });
 
   it("prefills the room code from an invite link and joins with it", async () => {

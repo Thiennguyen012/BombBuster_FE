@@ -204,6 +204,7 @@ test.describe("Bomb Busters Game Flow", () => {
     await pageAlice.goto("/");
     await pageAlice.fill('input[placeholder*="Chuyên viên"]', "Alice");
     await pageAlice.click('button:has-text("Tạo phòng mới")');
+    await pageAlice.getByTestId("create-password-skip").click();
 
     // Alice is now in waiting room
     await expect(pageAlice.locator("text=TEST99")).toBeVisible();
