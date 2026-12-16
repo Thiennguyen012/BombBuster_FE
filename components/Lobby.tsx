@@ -1,11 +1,12 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useGameStore } from "../store/gameStore";
 import BombLogo from "./BombLogo";
 import CatLogo from "./CatLogo";
 import { DEFAULT_GAME, getGame } from "../lib/games/registry";
+import { INVITE_PARAM, inviteCodeFrom } from "../lib/games/catalog";
 import "./lobby.css";
 
 const CODE_LENGTH = 6;
@@ -24,6 +25,7 @@ export default function Lobby({
     isLoading,
     error,
     clearError,
+    passwordRoomCode,
   } = useGameStore();
   const game = getGame(gameSlug);
   const [roomCodeInput, setRoomCodeInput] = useState("");
@@ -32,11 +34,43 @@ export default function Lobby({
   const [clickedCodeCell, setClickedCodeCell] = useState<number | null>(null);
   const [joinAttempted, setJoinAttempted] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
+  const [roomPassword, setRoomPassword] = useState("");
+  const passwordInput = useRef<HTMLInputElement | null>(null);
+  /** Mã phòng lấy từ link mời (?room=…), điền sẵn vào ô mã. */
+  const [invitedCode, setInvitedCode] = useState<string | null>(null);
+  const nameInput = useRef<HTMLInputElement | null>(null);
+
+  // Mở từ link mời: điền sẵn mã phòng, bỏ tham số khỏi thanh địa chỉ, đưa con trỏ vào ô tên.
+  useEffect(() => {
+    const code = inviteCodeFrom(window.location.search);
+    if (!code) return;
+    // Xoá tham số trong timer: nếu effect bị huỷ (Strict Mode chạy hai lần) thì lần sau vẫn đọc được mã.
+    const timer = setTimeout(() => {
+      const url = new URL(window.location.href);
+      url.searchParams.delete(INVITE_PARAM);
+      window.history.replaceState(window.history.state, "", url.toString());
+      setRoomCodeInput(code);
+      setCodeCaret(code.length);
+      setInvitedCode(code);
+      if (!nameInput.current?.value.trim()) nameInput.current?.focus();
+    }, 0);
+    return () => clearTimeout(timer);
+  }, []);
   const displayedError = localError || error;
   const isRoomMissing =
     joinAttempted &&
     (error === "ROOM_NOT_FOUND" || error === "Không tìm thấy phòng");
   const validName = nickname.trim().length > 0;
+  /** Phòng đang nhập đã báo cần mật khẩu: hiện ô mật khẩu. */
+  const needsPassword =
+    roomCodeInput.length === CODE_LENGTH && passwordRoomCode === roomCodeInput;
+
+  // Server vừa báo phòng có khóa: đưa con trỏ vào ô mật khẩu.
+  useEffect(() => {
+    if (!needsPassword) return;
+    const timer = setTimeout(() => passwordInput.current?.focus(), 0);
+    return () => clearTimeout(timer);
+  }, [needsPassword, error]);
 
   const clearFeedback = () => {
     clearError();
@@ -60,7 +94,11 @@ export default function Lobby({
     setJoinAttempted(true);
     if (!validName || roomCodeInput.length !== CODE_LENGTH || isLoading) return;
     try {
-      await joinRoom(roomCodeInput, nickname.trim());
+      if (needsPassword) {
+        await joinRoom(roomCodeInput, nickname.trim(), roomPassword.trim());
+      } else {
+        await joinRoom(roomCodeInput, nickname.trim());
+      }
     } catch {
       /* The store reports the error. */
     }
@@ -103,6 +141,7 @@ export default function Lobby({
             </svg>
             <span className="lobby-sr-only">Tên của bạn</span>
             <input
+              ref={nameInput}
               value={nickname}
               onChange={(event) => {
                 setNickname(event.target.value);
@@ -261,6 +300,31 @@ export default function Lobby({
               VÀO <span aria-hidden="true">→</span>
             </button>
           </form>
+          {needsPassword && (
+            <form onSubmit={handleJoinRoom}>
+              <label className="lobby-name lobby-password">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <rect x="5" y="11" width="14" height="10" rx="2" />
+                  <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+                </svg>
+                <span className="lobby-sr-only">Mật khẩu phòng</span>
+                <input
+                  ref={passwordInput}
+                  type="password"
+                  value={roomPassword}
+                  onChange={(event) => {
+                    setRoomPassword(event.target.value);
+                    clearError();
+                    setLocalError(null);
+                  }}
+                  placeholder="Mật khẩu phòng"
+                  autoComplete="off"
+                  maxLength={32}
+                  data-testid="lobby-room-password"
+                />
+              </label>
+            </form>
+          )}
           {isLoading && (
             <p className="lobby-hint" role="status">
               Đang xử lý...
@@ -268,9 +332,24 @@ export default function Lobby({
           )}
           {!validName && roomCodeInput.length === CODE_LENGTH && !isLoading && (
             <p className="lobby-hint" role="status">
-              Nhập tên của bạn để vào phòng.
+              {invitedCode === roomCodeInput
+                ? `Bạn được mời vào phòng ${invitedCode}. Nhập tên của bạn rồi bấm VÀO.`
+                : "Nhập tên của bạn để vào phòng."}
             </p>
           )}
+          {validName &&
+            invitedCode &&
+            invitedCode === roomCodeInput &&
+            !isLoading &&
+            !displayedError && (
+              <p
+                className="lobby-hint"
+                role="status"
+                data-testid="lobby-invite"
+              >
+                Bạn được mời vào phòng {invitedCode}. Bấm VÀO để tham gia.
+              </p>
+            )}
           {displayedError && (
             <p id="lobby-error" className="lobby-error" role="alert">
               {isRoomMissing ? "Không tìm thấy phòng" : displayedError}

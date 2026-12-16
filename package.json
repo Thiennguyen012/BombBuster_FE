@@ -3,10 +3,13 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "predev": "node scripts/generate-avatars.mjs",
     "dev": "next dev --webpack",
+    "prebuild": "node scripts/generate-avatars.mjs",
     "build": "next build --webpack",
     "start": "next start",
     "lint": "eslint",
+    "pretest": "node scripts/generate-avatars.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",

@@ -92,6 +92,8 @@ export type GameProjection = {
 export type RoomPlayer = {
   id: string;
   nickname: string;
+  /** Mã avatar có sẵn (lib/avatars); null/thiếu = avatar chữ cái. */
+  avatar?: string | null;
   ready?: boolean;
 };
 
@@ -126,6 +128,8 @@ export type RoomDetails = {
   gameType?: string;
   /** Tùy chọn riêng của game do host chỉnh trong phòng chờ. */
   options?: Record<string, unknown>;
+  /** Phòng đã được chủ phòng khóa bằng mật khẩu. */
+  locked?: boolean;
   selectedMission?: string;
   readyCountdownEndsAt?: string | null;
   players: RoomPlayer[];

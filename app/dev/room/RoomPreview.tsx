@@ -38,6 +38,41 @@ export default function RoomPreview() {
       },
       fetchMissions: async () => undefined,
       fetchRoom: async () => undefined,
+      // Xem trước khóa phòng không cần backend.
+      setRoomPassword: async (password: string | null) => {
+        const room = useGameStore.getState().room;
+        if (room)
+          useGameStore.setState({
+            room: { ...room, locked: password !== null },
+          });
+        return true;
+      },
+      setAvatar: async (avatar: string | null) => {
+        const room = useGameStore.getState().room;
+        if (room)
+          useGameStore.setState({
+            room: {
+              ...room,
+              players: room.players.map((p) =>
+                p.id === "p1" ? { ...p, avatar } : p,
+              ),
+            },
+          });
+        return true;
+      },
+      renameSelf: async (nickname: string) => {
+        const room = useGameStore.getState().room;
+        if (room)
+          useGameStore.setState({
+            room: {
+              ...room,
+              players: room.players.map((p) =>
+                p.id === "p1" ? { ...p, nickname } : p,
+              ),
+            },
+          });
+        return true;
+      },
     } as never);
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setGame(gameType);

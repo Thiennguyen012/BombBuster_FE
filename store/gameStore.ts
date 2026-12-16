@@ -19,6 +19,7 @@ import {
   removeSession,
   saveSession,
   rememberGameType,
+  renameActiveSession,
   selectSession,
 } from "../lib/savedSessions";
 
@@ -28,13 +29,25 @@ const JOIN_ERRORS: Record<string, string> = {
   ROOM_FULL: "Phòng đã đủ người, vui lòng thử lại sau!",
   INVALID_NICKNAME: "Tên không hợp lệ.",
   ROOM_FULL_BASE: "Phòng đang chơi bản gốc (tối đa 4 người).",
+  ROOM_PASSWORD_REQUIRED: "Phòng đã khóa. Nhập mật khẩu để vào.",
+  ROOM_PASSWORD_WRONG: "Sai mật khẩu phòng.",
 };
+/** Lỗi vào phòng do phòng có mật khẩu: sảnh hiện thêm ô nhập mật khẩu. */
+const PASSWORD_ERRORS = new Set([
+  "ROOM_PASSWORD_REQUIRED",
+  "ROOM_PASSWORD_WRONG",
+]);
 
 /** Lỗi khi chủ phòng đổi luật / bắt đầu ván. */
 const ROOM_ERRORS: Record<string, string> = {
   RULESET_REQUIRES_EXT_5_6: "Phòng có 5–6 người nên chỉ chơi được bản mở rộng.",
   RULESET_EXT_NEEDS_3: "Bản mở rộng cần ít nhất 3 người chơi.",
   INVALID_PLAYER_COUNT: "Số người chơi chưa phù hợp với trò chơi này.",
+  INVALID_ROOM_PASSWORD: "Mật khẩu phòng cần từ 4 đến 32 ký tự.",
+  HOST_ONLY: "Chỉ chủ phòng mới làm được việc này.",
+  INVALID_NICKNAME: "Tên cần từ 1 đến 20 ký tự.",
+  GAME_IN_PROGRESS: "Ván đang chơi, chưa đổi được.",
+  INVALID_AVATAR: "Avatar không hợp lệ.",
 };
 const roomError = (message: string) => ROOM_ERRORS[message] ?? message;
 
@@ -110,6 +123,8 @@ interface GameStoreState {
   actionMessage: string | null;
   isLoading: boolean;
   error: string | null;
+  /** Mã phòng vừa từ chối vì cần mật khẩu: sảnh hiện ô mật khẩu cho đúng phòng đó. */
+  passwordRoomCode: string | null;
 
   // Realtime & timers
   echoInstance: ReturnType<typeof createEcho> | null;
@@ -128,8 +143,18 @@ interface GameStoreState {
 
   createRoom: (nickname: string, gameType?: string) => Promise<void>;
   setRoomOptions: (options: Record<string, unknown>) => Promise<void>;
+  /** Chủ phòng khóa phòng bằng mật khẩu (null = mở khóa). Trả về true nếu lưu được. */
+  setRoomPassword: (password: string | null) => Promise<boolean>;
+  /** Đổi tên của mình trong phòng chờ. Trả về true nếu đổi được. */
+  renameSelf: (nickname: string) => Promise<boolean>;
+  /** Chọn avatar có sẵn cho mình (null = avatar chữ cái). */
+  setAvatar: (avatar: string | null) => Promise<boolean>;
   performGameAction: (action: GenericActionBody) => Promise<void>;
-  joinRoom: (code: string, nickname: string) => Promise<void>;
+  joinRoom: (
+    code: string,
+    nickname: string,
+    password?: string,
+  ) => Promise<void>;
   fetchMissions: () => Promise<void>;
   selectRoomMission: (mission: string) => Promise<void>;
   toggleReady: (ready: boolean) => Promise<void>;
@@ -186,6 +211,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
   actionMessage: null,
   isLoading: false,
   error: null,
+  passwordRoomCode: null,
 
   echoInstance: null,
   pollingTimer: null,
@@ -274,11 +300,11 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     }
   },
 
-  joinRoom: async (code, nickname) => {
+  joinRoom: async (code, nickname, password) => {
     set({ isLoading: true, error: null });
     try {
       const res = await withRoomLock(async () => {
-        const joined = await api.joinRoom(code, nickname);
+        const joined = await api.joinRoom(code, nickname, password);
         saveSession({
           token: joined.token,
           playerId: joined.playerId,
@@ -302,6 +328,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
         isHost: false,
         roomNotice: null,
         isLoading: false,
+        passwordRoomCode: null,
       });
       get().initRealtime();
       get().startPolling("room");
@@ -313,7 +340,13 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
           : err instanceof Error
             ? err.message
             : "Không thể vào phòng";
-      set({ error: msg, isLoading: false });
+      set({
+        error: msg,
+        isLoading: false,
+        ...(err instanceof api.ApiError && PASSWORD_ERRORS.has(err.code)
+          ? { passwordRoomCode: code.toUpperCase() }
+          : {}),
+      });
       throw err;
     }
   },
@@ -721,6 +754,63 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     }
   },
 
+  setAvatar: async (avatar) => {
+    const { roomCode, token } = get();
+    if (!roomCode || !token) return false;
+    set({ error: null });
+    try {
+      const room = await api.setPlayerAvatar(roomCode, avatar, token);
+      if (get().roomCode === roomCode) set({ room });
+      return true;
+    } catch (err: unknown) {
+      set({
+        error:
+          err instanceof Error
+            ? roomError(err.message)
+            : "Không thể đổi avatar",
+      });
+      return false;
+    }
+  },
+
+  renameSelf: async (nickname) => {
+    const { roomCode, token } = get();
+    const name = nickname.trim();
+    if (!roomCode || !token || !name) return false;
+    set({ error: null });
+    try {
+      const room = await api.renamePlayer(roomCode, name, token);
+      renameActiveSession(name);
+      if (get().roomCode === roomCode) set({ room, nickname: name });
+      return true;
+    } catch (err: unknown) {
+      set({
+        error:
+          err instanceof Error ? roomError(err.message) : "Không thể đổi tên",
+      });
+      return false;
+    }
+  },
+
+  setRoomPassword: async (password) => {
+    const { roomCode, token, isHost } = get();
+    if (!roomCode || !token || !isHost) return false;
+    set({ error: null });
+    try {
+      const room = await api.setRoomPassword(roomCode, password, token);
+      if (get().roomCode === roomCode) set({ room });
+      return true;
+    } catch (err: unknown) {
+      set({
+        error:
+          err instanceof Error
+            ? roomError(err.message)
+            : "Không thể lưu mật khẩu phòng",
+      });
+      return false;
+    }
+  },
+
   /**
    * Gửi action cho game dùng chung. Xung đột phiên bản/phase là chuyện bình thường
    * khi nhiều người thao tác cùng lúc (vd. Nope), nên chỉ đồng bộ lại state.
@@ -1082,6 +1172,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
               selectedMission?: string;
               gameType?: string;
               options?: Record<string, unknown>;
+              locked?: boolean;
               readyCountdownEndsAt?: string | null;
               players?: RoomPlayer[];
               disconnectedPlayers?: DisconnectedPlayer[];
@@ -1127,6 +1218,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
                       ...(e.players ? { players: e.players } : {}),
                       ...(e.gameType ? { gameType: e.gameType } : {}),
                       ...(e.options ? { options: e.options } : {}),
+                      ...(e.locked !== undefined ? { locked: e.locked } : {}),
                       ...(e.selectedMission
                         ? { selectedMission: e.selectedMission }
                         : {}),

@@ -87,11 +87,51 @@ export async function setRoomOptions(
 export async function joinRoom(
   code: string,
   nickname: string,
+  password?: string,
 ): Promise<AuthResponse> {
   return request<AuthResponse>(`/api/rooms/${code.toUpperCase()}/join`, {
     method: "POST",
-    body: JSON.stringify({ nickname }),
+    body: JSON.stringify(password ? { nickname, password } : { nickname }),
   });
+}
+
+/** Người chơi chọn avatar có sẵn; null để về avatar chữ cái. */
+export async function setPlayerAvatar(
+  code: string,
+  avatar: string | null,
+  token: string,
+): Promise<RoomDetails> {
+  return request<RoomDetails>(
+    `/api/rooms/${code.toUpperCase()}/avatar`,
+    { method: "POST", body: JSON.stringify({ avatar }) },
+    token,
+  );
+}
+
+/** Người chơi đổi tên của mình trong phòng chờ. */
+export async function renamePlayer(
+  code: string,
+  nickname: string,
+  token: string,
+): Promise<RoomDetails> {
+  return request<RoomDetails>(
+    `/api/rooms/${code.toUpperCase()}/nickname`,
+    { method: "POST", body: JSON.stringify({ nickname }) },
+    token,
+  );
+}
+
+/** Chủ phòng khóa phòng bằng mật khẩu; null để mở khóa. */
+export async function setRoomPassword(
+  code: string,
+  password: string | null,
+  token: string,
+): Promise<RoomDetails> {
+  return request<RoomDetails>(
+    `/api/rooms/${code.toUpperCase()}/password`,
+    { method: "POST", body: JSON.stringify({ password }) },
+    token,
+  );
 }
 
 export async function getMissions(): Promise<{ missions: MissionSummary[] }> {

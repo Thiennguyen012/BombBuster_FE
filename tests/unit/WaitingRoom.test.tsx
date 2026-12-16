@@ -166,4 +166,145 @@ describe("WaitingRoom Component", () => {
     fireEvent.click(screen.getByRole("button", { name: /^Trao quyền$/i }));
     expect(transferHostMock).toHaveBeenCalledWith("p3");
   });
+
+  it("opens a share dialog with an invite link that opens the game lobby with the room code", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+    });
+    useGameStore.setState({ gameType: "bombbusters" });
+    render(<WaitingRoom />);
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("share-room-link"));
+    });
+    const link = `${window.location.origin}/bomb-buster?room=K7QX`;
+    expect(screen.getByTestId("share-modal")).toBeInTheDocument();
+    expect(screen.getByTestId("share-url")).toHaveValue(link);
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("copy-share-url"));
+    });
+    expect(writeText).toHaveBeenCalledWith(link);
+    expect(screen.getByTestId("copy-share-url")).toHaveTextContent(
+      "Đã sao chép",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Đóng" }));
+    expect(screen.queryByTestId("share-modal")).not.toBeInTheDocument();
+  });
+
+  it("splits settings into game and room tabs and lets the host lock the room", async () => {
+    const setRoomPassword = vi.fn().mockImplementation(async () => {
+      const room = useGameStore.getState().room!;
+      useGameStore.setState({ room: { ...room, locked: true } });
+      return true;
+    });
+    useGameStore.setState({ setRoomPassword });
+    render(<WaitingRoom />);
+    expect(screen.getByTestId("settings-tab-game")).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    expect(screen.getByTestId("mission-title")).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("settings-tab-room"));
+    expect(screen.queryByTestId("mission-title")).toBeNull();
+    expect(screen.getByTestId("room-lock-status")).toHaveTextContent(
+      "Phòng đang mở",
+    );
+    const submit = screen.getByTestId("room-lock-submit");
+    fireEvent.change(screen.getByTestId("room-password-input"), {
+      target: { value: "ab" },
+    });
+    expect(submit).toBeDisabled();
+    fireEvent.change(screen.getByTestId("room-password-input"), {
+      target: { value: "meo123" },
+    });
+    await act(async () => {
+      fireEvent.click(submit);
+    });
+    expect(setRoomPassword).toHaveBeenCalledWith("meo123");
+    expect(screen.getByTestId("room-lock-status")).toHaveTextContent(
+      "Phòng đang khóa",
+    );
+    expect(screen.getByTestId("room-locked-badge")).toBeInTheDocument();
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("room-unlock"));
+    });
+    expect(setRoomPassword).toHaveBeenLastCalledWith(null);
+  });
+
+  it("lets a player rename themselves by clicking their name and pressing Enter", async () => {
+    const renameSelf = vi.fn().mockImplementation(async (name: string) => {
+      const room = useGameStore.getState().room!;
+      useGameStore.setState({
+        room: {
+          ...room,
+          players: room.players.map((p) =>
+            p.id === "p1" ? { ...p, nickname: name } : p,
+          ),
+        },
+      });
+      return true;
+    });
+    useGameStore.setState({ renameSelf });
+    render(<WaitingRoom />);
+    // Chỉ tên của mình mới sửa được.
+    expect(screen.getAllByTestId("rename-trigger")).toHaveLength(1);
+    fireEvent.click(screen.getByTestId("rename-trigger"));
+    const input = screen.getByTestId("rename-input");
+    expect(input).toHaveValue("Bình");
+    fireEvent.change(input, { target: { value: "Mèo" } });
+    fireEvent.keyDown(input, { key: "Escape" });
+    expect(renameSelf).not.toHaveBeenCalled();
+    expect(screen.getByTestId("rename-trigger")).toHaveTextContent("Bình");
+
+    fireEvent.click(screen.getByTestId("rename-trigger"));
+    fireEvent.change(screen.getByTestId("rename-input"), {
+      target: { value: "  Mèo Mun " },
+    });
+    await act(async () => {
+      fireEvent.keyDown(screen.getByTestId("rename-input"), { key: "Enter" });
+    });
+    expect(renameSelf).toHaveBeenCalledWith("Mèo Mun");
+    expect(screen.queryByTestId("rename-input")).toBeNull();
+    expect(screen.getByTestId("rename-trigger")).toHaveTextContent("Mèo Mun");
+  });
+
+  it("shows the lock state read-only to other players", () => {
+    const room = useGameStore.getState().room!;
+    useGameStore.setState({ isHost: false, room: { ...room, locked: true } });
+    render(<WaitingRoom />);
+    fireEvent.click(screen.getByTestId("settings-tab-room"));
+    expect(screen.getByTestId("room-lock-status")).toHaveTextContent(
+      "Phòng đang khóa",
+    );
+    expect(screen.queryByTestId("room-password-input")).toBeNull();
+    expect(screen.getByText("Chỉ chủ phòng chỉnh được")).toBeInTheDocument();
+  });
+
+  it("opens the system share sheet on touch devices instead of the dialog", async () => {
+    const share = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "share", {
+      value: share,
+      configurable: true,
+    });
+    Object.defineProperty(window, "matchMedia", {
+      value: (query: string) => ({ matches: query === "(pointer: coarse)" }),
+      configurable: true,
+    });
+    useGameStore.setState({ gameType: "bombbusters" });
+    render(<WaitingRoom />);
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("share-room-link"));
+    });
+    expect(share).toHaveBeenCalledWith(
+      expect.objectContaining({
+        url: `${window.location.origin}/bomb-buster?room=K7QX`,
+      }),
+    );
+    expect(screen.queryByTestId("share-modal")).not.toBeInTheDocument();
+    // @ts-expect-error dọn matchMedia giả cho các test sau
+    delete window.matchMedia;
+    // @ts-expect-error dọn navigator.share giả cho các test sau
+    delete navigator.share;
+  });
 });

@@ -4,8 +4,13 @@ import React, { useEffect, useMemo, useState } from "react";
 import { useGameStore } from "../store/gameStore";
 import type { MissionSummary, RoomPlayer } from "../types/game";
 import { getGame } from "../lib/games/registry";
+import { inviteLink } from "../lib/games/catalog";
 import VoiceIndicator, { VoiceAvatar } from "./VoiceIndicator";
 import { AlertBanner } from "./ui/GameDialogs";
+import RoomSettingsPanel, { LockIcon } from "./RoomSettingsPanel";
+import EditableNickname from "./EditableNickname";
+import AvatarPicker, { AvatarFace } from "./AvatarPicker";
+import { AVATARS } from "../lib/avatars";
 import "./waiting-room.css";
 
 const FALLBACK_MISSIONS: MissionSummary[] = [
@@ -134,6 +139,8 @@ export default function WaitingRoom() {
     startGame,
     kickPlayer,
     transferHost,
+    renameSelf,
+    setAvatar,
     leaveRoom,
     disbandRoom,
     isLoading,
@@ -150,6 +157,13 @@ export default function WaitingRoom() {
     ) ?? gameModule.maxPlayers;
 
   const [copied, setCopied] = useState(false);
+  const [linkCopied, setLinkCopied] = useState(false);
+  /** Link mời đang hiện trong hộp chia sẻ (máy tính); null là hộp đang đóng. */
+  const [shareUrl, setShareUrl] = useState<string | null>(null);
+  /** Tab của cột cài đặt: luật của game hoặc cài đặt phòng (khóa mật khẩu). */
+  const [settingsTab, setSettingsTab] = useState<"game" | "room">("game");
+  const roomLocked = room?.locked ?? false;
+  const [avatarPickerOpen, setAvatarPickerOpen] = useState(false);
   const [showDisbandConfirm, setShowDisbandConfirm] = useState(false);
   const [openMenuPlayerId, setOpenMenuPlayerId] = useState<string | null>(null);
   const [pendingPlayerAction, setPendingPlayerAction] = useState<{
@@ -218,6 +232,50 @@ export default function WaitingRoom() {
     }
   };
 
+  // Chia sẻ link mời: điện thoại mở bảng chia sẻ của máy (Zalo, Messenger…),
+  // máy tính mở hộp hiện link kèm nút sao chép.
+  const handleShareLink = async () => {
+    if (!roomCode) return;
+    const url = inviteLink(gameType, roomCode, window.location.origin);
+    const touch = window.matchMedia?.("(pointer: coarse)").matches;
+    if (touch && typeof navigator.share === "function") {
+      try {
+        await navigator.share({
+          title: `Vào phòng ${gameModule.title}`,
+          text: `Vào phòng ${gameModule.title} của mình, mã ${roomCode}:`,
+          url,
+        });
+        return;
+      } catch (err) {
+        // Người dùng đóng bảng chia sẻ thì thôi; lỗi khác thì mở hộp link.
+        if (err instanceof DOMException && err.name === "AbortError") return;
+      }
+    }
+    setLinkCopied(false);
+    setShareUrl(url);
+  };
+
+  const handleCopyShareUrl = async () => {
+    if (!shareUrl) return;
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setLinkCopied(true);
+      setTimeout(() => setLinkCopied(false), 2000);
+    } catch {
+      // Clipboard may be unavailable: người dùng vẫn chọn link trong ô để tự sao chép.
+    }
+  };
+
+  // Esc đóng hộp chia sẻ.
+  useEffect(() => {
+    if (!shareUrl) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setShareUrl(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [shareUrl]);
+
   const handleDisbandConfirm = async () => {
     setShowDisbandConfirm(false);
     clearError();
@@ -258,6 +316,16 @@ export default function WaitingRoom() {
             >
               {formattedCode}
             </span>
+            {roomLocked && (
+              <span
+                className="wr-code-lock ml-2 inline-flex text-amber-300 align-middle"
+                title="Phòng đã khóa bằng mật khẩu"
+                data-testid="room-locked-badge"
+              >
+                <LockIcon />
+                <span className="sr-only">Phòng đã khóa</span>
+              </span>
+            )}
           </div>
           <button
             type="button"
@@ -288,11 +356,34 @@ export default function WaitingRoom() {
               </svg>
             )}
           </button>
+          <button
+            type="button"
+            onClick={() => void handleShareLink()}
+            title="Chia sẻ link mời vào phòng"
+            aria-label="Chia sẻ link mời vào phòng"
+            data-testid="share-room-link"
+            className="wr-copy min-w-[44px] min-h-[44px] px-3 rounded-xl border transition-all flex items-center justify-center cursor-pointer bg-[#142231] border-slate-700/80 text-slate-300 hover:text-white hover:bg-[#1b2d40]"
+          >
+            <svg
+              className="w-5 h-5"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7" />
+              <polyline points="16 6 12 2 8 6" />
+              <line x1="12" y1="2" x2="12" y2="15" />
+            </svg>
+          </button>
         </div>
 
         <span className="wr-hint text-xs text-slate-400 hidden sm:inline">
-          Chia sẻ mã phòng để mời đồng đội ({gameModule.minPlayers}–{roomMax}{" "}
-          người)
+          Gửi link hoặc mã phòng để mời đồng đội ({gameModule.minPlayers}–
+          {roomMax} người)
         </span>
       </div>
 
@@ -319,8 +410,15 @@ export default function WaitingRoom() {
               {players.map((p, idx) => {
                 const isMe = p.id === playerId;
                 const isRoomHost = p.id === room?.hostId;
-                const initial = (p.nickname.trim()[0] ?? "?").toUpperCase();
                 const avatarClass = AVATAR_COLORS[idx % AVATAR_COLORS.length];
+                const face = (
+                  <VoiceAvatar
+                    playerId={p.id}
+                    className={`wr-avatar w-10 h-10 rounded-full flex items-center justify-center font-extrabold text-base shrink-0 overflow-hidden ${avatarClass}`}
+                  >
+                    <AvatarFace avatar={p.avatar} nickname={p.nickname} />
+                  </VoiceAvatar>
+                );
 
                 return (
                   <div
@@ -332,16 +430,48 @@ export default function WaitingRoom() {
                     }`}
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      <VoiceAvatar
-                        playerId={p.id}
-                        className={`wr-avatar w-10 h-10 rounded-full flex items-center justify-center font-extrabold text-base shrink-0 ${avatarClass}`}
-                      >
-                        {initial}
-                      </VoiceAvatar>
+                      {isMe && AVATARS.length > 0 ? (
+                        <button
+                          type="button"
+                          onClick={() => setAvatarPickerOpen(true)}
+                          title="Đổi avatar"
+                          aria-label="Đổi avatar"
+                          data-testid="avatar-trigger"
+                          className="wr-avatar-btn relative shrink-0 rounded-full cursor-pointer"
+                        >
+                          {face}
+                          <span
+                            className="wr-avatar-edit absolute -bottom-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full border-2 border-[#152536] bg-amber-400 text-slate-950"
+                            aria-hidden="true"
+                          >
+                            <svg
+                              className="h-2 w-2"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="3"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            >
+                              <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+                            </svg>
+                          </span>
+                        </button>
+                      ) : (
+                        face
+                      )}
                       <div className="min-w-0">
-                        <div className="font-bold text-white truncate">
-                          {p.nickname}
-                        </div>
+                        {isMe ? (
+                          <EditableNickname
+                            nickname={p.nickname}
+                            disabled={gameInProgress}
+                            onRename={renameSelf}
+                          />
+                        ) : (
+                          <div className="font-bold text-white truncate">
+                            {p.nickname}
+                          </div>
+                        )}
                         <div className="flex items-center gap-1.5 text-xs mt-0.5">
                           {isRoomHost ? (
                             <span className="text-amber-400 font-semibold flex items-center gap-1">
@@ -474,133 +604,178 @@ export default function WaitingRoom() {
           </div>
         </section>
 
-        {/* Right Panel: Mission Selector (Bomb Busters) hoặc luật phòng của game khác */}
-        {GamePanel ? (
-          <GamePanel />
-        ) : (
-          <section className="wr-panel wr-mission bg-[#0d1926] border border-slate-800/90 rounded-2xl p-5 flex flex-col shadow-2xl">
-            <div className="wr-panel-head flex items-center justify-between gap-2 mb-3.5">
-              <h2 className="text-base font-extrabold text-white tracking-tight">
-                Nhiệm vụ
-              </h2>
-              {!isHost && (
-                <span className="text-xs text-slate-400 flex items-center gap-1">
-                  <span aria-hidden="true">🔒</span> Chỉ chủ phòng chọn
-                </span>
-              )}
-            </div>
-
-            {/* Mission Number Strip */}
-            <div
-              className="wr-strip flex flex-wrap items-center gap-1.5 mb-4"
-              role="radiogroup"
-              aria-label="Chọn nhiệm vụ"
-            >
-              {missionList.map((mission) => {
-                const isSelected = mission.id === activeMission.id;
-                const disabled = !isHost || !mission.implemented;
-                return (
-                  <button
-                    key={mission.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={isSelected}
-                    disabled={disabled}
-                    title={
-                      !mission.implemented
-                        ? `${mission.title} (Chưa mở khóa)`
-                        : mission.title
-                    }
-                    onClick={() => void selectRoomMission(mission.id)}
-                    className={`wr-mbtn min-w-[36px] h-9 px-2.5 rounded-lg text-sm font-extrabold transition-all ${
-                      isSelected
-                        ? "bg-amber-400 text-slate-950 shadow-md shadow-amber-500/25"
-                        : mission.implemented
-                          ? isHost
-                            ? "bg-[#1a2b3d] text-slate-200 hover:bg-[#24394f] cursor-pointer"
-                            : "bg-[#162433] text-slate-400 cursor-default"
-                          : "bg-[#111c28] text-slate-600 cursor-not-allowed opacity-60"
-                    }`}
-                  >
-                    {mission.shortLabel}
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Mission Detail Board Card */}
-            <div className="wr-mcard flex-1 rounded-2xl bg-[#cfdbe4] text-slate-900 overflow-hidden flex flex-col shadow-inner border border-slate-300/60">
-              {/* Orange Header */}
-              <div className="wr-mhead bg-[#f28a26] px-4 py-3 flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <span className="w-8 h-8 rounded-full bg-slate-800 text-white font-black text-sm flex items-center justify-center shrink-0">
-                    {activeMission.shortLabel}
-                  </span>
-                  <h3
-                    className="text-lg font-extrabold text-white truncate"
-                    data-testid="mission-title"
-                  >
-                    {activeMission.title}
-                  </h3>
-                </div>
-                <span className="px-3 py-1 rounded-full bg-slate-900/85 text-white text-xs font-bold shrink-0">
-                  {tierLabel(activeMission.tier)}
-                </span>
-              </div>
-
-              {/* Body */}
-              <div className="wr-mbody p-4 flex-1 flex flex-col justify-between gap-4">
-                {/* 4 Stat Tiles */}
-                <div className="grid grid-cols-4 gap-2.5">
-                  <div className="wr-tile bg-white rounded-xl py-3 px-2 flex flex-col items-center justify-center gap-1.5 shadow-xs border border-slate-200/90">
-                    <WireMiniIcon kind="blue" />
-                    <span className="text-sm font-black text-slate-900">
-                      ×{activeMission.blueCount}
+        {/* Cột phải: tab Cài đặt game (nhiệm vụ Bomb Busters / luật của game khác) và tab Cài đặt phòng */}
+        <div className="wr-side flex flex-col gap-3 min-h-0">
+          <div
+            className="wr-tabs flex gap-1 rounded-xl bg-[#0b1520] border border-slate-800/90 p-1"
+            role="tablist"
+            aria-label="Cài đặt"
+          >
+            {(
+              [
+                ["game", "Cài đặt game"],
+                ["room", "Cài đặt phòng"],
+              ] as const
+            ).map(([tab, label]) => (
+              <button
+                key={tab}
+                type="button"
+                role="tab"
+                id={`wr-tab-${tab}`}
+                aria-selected={settingsTab === tab}
+                aria-controls="wr-tabpanel"
+                data-testid={`settings-tab-${tab}`}
+                onClick={() => setSettingsTab(tab)}
+                className={`wr-tab flex-1 inline-flex items-center justify-center gap-1.5 min-h-[36px] rounded-lg px-3 text-sm font-extrabold transition-colors cursor-pointer ${
+                  settingsTab === tab
+                    ? "bg-amber-400 text-slate-950 shadow-md shadow-amber-500/20"
+                    : "text-slate-300 hover:text-white hover:bg-[#162433]"
+                }`}
+              >
+                {label}
+                {tab === "room" && roomLocked && (
+                  <LockIcon className="w-3.5 h-3.5" />
+                )}
+              </button>
+            ))}
+          </div>
+          <div
+            id="wr-tabpanel"
+            role="tabpanel"
+            aria-labelledby={`wr-tab-${settingsTab}`}
+            className="wr-tabpanel flex flex-col flex-1 min-h-0"
+          >
+            {settingsTab === "room" ? (
+              <RoomSettingsPanel />
+            ) : GamePanel ? (
+              <GamePanel />
+            ) : (
+              <section className="wr-panel wr-mission bg-[#0d1926] border border-slate-800/90 rounded-2xl p-5 flex flex-col shadow-2xl">
+                <div className="wr-panel-head flex items-center justify-between gap-2 mb-3.5">
+                  <h2 className="text-base font-extrabold text-white tracking-tight">
+                    Nhiệm vụ
+                  </h2>
+                  {!isHost && (
+                    <span className="text-xs text-slate-400 flex items-center gap-1">
+                      <span aria-hidden="true">🔒</span> Chỉ chủ phòng chọn
                     </span>
-                  </div>
-                  <div className="wr-tile bg-white rounded-xl py-3 px-2 flex flex-col items-center justify-center gap-1.5 shadow-xs border border-slate-200/90">
-                    <WireMiniIcon kind="red" />
-                    <span className="text-sm font-black text-slate-900">
-                      ×{activeMission.redCount}
-                    </span>
-                  </div>
-                  <div className="wr-tile bg-white rounded-xl py-3 px-2 flex flex-col items-center justify-center gap-1.5 shadow-xs border border-slate-200/90">
-                    <WireMiniIcon kind="yellow" />
-                    <span className="text-sm font-black text-slate-900">
-                      ×{activeMission.yellowCount}
-                    </span>
-                  </div>
-                  <div className="wr-tile bg-white rounded-xl py-3 px-2 flex flex-col items-center justify-center gap-1.5 shadow-xs border border-slate-200/90">
-                    <WireMiniIcon kind="equip" />
-                    <span className="text-sm font-black text-slate-900">
-                      ×{equipmentDisplayCount}
-                    </span>
-                  </div>
+                  )}
                 </div>
 
-                {/* Special Rules */}
-                <div className="flex-1 flex flex-col">
-                  <span className="text-xs font-extrabold text-slate-700 mb-1.5">
-                    Luật đặc biệt
-                  </span>
-                  <div className="wr-rules bg-white rounded-xl p-3.5 text-sm text-slate-700 space-y-1 flex-1 border border-slate-200/90 shadow-xs">
-                    {missionRuleLines(activeMission).map((line, idx) => (
-                      <p key={idx}>{line}</p>
-                    ))}
-                  </div>
+                {/* Mission Number Strip */}
+                <div
+                  className="wr-strip flex flex-wrap items-center gap-1.5 mb-4"
+                  role="radiogroup"
+                  aria-label="Chọn nhiệm vụ"
+                >
+                  {missionList.map((mission) => {
+                    const isSelected = mission.id === activeMission.id;
+                    const disabled = !isHost || !mission.implemented;
+                    return (
+                      <button
+                        key={mission.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={isSelected}
+                        disabled={disabled}
+                        title={
+                          !mission.implemented
+                            ? `${mission.title} (Chưa mở khóa)`
+                            : mission.title
+                        }
+                        onClick={() => void selectRoomMission(mission.id)}
+                        className={`wr-mbtn min-w-[36px] h-9 px-2.5 rounded-lg text-sm font-extrabold transition-all ${
+                          isSelected
+                            ? "bg-amber-400 text-slate-950 shadow-md shadow-amber-500/25"
+                            : mission.implemented
+                              ? isHost
+                                ? "bg-[#1a2b3d] text-slate-200 hover:bg-[#24394f] cursor-pointer"
+                                : "bg-[#162433] text-slate-400 cursor-default"
+                              : "bg-[#111c28] text-slate-600 cursor-not-allowed opacity-60"
+                        }`}
+                      >
+                        {mission.shortLabel}
+                      </button>
+                    );
+                  })}
                 </div>
 
-                {/* Footer Meta */}
-                <div className="wr-mfoot flex items-center gap-4 text-xs font-bold text-slate-700">
-                  <span>
-                    {activeMission.minPlayers}–{activeMission.maxPlayers} người
-                  </span>
-                  <span>~30 phút</span>
+                {/* Mission Detail Board Card */}
+                <div className="wr-mcard flex-1 rounded-2xl bg-[#cfdbe4] text-slate-900 overflow-hidden flex flex-col shadow-inner border border-slate-300/60">
+                  {/* Orange Header */}
+                  <div className="wr-mhead bg-[#f28a26] px-4 py-3 flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className="w-8 h-8 rounded-full bg-slate-800 text-white font-black text-sm flex items-center justify-center shrink-0">
+                        {activeMission.shortLabel}
+                      </span>
+                      <h3
+                        className="text-lg font-extrabold text-white truncate"
+                        data-testid="mission-title"
+                      >
+                        {activeMission.title}
+                      </h3>
+                    </div>
+                    <span className="px-3 py-1 rounded-full bg-slate-900/85 text-white text-xs font-bold shrink-0">
+                      {tierLabel(activeMission.tier)}
+                    </span>
+                  </div>
+
+                  {/* Body */}
+                  <div className="wr-mbody p-4 flex-1 flex flex-col justify-between gap-4">
+                    {/* 4 Stat Tiles */}
+                    <div className="grid grid-cols-4 gap-2.5">
+                      <div className="wr-tile bg-white rounded-xl py-3 px-2 flex flex-col items-center justify-center gap-1.5 shadow-xs border border-slate-200/90">
+                        <WireMiniIcon kind="blue" />
+                        <span className="text-sm font-black text-slate-900">
+                          ×{activeMission.blueCount}
+                        </span>
+                      </div>
+                      <div className="wr-tile bg-white rounded-xl py-3 px-2 flex flex-col items-center justify-center gap-1.5 shadow-xs border border-slate-200/90">
+                        <WireMiniIcon kind="red" />
+                        <span className="text-sm font-black text-slate-900">
+                          ×{activeMission.redCount}
+                        </span>
+                      </div>
+                      <div className="wr-tile bg-white rounded-xl py-3 px-2 flex flex-col items-center justify-center gap-1.5 shadow-xs border border-slate-200/90">
+                        <WireMiniIcon kind="yellow" />
+                        <span className="text-sm font-black text-slate-900">
+                          ×{activeMission.yellowCount}
+                        </span>
+                      </div>
+                      <div className="wr-tile bg-white rounded-xl py-3 px-2 flex flex-col items-center justify-center gap-1.5 shadow-xs border border-slate-200/90">
+                        <WireMiniIcon kind="equip" />
+                        <span className="text-sm font-black text-slate-900">
+                          ×{equipmentDisplayCount}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Special Rules */}
+                    <div className="flex-1 flex flex-col">
+                      <span className="text-xs font-extrabold text-slate-700 mb-1.5">
+                        Luật đặc biệt
+                      </span>
+                      <div className="wr-rules bg-white rounded-xl p-3.5 text-sm text-slate-700 space-y-1 flex-1 border border-slate-200/90 shadow-xs">
+                        {missionRuleLines(activeMission).map((line, idx) => (
+                          <p key={idx}>{line}</p>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Footer Meta */}
+                    <div className="wr-mfoot flex items-center gap-4 text-xs font-bold text-slate-700">
+                      <span>
+                        {activeMission.minPlayers}–{activeMission.maxPlayers}{" "}
+                        người
+                      </span>
+                      <span>~30 phút</span>
+                    </div>
+                  </div>
                 </div>
-              </div>
-            </div>
-          </section>
-        )}
+              </section>
+            )}
+          </div>
+        </div>
       </div>
 
       {/* Bottom Floating Pill Dock */}
@@ -676,7 +851,6 @@ export default function WaitingRoom() {
             data-testid="ready-count"
           >
             {players.map((p, idx) => {
-              const initial = (p.nickname.trim()[0] ?? "?").toUpperCase();
               const avatarClass = AVATAR_COLORS[idx % AVATAR_COLORS.length];
               return (
                 <div
@@ -685,11 +859,11 @@ export default function WaitingRoom() {
                   className="relative"
                 >
                   <span
-                    className={`w-10 h-10 rounded-full flex items-center justify-center text-sm font-extrabold transition-opacity ${avatarClass} ${
+                    className={`w-10 h-10 rounded-full flex items-center justify-center text-sm font-extrabold transition-opacity overflow-hidden ${avatarClass} ${
                       p.ready ? "opacity-100" : "opacity-35"
                     }`}
                   >
-                    {initial}
+                    <AvatarFace avatar={p.avatar} nickname={p.nickname} />
                   </span>
                   {p.ready && (
                     <span
@@ -779,6 +953,77 @@ export default function WaitingRoom() {
           )}
         </div>
       </div>
+
+      {avatarPickerOpen && (
+        <AvatarPicker
+          current={players.find((p) => p.id === playerId)?.avatar}
+          nickname={players.find((p) => p.id === playerId)?.nickname ?? ""}
+          onPick={(avatar) => {
+            setAvatarPickerOpen(false);
+            void setAvatar(avatar);
+          }}
+          onClose={() => setAvatarPickerOpen(false)}
+        />
+      )}
+
+      {/* Hộp chia sẻ link mời (máy tính) */}
+      {shareUrl && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="share-modal-title"
+          data-testid="share-modal"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShareUrl(null);
+          }}
+        >
+          <div className="wr-share-panel w-full max-w-md rounded-2xl bg-[#0d1824] border-2 border-amber-400/80 p-6 shadow-2xl space-y-4">
+            <div className="space-y-1.5 text-center">
+              <h3
+                id="share-modal-title"
+                className="text-xl font-extrabold text-white"
+              >
+                Mời bạn bè vào phòng
+              </h3>
+              <p className="text-sm text-slate-300">
+                Sao chép link này gửi cho bạn bè. Mở link là vào thẳng phòng{" "}
+                <b className="text-amber-300 tracking-widest">{roomCode}</b>.
+              </p>
+            </div>
+            <div className="flex gap-2">
+              <input
+                type="text"
+                readOnly
+                value={shareUrl}
+                aria-label="Link mời vào phòng"
+                data-testid="share-url"
+                onFocus={(e) => e.currentTarget.select()}
+                className="min-w-0 flex-1 min-h-[44px] px-3 rounded-xl bg-[#0b1520] border border-slate-700 text-slate-200 text-sm font-mono outline-none focus:border-amber-400"
+              />
+              <button
+                type="button"
+                onClick={() => void handleCopyShareUrl()}
+                data-testid="copy-share-url"
+                className={`min-h-[44px] px-4 rounded-xl font-bold text-sm transition-colors cursor-pointer whitespace-nowrap ${
+                  linkCopied
+                    ? "bg-emerald-500/20 border border-emerald-500/60 text-emerald-300"
+                    : "bg-amber-400 hover:bg-amber-300 text-slate-950"
+                }`}
+              >
+                {linkCopied ? "✓ Đã sao chép" : "Sao chép"}
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShareUrl(null)}
+              className="w-full min-h-[44px] py-2.5 px-4 rounded-xl border border-slate-600 bg-slate-800/80 hover:bg-slate-700 text-white font-bold text-sm transition-colors cursor-pointer"
+            >
+              Đóng
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Disband Confirmation Modal */}
       {showDisbandConfirm && (

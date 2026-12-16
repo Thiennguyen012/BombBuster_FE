@@ -116,6 +116,27 @@ export function pathOfGame(slug: string | null | undefined): string {
   return `/${game.path}`;
 }
 
+/** Tham số trên link mời: /<game>?room=MÃPHÒNG. */
+export const INVITE_PARAM = "room";
+
+/** Link mời vào phòng: mở ra sảnh của đúng game với mã phòng điền sẵn. */
+export function inviteLink(
+  slug: string | null | undefined,
+  code: string,
+  origin: string,
+): string {
+  return `${origin}${pathOfGame(slug)}?${INVITE_PARAM}=${encodeURIComponent(code)}`;
+}
+
+/** Mã phòng trong link mời (đúng 6 ký tự chữ/số), không có thì null. */
+export function inviteCodeFrom(search: string): string | null {
+  const code = new URLSearchParams(search)
+    .get(INVITE_PARAM)
+    ?.trim()
+    .toUpperCase();
+  return code && /^[A-Z0-9]{6}$/.test(code) ? code : null;
+}
+
 /** Bỏ dấu tiếng Việt + chữ thường, để "meo no" tìm ra "Mèo Nổ". */
 export function normalizeSearch(text: string): string {
   return text

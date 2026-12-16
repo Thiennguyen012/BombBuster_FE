@@ -1,6 +1,6 @@
 ﻿import React from "react";
 import { describe, it, expect, beforeEach, vi } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import Lobby from "../../components/Lobby";
 import { useGameStore } from "../../store/gameStore";
 
@@ -142,5 +142,52 @@ describe("Lobby Component", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Tạo phòng mới" }));
     expect(createRoom).toHaveBeenCalledWith("Player1", "bombbusters");
+  });
+
+  it("prefills the room code from an invite link and joins with it", async () => {
+    const joinRoom = vi.fn().mockResolvedValue(undefined);
+    useGameStore.setState({ joinRoom });
+    window.history.replaceState(null, "", "/bomb-buster?room=abc123");
+    render(<Lobby />);
+    await waitFor(() =>
+      expect(
+        screen.getByText(/Bạn được mời vào phòng ABC123/),
+      ).toBeInTheDocument(),
+    );
+    // Tham số mời được bỏ khỏi thanh địa chỉ.
+    expect(window.location.search).toBe("");
+    fireEvent.change(screen.getByLabelText("Tên của bạn"), {
+      target: { value: "An" },
+    });
+    expect(screen.getByTestId("lobby-invite")).toHaveTextContent("Bấm VÀO");
+    fireEvent.click(screen.getByRole("button", { name: "Tham gia phòng" }));
+    expect(joinRoom).toHaveBeenCalledWith("ABC123", "An");
+    window.history.replaceState(null, "", "/");
+  });
+
+  it("asks for the password when the room is locked and joins with it", async () => {
+    const joinRoom = vi.fn().mockImplementation(async (code: string) => {
+      useGameStore.setState({
+        error: "Phòng đã khóa. Nhập mật khẩu để vào.",
+        passwordRoomCode: code,
+      });
+      throw new Error("ROOM_PASSWORD_REQUIRED");
+    });
+    useGameStore.setState({ joinRoom, passwordRoomCode: null });
+    render(<Lobby />);
+    fireEvent.change(screen.getByLabelText("Tên của bạn"), {
+      target: { value: "An" },
+    });
+    fireEvent.change(screen.getByLabelText("Mã phòng (6 ký tự)"), {
+      target: { value: "LOCK01" },
+    });
+    expect(screen.queryByTestId("lobby-room-password")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Tham gia phòng" }));
+    const password = await screen.findByTestId("lobby-room-password");
+    expect(screen.getByRole("alert")).toHaveTextContent("Phòng đã khóa");
+    fireEvent.change(password, { target: { value: " meo123 " } });
+    fireEvent.click(screen.getByRole("button", { name: "Tham gia phòng" }));
+    expect(joinRoom).toHaveBeenLastCalledWith("LOCK01", "An", "meo123");
+    useGameStore.setState({ passwordRoomCode: null });
   });
 });

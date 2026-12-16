@@ -22,6 +22,7 @@ import {
   DEV_NAME,
   DEV_TEXT,
   PHASE_LABEL,
+  PIECE_LIMIT_TEXT,
   PIECE_NAME,
   PORT_NAME,
   RESOURCES,
@@ -273,7 +274,7 @@ function Table({
   if (view.phase === "ROAD_BUILDING" && legal?.roadEdges)
     targets.edges = legal.roadEdges;
   if (canBuild && legal?.build) {
-    // Đủ nguyên liệu: sáng, nhấn để xây. Chưa đủ: mờ, nhấn thì báo thiếu.
+    // Xây được: sáng, nhấn để xây. Thiếu nguyên liệu hoặc đã hết quân: mờ, nhấn thì báo lý do.
     targets.locked = {};
     if (legal.build.ROAD) targets.edges = legal.roadEdges;
     else targets.locked.edges = legal.roadEdges;
@@ -324,13 +325,18 @@ function Table({
     return () => clearTimeout(timer);
   }, [tip]);
   const onLocked = (kind: BuildKind, x: number, y: number) => {
+    setPending(null);
+    // Hết quân loại này: báo đã xây tối đa thay vì báo thiếu nguyên liệu.
+    if ((me?.piecesLeft[kind] ?? 1) <= 0) {
+      setTip({ key: Date.now(), x, y, text: PIECE_LIMIT_TEXT[kind] });
+      return;
+    }
     const have = view.me?.hand;
     const missing = Object.fromEntries(
       Object.entries(COST[kind])
         .map(([r, n]) => [r, (n ?? 0) - (have?.[r as Resource] ?? 0)])
         .filter(([, n]) => (n as number) > 0),
     ) as Cards;
-    setPending(null);
     setTip({
       key: Date.now(),
       x,

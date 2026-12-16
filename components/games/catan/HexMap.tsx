@@ -440,7 +440,7 @@ export default function HexMap({
                   : onEdge?.(edgeId)
               }
               role="button"
-              aria-label={`Xây đường ở ${edgeId}${locked ? " (chưa đủ nguyên liệu)" : ""}`}
+              aria-label={`Xây đường ở ${edgeId}${locked ? " (chưa xây được)" : ""}`}
               data-testid={`ct-edge-${edgeId}`}
               data-locked={locked || undefined}
             >
@@ -516,7 +516,7 @@ export default function HexMap({
                   : onVertex?.(vertexId)
               }
               role="button"
-              aria-label={`Chọn góc ${vertexId}${locked ? " (chưa đủ nguyên liệu)" : ""}`}
+              aria-label={`Chọn góc ${vertexId}${locked ? " (chưa xây được)" : ""}`}
               data-testid={`ct-vertex-${vertexId}`}
               data-locked={locked || undefined}
             >
@@ -541,7 +541,7 @@ export default function HexMap({
                   : onCity?.(vertexId)
               }
               role="button"
-              aria-label={`Nâng làng ${vertexId} lên thành phố${locked ? " (chưa đủ nguyên liệu)" : ""}`}
+              aria-label={`Nâng làng ${vertexId} lên thành phố${locked ? " (chưa xây được)" : ""}`}
               data-testid={`ct-city-${vertexId}`}
               data-locked={locked || undefined}
             >

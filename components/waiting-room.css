@@ -41,6 +41,8 @@
     padding-right: 150px;
   }
   .wr-code {
+    flex: none;
+    white-space: nowrap;
     padding: 3px 10px;
     border-radius: 8px;
   }
@@ -59,9 +61,13 @@
     width: 14px;
     height: 14px;
   }
+  .wr-share-panel {
+    padding: 14px 16px;
+  }
   /* Nền tối riêng để đọc được trên mọi theme sảnh (kể cả nền hồng của Mèo Nổ). */
   .wr-hint {
     display: block;
+    min-width: 0;
     max-width: 210px;
     padding: 2px 8px;
     border-radius: 7px;
@@ -108,6 +114,41 @@
     font-size: 10px;
   }
 
+  /* Tab Cài đặt game / Cài đặt phòng */
+  .wr-side {
+    gap: 6px;
+  }
+  .wr-tabs {
+    padding: 3px;
+    border-radius: 10px;
+  }
+  .wr-tab {
+    min-height: 26px;
+    padding: 0 8px;
+    border-radius: 7px;
+    font-size: 11px;
+  }
+  .wr-room-settings {
+    gap: 10px;
+  }
+  .wr-room-settings h2 {
+    font-size: 12px;
+  }
+  .wr-lock-status {
+    gap: 8px;
+    padding: 6px 10px;
+  }
+  .wr-room-settings .text-sm {
+    font-size: 12px;
+  }
+  .wr-room-settings .text-xs {
+    font-size: 10px;
+  }
+  .wr-room-settings input,
+  .wr-room-settings button {
+    min-height: 32px;
+  }
+
   /* Người chơi: 5 hàng gọn */
   .wr-players > :not(:first-child) {
     margin-top: 6px;
@@ -126,16 +167,57 @@
     gap: 8px;
   }
   /* Tên + vai trò (khối chữ nằm trong khối avatar+chữ, cả hai đều có .min-w-0). */
-  .wr-player .min-w-0 > .min-w-0 > div:first-child {
+  .wr-player .min-w-0 > .min-w-0 > :first-child {
     font-size: 12px;
     line-height: 1.15;
   }
-  .wr-player .min-w-0 > .min-w-0 > div + div {
+  /* Nút đổi avatar (dấu bút nhỏ) và hộp chọn avatar. */
+  .wr-avatar-edit {
+    width: 12px;
+    height: 12px;
+    border-width: 1.5px;
+  }
+  .avatar-picker-panel {
+    gap: 10px;
+    padding: 12px 14px;
+    max-width: 520px;
+  }
+  .avatar-picker-panel h3 {
+    font-size: 15px;
+  }
+  .avatar-grid {
+    grid-template-columns: repeat(10, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .avatar-option {
+    font-size: 13px;
+  }
+  .avatar-caption {
+    font-size: 9px;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+  }
+  .avatar-picker-panel > button {
+    min-height: 32px;
+  }
+  /* Ô sửa tên của chính mình. */
+  .wr-rename-input {
+    max-width: 150px;
+    height: 15px;
+    padding: 0 5px;
+    border-radius: 4px;
+    font-size: 12px;
+  }
+  .wr-rename svg {
+    width: 11px;
+    height: 11px;
+  }
+  .wr-player .min-w-0 > .min-w-0 > :first-child + div {
     margin-top: 0;
     font-size: 10px;
     line-height: 1.15;
   }
-  .wr-player .min-w-0 > .min-w-0 > div + div > span {
+  .wr-player .min-w-0 > .min-w-0 > :first-child + div > span {
     padding: 0 6px;
     font-size: 9px;
   }
@@ -350,4 +432,10 @@
       padding-bottom: max(24px, env(safe-area-inset-bottom));
     }
   }
+}
+
+/* Panel trong tab cài đặt lấp đầy chiều cao cột (thay cho ô lưới cũ). */
+.wr-tabpanel > .wr-panel {
+  flex: 1 1 auto;
+  min-height: 0;
 }

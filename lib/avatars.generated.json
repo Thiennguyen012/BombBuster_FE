@@ -1,0 +1,97 @@
+[
+  {
+    "id": "british-shorthair",
+    "file": "british shorthair.png",
+    "name": "Mèo Anh lông ngắn"
+  },
+  {
+    "id": "crocodile",
+    "file": "crocodile.png",
+    "name": "Cá sấu"
+  },
+  {
+    "id": "dolphin",
+    "file": "dolphin.png",
+    "name": "Cá heo"
+  },
+  {
+    "id": "elephant",
+    "file": "elephant.png",
+    "name": "Voi"
+  },
+  {
+    "id": "goat",
+    "file": "goat.png",
+    "name": "Dê"
+  },
+  {
+    "id": "hamster",
+    "file": "hamster.png",
+    "name": "Chuột hamster"
+  },
+  {
+    "id": "koala",
+    "file": "koala.png",
+    "name": "Gấu koala"
+  },
+  {
+    "id": "lion",
+    "file": "lion.png",
+    "name": "Sư tử"
+  },
+  {
+    "id": "monkey",
+    "file": "monkey.png",
+    "name": "Khỉ"
+  },
+  {
+    "id": "panda",
+    "file": "panda.png",
+    "name": "Gấu trúc"
+  },
+  {
+    "id": "pig",
+    "file": "pig.png",
+    "name": "Heo"
+  },
+  {
+    "id": "polar-bear",
+    "file": "polar bear.png",
+    "name": "Gấu Bắc Cực"
+  },
+  {
+    "id": "poodle",
+    "file": "poodle.png",
+    "name": "Chó Poodle"
+  },
+  {
+    "id": "rabbit",
+    "file": "rabbit.png",
+    "name": "Thỏ"
+  },
+  {
+    "id": "rhino",
+    "file": "rhino.png",
+    "name": "Tê giác"
+  },
+  {
+    "id": "shark",
+    "file": "shark.png",
+    "name": "Cá mập"
+  },
+  {
+    "id": "sheep",
+    "file": "sheep.png",
+    "name": "Cừu"
+  },
+  {
+    "id": "snake",
+    "file": "snake.png",
+    "name": "Rắn"
+  },
+  {
+    "id": "t-rex",
+    "file": "t-rex.png",
+    "name": "Khủng long T-Rex"
+  }
+]

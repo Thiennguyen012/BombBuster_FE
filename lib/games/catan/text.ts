@@ -87,6 +87,16 @@ export const PIECE_NAME = {
   DEV_CARD: "Lá phát triển",
 } as const;
 
+/** Số quân tối đa mỗi người (khớp CatanRules::PIECES bên BE; luật §8.2–8.3). */
+export const PIECE_MAX = { ROAD: 15, SETTLEMENT: 5, CITY: 4 } as const;
+
+/** Câu báo khi đã xây hết quân loại này mà vẫn nhấn vào chỗ định xây thêm. */
+export const PIECE_LIMIT_TEXT = {
+  ROAD: `Bạn đã xây tối đa ${PIECE_MAX.ROAD} đường, không xây thêm được.`,
+  SETTLEMENT: `Bạn đã xây tối đa ${PIECE_MAX.SETTLEMENT} làng. Nâng một làng lên thành phố để lấy lại quân làng.`,
+  CITY: `Bạn đã xây tối đa ${PIECE_MAX.CITY} thành phố, không nâng cấp thêm được.`,
+} as const;
+
 /** Màu quân của người chơi theo ghế (khớp màu ảnh quân, xem assets.ts). */
 export const PLAYER_COLORS = [
   "#D7263D",

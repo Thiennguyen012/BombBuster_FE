@@ -72,6 +72,20 @@ export function saveSession(session: Omit<SavedSession, "id">): void {
   }
 }
 
+/** Đổi tên trong phiên đang mở (sau khi đổi tên ở phòng chờ). */
+export function renameActiveSession(nickname: string): void {
+  try {
+    const id = activeSessionId();
+    if (!id) return;
+    const next = readSessions().map((s) =>
+      s.id === id ? { ...s, nickname } : s,
+    );
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+  } catch {
+    /* Browser storage may be unavailable. */
+  }
+}
+
 export function removeSession(id: string): void {
   try {
     localStorage.setItem(

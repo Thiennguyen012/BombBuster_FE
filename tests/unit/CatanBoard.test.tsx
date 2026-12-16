@@ -150,6 +150,42 @@ describe("Catan board", () => {
     expect(tip).toHaveStyle({ left: "120px", top: "80px" });
   });
 
+  it("warns that the piece limit is reached when tapping a spot with no pieces left", () => {
+    const view = makeView();
+    const meIdx = view.players.findIndex((p) => p.id === view.you);
+    // Đủ nguyên liệu nhưng đã xây đủ 15 đường / 5 làng / 4 thành phố: BE vẫn trả vị trí, build = false.
+    view.players[meIdx] = {
+      ...view.players[meIdx],
+      piecesLeft: { ROAD: 0, SETTLEMENT: 0, CITY: 0 },
+    };
+    view.me!.hand = { BRICK: 5, WOOD: 5, WOOL: 5, WHEAT: 5, ORE: 5 };
+    view.legal!.build = {
+      ...view.legal!.build!,
+      ROAD: false,
+      SETTLEMENT: false,
+      CITY: false,
+    };
+    view.legal!.settlementVertices = view.legal!.settlementVertices?.length
+      ? view.legal!.settlementVertices
+      : ["V1"];
+    setup(view);
+    render(<CatanBoard />);
+
+    const edge = view.legal!.roadEdges![0];
+    fireEvent.click(screen.getByTestId(`ct-edge-${edge}`));
+    expect(perform).not.toHaveBeenCalled();
+    expect(screen.getByTestId("ct-cursor-tip")).toHaveTextContent(
+      "Bạn đã xây tối đa 15 đường",
+    );
+
+    const vertex = view.legal!.settlementVertices![0];
+    fireEvent.click(screen.getByTestId(`ct-vertex-${vertex}`));
+    expect(screen.getByTestId("ct-cursor-tip")).toHaveTextContent(
+      "Bạn đã xây tối đa 5 làng",
+    );
+    expect(perform).not.toHaveBeenCalled();
+  });
+
   it("pops +n over resource stacks gained from a dice roll", () => {
     const view = makeView();
     view.turn = { ...view.turn, dice: [1, 2] };

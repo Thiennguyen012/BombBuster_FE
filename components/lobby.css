@@ -147,6 +147,14 @@
   align-items: stretch;
   gap: 16px;
 }
+/* Ô mật khẩu khi phòng đã khóa: cùng kiểu ô tên, thấp hơn một chút. */
+.lobby-password {
+  height: 60px;
+  margin-top: 14px;
+}
+.lobby-password input {
+  font-size: 20px;
+}
 .lobby-code {
   position: relative;
   flex: 1;
@@ -536,6 +544,9 @@
   }
   .lobby-join span {
     font-size: 22px;
+  }
+  .lobby-password {
+    margin-top: 8px;
   }
   .lobby-error,
   .lobby-hint {
