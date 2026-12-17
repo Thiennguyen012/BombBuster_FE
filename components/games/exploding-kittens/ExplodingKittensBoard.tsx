@@ -65,6 +65,7 @@ import { TargetArrows } from "./TargetArrows";
 import { PeekModal } from "./PeekModal";
 import { NamePicker } from "./NamePicker";
 import { IconCards, IconCheck, IconDefuse, IconPlay, IconX } from "./icons";
+import PlayerFace from "../../PlayerFace";
 import "./ek.css";
 
 const MAX_COMBO = 3;
@@ -122,17 +123,19 @@ const SEAT_COLORS = ["#7fb8ad", "#c9b27a", "#9aa0cf", "#c79bb4", "#b9a08c"];
 const seatColor = (seat: number) => SEAT_COLORS[seat % SEAT_COLORS.length];
 
 function Avatar({
+  playerId,
   name,
   seat,
   size = 28,
 }: {
+  playerId: string;
   name: string;
   seat: number;
   size?: number;
 }) {
   return (
     <span
-      className="grid shrink-0 place-items-center rounded-full font-semibold text-[#101a16]"
+      className="grid shrink-0 place-items-center overflow-hidden rounded-full font-semibold text-[#101a16]"
       style={{
         // --av: bàn chơi trên điện thoại thu nhỏ avatar (xem .ek-table trong ek.css).
         width: `var(--av, ${size}px)`,
@@ -142,7 +145,8 @@ function Avatar({
       }}
       aria-hidden="true"
     >
-      {name.trim().charAt(0).toUpperCase() || "?"}
+      {/* Avatar chọn ở phòng chờ; chưa chọn thì chữ cái đầu của tên. */}
+      <PlayerFace playerId={playerId} name={name} />
     </span>
   );
 }
@@ -519,7 +523,7 @@ function OpponentSeat({
           isTurn && !dead ? "border-orange-400/80" : "border-white/10"
         }`}
       >
-        <Avatar name={name} seat={player.seat} size={36} />
+        <Avatar playerId={player.id} name={name} seat={player.seat} size={36} />
         <span className="min-w-0 text-left">
           <span className="block truncate text-sm font-semibold leading-tight text-white phone:text-xs">
             {name}
@@ -1744,6 +1748,7 @@ function Table({
                   data-ek="self-chip"
                 >
                   <Avatar
+                    playerId={view.you}
                     name={nameOf(view.you)}
                     seat={me?.seat ?? 0}
                     size={32}
@@ -2142,7 +2147,12 @@ function Table({
           data-testid="ek-turn-banner"
         >
           <div className="ek-turn-banner">
-            <Avatar name={nameOf(view.you)} seat={me?.seat ?? 0} size={110} />
+            <Avatar
+              playerId={view.you}
+              name={nameOf(view.you)}
+              seat={me?.seat ?? 0}
+              size={110}
+            />
             <strong>Lượt của bạn</strong>
           </div>
         </div>

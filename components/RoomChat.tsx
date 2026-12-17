@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createEcho } from "../lib/echo";
 import { getRoomMessages, sendRoomMessage, type ChatMessage } from "../lib/api";
 import { useGameStore } from "../store/gameStore";
+import PlayerFace from "./PlayerFace";
 import { useVoicePresence, type VoiceState } from "../store/voicePresence";
 
 const QUICK = ["OK", "Đợi chút", "Dùng thiết bị?"];
@@ -166,7 +167,10 @@ export default function RoomChat() {
               >
                 {message.senderId !== playerId && (
                   <span className="chat-avatar">
-                    {message.nickname.slice(0, 1).toUpperCase()}
+                    <PlayerFace
+                      playerId={message.senderId}
+                      name={message.nickname}
+                    />
                   </span>
                 )}
                 <div>

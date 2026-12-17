@@ -1,7 +1,8 @@
 import React from "react";
-import { describe, it, expect, beforeEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import CatanBoard from "../../components/games/catan/CatanBoard";
+import { DICE_ROLL_MS } from "../../components/games/catan/DiceRoll";
 import CatanRoomPanel from "../../components/games/catan/CatanRoomPanel";
 import { useGameStore } from "../../store/gameStore";
 import { getGame } from "../../lib/games/registry";
@@ -54,6 +55,44 @@ describe("Catan board", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("places the robber randomly from the button above it, falling back to the desert", async () => {
+    const view = makeView({
+      phase: "MOVE_ROBBER",
+      board: { ...base.board, robberHex: "H4" },
+      legal: { ...base.legal, robberHexes: ["H1", "H2", "H8"] },
+    });
+    setup(view);
+    render(<CatanBoard />);
+    const button = screen.getByTestId("ct-robber-random");
+    await act(async () => {
+      fireEvent.click(button);
+    });
+    const first = perform.mock.calls[0][0];
+    expect(first.type).toBe("MOVE_ROBBER");
+    expect(["H1", "H2", "H8"]).toContain(first.hex);
+    // Store vẫn chờ dời Kẻ cướp (giả lập bị từ chối): đặt lại về sa mạc H8.
+    if (first.hex !== "H8")
+      expect(perform).toHaveBeenLastCalledWith({
+        type: "MOVE_ROBBER",
+        hex: "H8",
+      });
+  });
+
+  it("hides the random robber button when it is not my move", () => {
+    setup(
+      makeView({
+        phase: "MOVE_ROBBER",
+        turn: { ...base.turn, playerId: "p2" },
+        legal: { ...base.legal, robberHexes: undefined },
+      }),
+    );
+    render(<CatanBoard />);
+    expect(screen.queryByTestId("ct-robber-random")).toBeNull();
   });
 
   it("renders the island, pieces, players and the hand", () => {
@@ -186,7 +225,37 @@ describe("Catan board", () => {
     expect(perform).not.toHaveBeenCalled();
   });
 
+  it("shows robber targets only after the dice roll of a 7 finishes", () => {
+    vi.useFakeTimers();
+    const view = makeView();
+    view.turn = { ...view.turn, dice: [1, 2] };
+    setup(view);
+    render(<CatanBoard />);
+
+    const next = structuredClone(view);
+    next.phase = "MOVE_ROBBER";
+    next.turn = { ...next.turn, number: next.turn.number + 1, dice: [3, 4] };
+    next.board = { ...next.board, robberHex: "H4" };
+    next.legal = { ...next.legal, robberHexes: ["H1", "H2"] };
+    act(() => useGameStore.setState({ genericState: next, version: 4 }));
+    // Đang lăn: chưa có ô nét đứt, nút ngẫu nhiên hay dòng "dời Kẻ cướp".
+    expect(screen.getByTestId("ct-hex-H1")).not.toHaveClass("is-target");
+    expect(screen.queryByTestId("ct-robber-random")).toBeNull();
+    expect(screen.getByTestId("ct-status")).not.toHaveTextContent("Kẻ cướp");
+    expect(screen.getByTestId("ct-status")).toHaveTextContent(
+      "Đang tung xúc xắc",
+    );
+
+    act(() => vi.advanceTimersByTime(DICE_ROLL_MS));
+    expect(screen.getByTestId("ct-hex-H1")).toHaveClass("is-target");
+    expect(screen.getByTestId("ct-robber-random")).toBeInTheDocument();
+    expect(screen.getByTestId("ct-status")).toHaveTextContent(
+      "Chọn ô để dời Kẻ cướp tới.",
+    );
+  });
+
   it("pops +n over resource stacks gained from a dice roll", () => {
+    vi.useFakeTimers();
     const view = makeView();
     view.turn = { ...view.turn, dice: [1, 2] };
     view.me!.hand = { BRICK: 1, WOOD: 0, WOOL: 0, WHEAT: 0, ORE: 0 };
@@ -208,7 +277,7 @@ describe("Catan board", () => {
       },
     ];
     act(() => useGameStore.setState({ genericState: next, version: 4 }));
-    // Xúc xắc lăn giữa màn hình trước; số bài và "+n" chờ tới khi xong (ở đây nhấn để bỏ qua).
+    // Xúc xắc lăn giữa màn hình trước; số bài và "+n" chờ tới khi xong (ở đây tua thời gian cho xong).
     expect(screen.getByTestId("ct-dice-roll-total")).toHaveTextContent("8");
     expect(screen.queryByTestId(/^ct-gain-/)).toBeNull();
     expect(screen.getByTestId("ct-res-BRICK")).toHaveTextContent("1");
@@ -218,7 +287,7 @@ describe("Catan board", () => {
       "aria-label",
       "Chưa tung",
     );
-    fireEvent.click(screen.getByTestId("ct-dice-roll"));
+    act(() => vi.advanceTimersByTime(DICE_ROLL_MS));
     expect(screen.queryByTestId("ct-dice-roll")).toBeNull();
     expect(screen.getByTestId("ct-dice")).toHaveAttribute(
       "aria-label",
@@ -412,6 +481,7 @@ describe("Catan board", () => {
   });
 
   it("shows the roll-for-order banner, rolls via the dice button, and plays the 3D dice overlay", () => {
+    vi.useFakeTimers();
     const view = makeView({
       phase: "ROLL_ORDER",
       turn: { ...base.turn, playerId: "p1", dice: null },
@@ -448,7 +518,162 @@ describe("Catan board", () => {
     });
     act(() => useGameStore.setState({ genericState: afterRoll, version: 2 }));
     expect(screen.getByTestId("ct-dice-roll-total")).toHaveTextContent("9");
+    // Xúc xắc còn quay: dải điểm chưa hiện điểm của p1.
+    expect(screen.getByTestId("ct-order-chip-p1")).toHaveTextContent("…");
+    // Bấm vào màn hình không bỏ qua được hiệu ứng xúc xắc.
+    fireEvent.click(screen.getByTestId("ct-dice-roll"));
+    act(() => vi.advanceTimersByTime(DICE_ROLL_MS - 500));
+    expect(screen.getByTestId("ct-dice-roll")).toBeInTheDocument();
+    expect(screen.getByTestId("ct-order-chip-p1")).toHaveTextContent("…");
+    act(() => vi.advanceTimersByTime(500));
+    expect(screen.queryByTestId("ct-dice-roll")).toBeNull();
     expect(screen.getByTestId("ct-order-chip-p1")).toHaveTextContent("9");
+  });
+
+  const orderLog = (winner: string) => [
+    {
+      seq: 1,
+      type: "ORDER_ROLL",
+      player: "p1",
+      dice: [5, 4],
+      total: 9,
+      round: 1,
+    },
+    {
+      seq: 2,
+      type: "ORDER_ROLL",
+      player: "p2",
+      dice: [6, 5],
+      total: 11,
+      round: 1,
+    },
+    {
+      seq: 3,
+      type: "ORDER_ROLL",
+      player: "p3",
+      dice: [1, 2],
+      total: 3,
+      round: 1,
+    },
+    { seq: 4, type: "START", order: [winner], winner, rolls: [] },
+  ];
+  const orderView = (winner: string) =>
+    makeView({
+      phase: "ROLL_ORDER",
+      turn: { ...base.turn, playerId: "p3", dice: null },
+      orderRoll: {
+        round: 1,
+        contenders: ["p1", "p2", "p3"],
+        rolls: { p1: [5, 4], p2: [6, 5] },
+        history: [],
+      },
+      lastOrderRoll: { seq: 2, player: "p2", dice: [6, 5] },
+      log: orderLog(winner).slice(0, 2) as CatanView["log"],
+      legal: { discard: 0, tradeWith: [], rollOrder: false },
+    });
+  const afterLastRoll = (winner: string) =>
+    makeView({
+      phase: "SETUP_SETTLEMENT",
+      turn: { ...base.turn, playerId: winner, dice: null },
+      orderRoll: null,
+      lastOrderRoll: { seq: 3, player: "p3", dice: [1, 2] },
+      log: orderLog(winner) as CatanView["log"],
+      legal: { discard: 0, tradeWith: [], setupVertices: [] },
+    });
+
+  it("keeps the last order roll hidden until the dice stop, then announces who goes first", () => {
+    vi.useFakeTimers();
+    setup(orderView("p2"));
+    render(<CatanBoard />);
+    expect(screen.queryByTestId("ct-first-banner")).toBeNull();
+    // p3 tung lượt cuối: server đã sang bước đặt quân, nhưng dải điểm vẫn giữ vòng đó.
+    act(() =>
+      useGameStore.setState({ genericState: afterLastRoll("p2"), version: 4 }),
+    );
+    expect(screen.getByTestId("ct-order-chip-p2")).toHaveTextContent("11");
+    expect(screen.getByTestId("ct-order-chip-p3")).toHaveTextContent("…");
+    expect(screen.queryByTestId("ct-first-banner")).toBeNull();
+    act(() => vi.advanceTimersByTime(DICE_ROLL_MS));
+    // Xúc xắc dừng: dải điểm còn giữ ~2s với đủ điểm, chưa báo người đi trước.
+    expect(screen.getByTestId("ct-order-chip-p3")).toHaveTextContent("3");
+    expect(screen.queryByTestId("ct-first-banner")).toBeNull();
+    act(() => vi.advanceTimersByTime(2000));
+    expect(screen.queryByTestId("ct-order-strip")).toBeNull();
+    expect(screen.getByTestId("ct-first-banner")).toHaveTextContent(
+      "An là người đi trước",
+    );
+    act(() => vi.advanceTimersByTime(3000));
+    expect(screen.queryByTestId("ct-first-banner")).toBeNull();
+    vi.useRealTimers();
+  });
+
+  it("tells the winner that they go first, without a turn banner for the first placement", () => {
+    vi.useFakeTimers();
+    sessionStorage.removeItem("ct-turn-announced");
+    setup(orderView("p1"));
+    render(<CatanBoard />);
+    act(() =>
+      useGameStore.setState({
+        genericState: {
+          ...afterLastRoll("p1"),
+          setup: { index: 0, total: 6, lastVertex: null },
+        },
+        version: 4,
+      }),
+    );
+    act(() => vi.advanceTimersByTime(DICE_ROLL_MS));
+    act(() => vi.advanceTimersByTime(2000));
+    expect(screen.getByTestId("ct-first-banner")).toHaveTextContent(
+      "Bạn là người đi trước",
+    );
+    act(() => vi.advanceTimersByTime(3500));
+    expect(screen.queryByTestId("ct-first-banner")).toBeNull();
+    expect(screen.queryByTestId("ct-turn-banner")).toBeNull();
+    vi.useRealTimers();
+  });
+
+  it("announces the last player's back-to-back setup turns only once", () => {
+    vi.useFakeTimers();
+    sessionStorage.removeItem("ct-turn-announced");
+    const setupView = (index: number, phase: CatanView["phase"]) =>
+      makeView({
+        phase,
+        turn: { ...base.turn, playerId: "p1", dice: null },
+        setup: { index, total: 6, lastVertex: null },
+        legal: { discard: 0, tradeWith: [], setupVertices: [] },
+      });
+    // Người cuối của vòng xuôi (index 2 / 6) là p1.
+    setup(setupView(2, "SETUP_SETTLEMENT"));
+    render(<CatanBoard />);
+    act(() => vi.advanceTimersByTime(10));
+    expect(screen.getByTestId("ct-turn-banner")).toHaveTextContent(
+      "Lượt của bạn",
+    );
+    // Đặt làng xong sang đặt đường khi thông báo còn hiện: thông báo vẫn tự tắt.
+    act(() =>
+      useGameStore.setState({
+        genericState: setupView(2, "SETUP_ROAD"),
+        version: 5,
+      }),
+    );
+    act(() => vi.advanceTimersByTime(1900));
+    expect(screen.queryByTestId("ct-turn-banner")).toBeNull();
+    // Lượt kế tiếp (index 3, vòng ngược) vẫn là p1: không báo lại.
+    act(() =>
+      useGameStore.setState({
+        genericState: setupView(3, "SETUP_SETTLEMENT"),
+        version: 6,
+      }),
+    );
+    act(() => vi.advanceTimersByTime(10));
+    expect(screen.queryByTestId("ct-turn-banner")).toBeNull();
+    vi.useRealTimers();
+  });
+
+  it("does not announce the first player again after a reload", () => {
+    setup(afterLastRoll("p2"));
+    render(<CatanBoard />);
+    expect(screen.queryByTestId("ct-first-banner")).toBeNull();
   });
 
   it("places a setup settlement on a legal corner", () => {
@@ -490,6 +715,7 @@ describe("Catan board", () => {
   });
 
   it("waits for the 7 dice roll animation to finish before showing the discard modal", () => {
+    vi.useFakeTimers();
     const view = makeView({
       phase: "PRE_ROLL",
       turn: { ...base.turn, number: 5, playerId: "p2", dice: null },
@@ -509,7 +735,7 @@ describe("Catan board", () => {
     expect(screen.getByTestId("ct-dice-roll-total")).toHaveTextContent("7");
     expect(screen.queryByTestId("ct-discard-modal")).toBeNull();
     // Xúc xắc lăn xong: mở hộp bỏ bài.
-    fireEvent.click(screen.getByTestId("ct-dice-roll"));
+    act(() => vi.advanceTimersByTime(DICE_ROLL_MS));
     expect(screen.getByTestId("ct-discard-modal")).toBeInTheDocument();
   });
 

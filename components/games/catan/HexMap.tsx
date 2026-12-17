@@ -61,6 +61,9 @@ type Props = {
   litNumber?: number | null;
   /** Công trình xây trong lượt hiện tại (góc / cạnh): có quầng sáng để dễ nhận ra. */
   fresh?: { vertices: Set<string>; edges: Set<string> };
+  /** Có quyền dời Kẻ cướp: hiện nút "Ngẫu nhiên" trên đầu quân cướp. */
+  onRandomRobber?: () => void;
+  randomRobberBusy?: boolean;
 };
 
 const corner = (cx: number, cy: number, r: number, i: number) => {
@@ -136,6 +139,8 @@ export default function HexMap({
   onPort,
   litNumber,
   fresh,
+  onRandomRobber,
+  randomRobberBusy = false,
 }: Props) {
   const {
     ref: mapRef,
@@ -648,6 +653,39 @@ export default function HexMap({
                     <circle r="15" />
                     <path d="M-6 0.5L-2 4.5L6.5 -4.5" />
                   </g>
+                </g>
+              </g>
+            );
+          })()}
+
+        {/* Nút đặt Kẻ cướp ngẫu nhiên, trên đầu quân cướp (sát mép trên thì lật xuống dưới). */}
+        {onRandomRobber &&
+          (() => {
+            const hex = board.hexes.find((h) => h.id === board.robberHex);
+            if (!hex) return null;
+            const [hx, hy] = P(hex.x, hex.y);
+            const x = hx + (hex.number !== null ? 20 : 0);
+            const y = hy + (hex.number !== null ? -16 : 0);
+            const dy = y - 50 < box.y + 20 ? 46 : -46;
+            return (
+              <g
+                transform={`translate(${x} ${y + dy})`}
+                className={`ct-robber-random ${randomRobberBusy ? "is-busy" : ""}`}
+                onClick={randomRobberBusy ? undefined : onRandomRobber}
+                role="button"
+                aria-label="Đặt Kẻ cướp ngẫu nhiên"
+                aria-disabled={randomRobberBusy || undefined}
+                data-testid="ct-robber-random"
+              >
+                <title>Đặt Kẻ cướp ngẫu nhiên</title>
+                <g className="ct-robber-random-body">
+                  <circle r="17" />
+                  {/* Biểu tượng trộn ngẫu nhiên (hai mũi tên bắt chéo). */}
+                  <path
+                    className="ct-robber-random-icon"
+                    transform="translate(-10.2 -10.2) scale(0.85)"
+                    d="M2 18h1.4c1.3 0 2.5-.6 3.3-1.7l6.1-8.6c.7-1.1 2-1.7 3.3-1.7H22M18 2l4 4-4 4M2 6h1.9c1.5 0 2.9.9 3.6 2.2M22 18h-5.9c-1.3 0-2.6-.7-3.3-1.8l-.5-.8M18 14l4 4-4 4"
+                  />
                 </g>
               </g>
             );

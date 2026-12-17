@@ -1,5 +1,6 @@
 "use client";
 
+import PlayerFace from "../../PlayerFace";
 import React, { useEffect, useRef, useState } from "react";
 import type {
   Cards,
@@ -133,7 +134,7 @@ export function TradePicker({
                 style={{ "--pc": playerColor(p.seat) } as React.CSSProperties}
               >
                 <span className="ct-trade-picker-avatar" aria-hidden="true">
-                  {name.trim().charAt(0).toUpperCase() || "?"}
+                  <PlayerFace playerId={p.id} name={name} />
                 </span>
                 <span className="ct-trade-picker-who">
                   <b>

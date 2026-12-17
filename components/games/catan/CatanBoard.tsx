@@ -39,6 +39,10 @@ import {
   resourceCardImage,
 } from "../../../lib/games/catan/assets";
 import {
+  desertHex,
+  pickRandomRobberHex,
+} from "../../../lib/games/catan/robber";
+import {
   AlertBanner,
   ConfirmLeaveDialog,
   DisconnectPauseOverlay,
@@ -53,6 +57,7 @@ import HexMap, {
 } from "./HexMap";
 import { AwardsGroup, DevPlayedPanel, HandPanel, PlayerCard } from "./Panels";
 import CatanRules from "./CatanRules";
+import PlayerFace from "../../PlayerFace";
 import { TradeBanner, TradePicker, TradeSessionModal } from "./Trade";
 import { BankShop } from "./BankShop";
 import { DiceRollOverlay, PRODUCE_MS } from "./DiceRoll";
@@ -64,6 +69,9 @@ type Perform = (
 ) => Promise<void>;
 
 const NO_DISCONNECTED: DisconnectedPlayer[] = [];
+/** Tung chọn người đi trước: giữ dải điểm sau khi xúc xắc cuối dừng, rồi mới báo người đi trước. */
+const FIRST_PAUSE_MS = 2000;
+const FIRST_NOTICE_MS = 3000;
 
 /** Giờ server ước lượng (bù lệch đồng hồ) + hỏi lại state khi quá hạn để server xử lý timeout. */
 function useServerClock(view: CatanView, fetchGameState: () => Promise<void>) {
@@ -222,9 +230,17 @@ function Table({
     }
     return { vertices, edges };
   }, [view.log, view.finished, lastTurnSeq]);
-  const turnKey = `${roomCode}:${inSetup ? `s${view.setup.index}` : lastTurnSeq}`;
+  // Đặt quân theo thứ tự xuôi rồi ngược: người cuối đặt 2 lượt liền (index total/2 - 1 và total/2)
+  // nên dùng chung một khoá, chỉ báo "Lượt của bạn" một lần.
+  const setupRun =
+    view.setup.index === view.setup.total / 2
+      ? view.setup.index - 1
+      : view.setup.index;
+  const turnKey = `${roomCode}:${inSetup ? `s${setupRun}` : lastTurnSeq}`;
+  // Lượt đặt quân đầu tiên (người đi trước) không báo: đã có thông báo "Bạn là người đi trước".
+  const firstSetupTurn = inSetup && view.setup.index === 0;
   useEffect(() => {
-    if (!myTurn || paused || view.phase === "ROLL_ORDER") {
+    if (!myTurn || paused || view.phase === "ROLL_ORDER" || firstSetupTurn) {
       const reset = setTimeout(() => setTurnBanner(false), 0);
       return () => clearTimeout(reset);
     }
@@ -244,12 +260,15 @@ function Table({
       }
       setTurnBanner(true);
     }, 0);
+    return () => clearTimeout(show);
+  }, [myTurn, paused, turnKey, view.phase, firstSetupTurn]);
+  // Tắt thông báo sau 1,9s. Effect riêng: đổi pha trong lúc đang hiện (vd. đặt làng xong sang
+  // đặt đường) không được huỷ bộ đếm này, nếu không thông báo sẽ đứng mãi.
+  useEffect(() => {
+    if (!turnBanner) return;
     const hide = setTimeout(() => setTurnBanner(false), 1900);
-    return () => {
-      clearTimeout(show);
-      clearTimeout(hide);
-    };
-  }, [myTurn, paused, turnKey, view.phase]);
+    return () => clearTimeout(hide);
+  }, [turnBanner]);
   const remaining =
     view.phaseDeadline === null ? null : Math.max(0, view.phaseDeadline - now);
 
@@ -395,6 +414,48 @@ function Table({
   };
   const onHex = (hex: string) => act({ type: "MOVE_ROBBER", hex });
 
+  // Đặt Kẻ cướp ngẫu nhiên (luật chọn ô ở lib/games/catan/robber.ts). Lỗi bất kỳ: về ô sa mạc.
+  const [robberBusy, setRobberBusy] = useState(false);
+  const canRandomRobber =
+    myTurn && !paused && (legal?.robberHexes?.length ?? 0) > 0;
+  const onRandomRobber = async () => {
+    if (robberBusy) return;
+    const legalHexes = legal?.robberHexes ?? [];
+    const desert = desertHex(view);
+    const fallback =
+      desert && desert !== view.board.robberHex
+        ? desert
+        : (legalHexes[0] ?? null);
+    let hex: string | null = null;
+    try {
+      hex = pickRandomRobberHex(view);
+    } catch {
+      hex = null;
+    }
+    if (!hex || hex === view.board.robberHex) hex = fallback;
+    if (!hex) return;
+    setRobberBusy(true);
+    try {
+      await perform({ type: "MOVE_ROBBER", hex });
+      // Bị từ chối (vẫn đang chờ mình dời Kẻ cướp mà nó chưa tới ô đã chọn): đặt lại về sa mạc.
+      const after = useGameStore.getState().genericState as CatanView | null;
+      if (
+        fallback &&
+        fallback !== hex &&
+        after?.phase === "MOVE_ROBBER" &&
+        after.turn.playerId === view.you &&
+        after.board.robberHex !== hex
+      ) {
+        await perform({ type: "MOVE_ROBBER", hex: fallback });
+      }
+    } catch {
+      if (fallback && fallback !== hex)
+        await perform({ type: "MOVE_ROBBER", hex: fallback }).catch(() => {});
+    } finally {
+      setRobberBusy(false);
+    }
+  };
+
   // Lần tung mới (cả tung chọn người đi trước và tung trong lượt): chiếu hiệu ứng xúc xắc 3D giữa màn hình.
   // Lần tung đã có sẵn khi mở bàn (tải lại trang) thì coi như đã xem.
   // Chỉ dùng `lastOrderRoll` trong giai đoạn chuẩn bị (ROLL_ORDER / SETUP_*) để không lặp lại khi sang lượt mới.
@@ -446,10 +507,87 @@ function Table({
     setOrderNotice(orderRound > 0);
   }
   useEffect(() => {
-    if (!orderNotice) return;
+    // Đợi xúc xắc dừng hẳn rồi mới đếm giờ (thông báo chỉ hiện khi không còn tung).
+    if (!orderNotice || rolling) return;
     const timer = setTimeout(() => setOrderNotice(false), 2600);
     return () => clearTimeout(timer);
-  }, [orderNotice, orderRound]);
+  }, [orderNotice, orderRound, rolling]);
+
+  // Có kết quả chung cuộc (mục log START): xúc xắc cuối dừng → giữ dải điểm thêm ~2s cho mọi
+  // người xem điểm ("pause") → báo ai đi trước ("notice", 3s). Mục START đã có sẵn lúc mở bàn
+  // (tải lại trang) thì không báo lại.
+  const startEntry = [...view.log].reverse().find((e) => e.type === "START");
+  const startSeq = startEntry?.seq ?? 0;
+  const firstPlayer = String(startEntry?.winner ?? view.order[0] ?? "");
+  const [startSeen, setStartSeen] = useState(startSeq);
+  const [firstStage, setFirstStage] = useState<"idle" | "pause" | "notice">(
+    "idle",
+  );
+  if (startSeq !== startSeen && !rolling) {
+    setStartSeen(startSeq);
+    setFirstStage(startSeq > 0 ? "pause" : "idle");
+  }
+  const firstNotice = firstStage === "notice";
+  useEffect(() => {
+    if (firstStage === "idle") return;
+    const timer = setTimeout(
+      () => setFirstStage(firstStage === "pause" ? "notice" : "idle"),
+      firstStage === "pause" ? FIRST_PAUSE_MS : FIRST_NOTICE_MS,
+    );
+    return () => clearTimeout(timer);
+  }, [firstStage]);
+
+  // Dải điểm tung chọn người đi trước. Trong lúc xúc xắc của một lần tung còn quay: giữ nguyên
+  // vòng của lần tung đó (server có thể đã sang vòng hoà hoặc bước đặt quân) và chưa hiện điểm
+  // của người đang tung; xúc xắc dừng mới hiện điểm.
+  const orderStrip = useMemo(() => {
+    if ((rolling || firstStage === "pause") && isOrderRoll && orderRollEvent) {
+      const rollEntry = view.log.find(
+        (e) => e.type === "ORDER_ROLL" && e.seq === orderRollEvent.seq,
+      );
+      const round = Number(rollEntry?.round ?? view.orderRoll?.round ?? 1);
+      // Còn cùng vòng: điểm lấy từ vòng tung hiện tại; server đã sang vòng khác: dựng lại từ log.
+      const sameRound = view.orderRoll?.round === round;
+      const rolls: Record<string, [number, number]> = sameRound
+        ? { ...view.orderRoll!.rolls }
+        : {};
+      if (!sameRound)
+        for (const e of view.log) {
+          if (
+            e.type === "ORDER_ROLL" &&
+            Number(e.round) === round &&
+            e.seq <= orderRollEvent.seq
+          )
+            rolls[String(e.player)] = e.dice as [number, number];
+        }
+      const contenders = sameRound
+        ? view.orderRoll!.contenders
+        : Object.keys(rolls);
+      return {
+        round,
+        contenders,
+        rolls,
+        rollingPlayer: rolling ? orderRollEvent.player : null,
+      };
+    }
+    if (view.phase === "ROLL_ORDER" && view.orderRoll)
+      return {
+        round: view.orderRoll.round,
+        contenders: view.orderRoll.contenders,
+        rolls: view.orderRoll.rolls,
+        rollingPlayer: null as string | null,
+      };
+    return null;
+  }, [
+    rolling,
+    firstStage,
+    isOrderRoll,
+    orderRollEvent,
+    view.log,
+    view.orderRoll,
+    view.phase,
+  ]);
+
   useEffect(() => {
     if (lit === null && produce === null) return;
     const timer = setTimeout(() => {
@@ -462,6 +600,9 @@ function Table({
   const current = nameOf(view.turn.playerId);
   const hint = (() => {
     if (view.finished) return "Ván đã kết thúc.";
+    // Xúc xắc chưa lăn xong: không để lộ kết quả (vd. "Ra 7!", "Chọn ô để dời Kẻ cướp").
+    if (rolling && !isOrderRoll)
+      return myTurn ? "Đang tung xúc xắc…" : `${current} đang tung xúc xắc…`;
     if (view.phase === "DISCARD")
       return (legal?.discard ?? 0) > 0
         ? `Ra 7! Bạn phải bỏ ${legal?.discard} lá.`
@@ -644,7 +785,7 @@ function Table({
         <div className="ct-map-wrap">
           <HexMap
             view={view}
-            targets={myTurn && !paused ? targets : {}}
+            targets={myTurn && !paused && !rolling ? targets : {}}
             onVertex={onVertex}
             onEdge={onEdge}
             onCity={onCity}
@@ -657,24 +798,34 @@ function Table({
             onPort={view.me ? onPort : undefined}
             litNumber={lit}
             fresh={fresh}
+            onRandomRobber={
+              canRandomRobber && !rolling
+                ? () => void onRandomRobber()
+                : undefined
+            }
+            randomRobberBusy={robberBusy}
           />
-          {view.phase === "ROLL_ORDER" && view.orderRoll ? (
+          {orderStrip ? (
             <div
               className="ct-setup-progress ct-order-strip"
               data-testid="ct-order-strip"
             >
               <span>
-                {view.orderRoll.round > 1
-                  ? `Tung lại (vòng ${view.orderRoll.round})`
+                {orderStrip.round > 1
+                  ? `Tung lại (vòng ${orderStrip.round})`
                   : "Chọn người đi trước"}
               </span>
-              {view.orderRoll.contenders.map((id) => {
-                const r = view.orderRoll!.rolls[id];
+              {orderStrip.contenders.map((id) => {
+                const r =
+                  id === orderStrip.rollingPlayer
+                    ? undefined
+                    : orderStrip.rolls[id];
                 const total = r ? r[0] + r[1] : null;
+                const active = orderStrip.rollingPlayer ?? view.turn.playerId;
                 return (
                   <span
                     key={id}
-                    className={`ct-order-chip ${id === view.turn.playerId ? "is-turn" : ""}`}
+                    className={`ct-order-chip ${id === active ? "is-turn" : ""}`}
                     data-testid={`ct-order-chip-${id}`}
                   >
                     <i style={{ backgroundColor: colorOf(id) }} />
@@ -990,7 +1141,31 @@ function Table({
         </div>
       )}
 
-      {turnBanner && !orderNotice && (
+      {firstNotice && !rolling && firstPlayer && (
+        <div
+          className="ct-turn-overlay"
+          role="status"
+          data-testid="ct-first-banner"
+          onClick={() => setFirstStage("idle")}
+        >
+          <div className="ct-turn-banner">
+            <span
+              className="ct-turn-avatar"
+              style={{ "--pc": colorOf(firstPlayer) } as React.CSSProperties}
+              aria-hidden="true"
+            >
+              <PlayerFace playerId={firstPlayer} name={nameOf(firstPlayer)} />
+            </span>
+            <strong>
+              {firstPlayer === view.you
+                ? "Bạn là người đi trước"
+                : `${nameOf(firstPlayer)} là người đi trước`}
+            </strong>
+          </div>
+        </div>
+      )}
+
+      {turnBanner && !orderNotice && !firstNotice && (
         <div
           className="ct-turn-overlay"
           role="status"
@@ -1002,7 +1177,7 @@ function Table({
               style={{ "--pc": colorOf(view.you) } as React.CSSProperties}
               aria-hidden="true"
             >
-              {nameOf(view.you).trim().charAt(0).toUpperCase() || "?"}
+              <PlayerFace playerId={view.you} name={nameOf(view.you)} />
             </span>
             <strong>{pairedPhase ? "Lượt phụ của bạn" : "Lượt của bạn"}</strong>
           </div>

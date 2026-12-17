@@ -373,6 +373,7 @@
   justify-content: flex-end;
 }
 .chat-avatar {
+  overflow: hidden;
   display: grid;
   place-items: center;
   flex: none;

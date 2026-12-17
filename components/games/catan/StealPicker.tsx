@@ -1,5 +1,6 @@
 "use client";
 
+import PlayerFace from "../../PlayerFace";
 import React, { useEffect, useState } from "react";
 import type { CatanView } from "../../../lib/games/catan/types";
 import { playerColor } from "../../../lib/games/catan/text";
@@ -106,7 +107,7 @@ export default function StealPicker({
                 style={{ "--pc": playerColor(p.seat) } as React.CSSProperties}
               >
                 <span className="ct-trade-picker-avatar" aria-hidden="true">
-                  {name.trim().charAt(0).toUpperCase() || "?"}
+                  <PlayerFace playerId={p.id} name={name} />
                 </span>
                 <span className="ct-trade-picker-who">
                   <b>{name}</b>

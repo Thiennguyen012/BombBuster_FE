@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import CatanBoard from "../../../components/games/catan/CatanBoard";
 import { useGameStore } from "../../../store/gameStore";
+import { AVATARS } from "../../../lib/avatars";
 import type { CatanView } from "../../../lib/games/catan/types";
 import fixture from "../../../tests/unit/fixtures/catanView.json";
 import fixtureExt from "../../../tests/unit/fixtures/catanViewExt.json";
@@ -49,6 +50,17 @@ function scenario(name: string): CatanView {
           rolls: { p2: [4, 5] },
           history: [],
         },
+        log: [
+          ...base.log,
+          {
+            seq: 8000,
+            type: "ORDER_ROLL",
+            player: "p2",
+            dice: [4, 5],
+            total: 9,
+            round: 1,
+          },
+        ],
         legal: {
           discard: 0,
           tradeWith: [],
@@ -169,6 +181,12 @@ export default function CatanPreview() {
         players: state.order.map((id) => ({
           id,
           nickname: names[Number(id.slice(1)) - 1] ?? id,
+          // Avatar mẫu (người thứ 2 để trống để thấy kiểu chữ cái).
+          avatar:
+            id === "p2"
+              ? null
+              : (AVATARS[(Number(id.slice(1)) * 3) % (AVATARS.length || 1)]
+                  ?.id ?? null),
           ready: true,
         })),
         gameId: 1,
@@ -262,6 +280,98 @@ export default function CatanPreview() {
         }}
       >
         Chơi lá thử
+      </button>
+      {/* Giả lượt tung chọn người đi trước (cảnh ?s=rollOrder): người chưa tung kế tiếp tung;
+          đủ vòng thì chốt người cao nhất (hoà thì tung lại). */}
+      <button
+        type="button"
+        data-testid="dev-order-roll"
+        className="fixed bottom-3 left-56 z-[200] rounded-lg bg-emerald-400 px-3 py-1.5 text-sm font-bold text-slate-900"
+        onClick={() => {
+          const view = useGameStore.getState().genericState as CatanView;
+          const order = view.orderRoll;
+          if (view.phase !== "ROLL_ORDER" || !order) return;
+          const roller = order.contenders.find((id) => !order.rolls[id]);
+          if (!roller) return;
+          const d = () => 1 + Math.floor(Math.random() * 6);
+          const dice: [number, number] = [d(), d()];
+          let seq = Math.max(0, ...view.log.map((e) => e.seq)) + 1;
+          const rolls = { ...order.rolls, [roller]: dice };
+          const log = [
+            ...view.log,
+            {
+              seq,
+              type: "ORDER_ROLL",
+              player: roller,
+              dice,
+              total: dice[0] + dice[1],
+              round: order.round,
+            },
+          ];
+          const lastOrderRoll = { seq, player: roller, dice };
+          const waiting = order.contenders.find((id) => !rolls[id]);
+          if (waiting) {
+            useGameStore.setState({
+              genericState: {
+                ...view,
+                log,
+                lastOrderRoll,
+                orderRoll: { ...order, rolls },
+                turn: { ...view.turn, playerId: waiting, dice: null },
+                legal: { ...view.legal!, rollOrder: waiting === view.you },
+              },
+            });
+            return;
+          }
+          const total = (id: string) => rolls[id][0] + rolls[id][1];
+          const best = Math.max(...order.contenders.map(total));
+          const tied = order.contenders.filter((id) => total(id) === best);
+          if (tied.length > 1) {
+            log.push({
+              seq: ++seq,
+              type: "ORDER_TIE",
+              round: order.round + 1,
+              tied,
+              best,
+            } as never);
+            useGameStore.setState({
+              genericState: {
+                ...view,
+                log,
+                lastOrderRoll,
+                orderRoll: {
+                  round: order.round + 1,
+                  contenders: tied,
+                  rolls: {},
+                  history: [...order.history, rolls],
+                },
+                turn: { ...view.turn, playerId: tied[0], dice: null },
+                legal: { ...view.legal!, rollOrder: tied[0] === view.you },
+              },
+            });
+            return;
+          }
+          log.push({
+            seq: ++seq,
+            type: "START",
+            order: view.order,
+            winner: tied[0],
+            rolls: [],
+          } as never);
+          useGameStore.setState({
+            genericState: {
+              ...view,
+              log,
+              lastOrderRoll,
+              phase: "SETUP_SETTLEMENT",
+              orderRoll: null,
+              turn: { ...view.turn, playerId: tied[0], dice: null },
+              legal: { discard: 0, tradeWith: [], setupVertices: [] },
+            },
+          });
+        }}
+      >
+        Tung chọn lượt
       </button>
     </main>
   );

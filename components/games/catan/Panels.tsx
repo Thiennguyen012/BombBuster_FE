@@ -1,5 +1,6 @@
 "use client";
 
+import PlayerFace from "../../PlayerFace";
 import React, { useCallback, useEffect, useState } from "react";
 import { CardZoom, type ZoomTarget } from "./CardZoom";
 import type {
@@ -235,7 +236,7 @@ export function PlayerCard({
       <div className="ct-pcard-head">
         <span className="ct-avatar-wrap">
           <span className="ct-avatar" aria-hidden="true">
-            {name.trim().charAt(0).toUpperCase() || "?"}
+            <PlayerFace playerId={player.id} name={name} />
           </span>
         </span>
         <span className="ct-pcard-who">

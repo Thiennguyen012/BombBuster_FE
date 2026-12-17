@@ -82,6 +82,8 @@
   gap: 8px;
 }
 .ct-avatar {
+  /* Cắt tròn ảnh avatar người chơi (PlayerFace). */
+  overflow: hidden;
   display: grid;
   width: 30px;
   height: 30px;
@@ -1564,6 +1566,39 @@ button.ct-shop-row:disabled {
   stroke: #fff;
   stroke-width: 2.5;
 }
+/* Nút đặt Kẻ cướp ngẫu nhiên trên đầu quân cướp. */
+.ct-robber-random {
+  cursor: pointer;
+}
+.ct-robber-random circle {
+  fill: #0d1720e6;
+  stroke: #f2c14e;
+  stroke-width: 1.5;
+  filter: drop-shadow(0 3px 6px #000a);
+  transition: fill 0.15s ease;
+}
+.ct-robber-random:hover circle {
+  fill: #2a2412f0;
+  stroke-width: 2.5;
+}
+.ct-robber-random-icon {
+  fill: none;
+  stroke: #f7ecd0;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+.ct-robber-random.is-busy {
+  cursor: wait;
+  opacity: 0.6;
+}
+/* Điện thoại: bản đồ nhỏ, phóng to nút cho dễ chạm. */
+@media (orientation: landscape) and (max-height: 540px) {
+  .ct-robber-random-body {
+    scale: 1.6;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .ct-city-ring {
     animation: none;
@@ -1797,7 +1832,8 @@ button.ct-shop-row:disabled {
     #04101a66 55%,
     #04101a00 80%
   );
-  cursor: pointer;
+  /* Không bỏ qua được hiệu ứng bằng cách bấm: con trỏ bình thường. */
+  cursor: default;
   animation: ct-roll-in 0.2s ease-out;
   transition: opacity 0.3s ease;
 }
@@ -2137,6 +2173,7 @@ button.ct-card:focus-visible {
   animation: ct-turn-arrive 400ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .ct-turn-avatar {
+  overflow: hidden;
   display: grid;
   width: 96px;
   height: 96px;
@@ -3405,6 +3442,7 @@ button.ct-card:focus-visible {
   opacity: 0.45;
 }
 .ct-trade-picker-avatar {
+  overflow: hidden;
   display: grid;
   width: 30px;
   height: 30px;

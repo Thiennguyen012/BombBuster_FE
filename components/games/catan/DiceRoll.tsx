@@ -369,7 +369,6 @@ export function DiceRollOverlay({
   return createPortal(
     <div
       className={`ct-roll ${leaving ? "is-leaving" : ""}`}
-      onClick={() => doneRef.current()}
       role="status"
       aria-live="polite"
       aria-label={`${roller} tung được ${dice[0]} và ${dice[1]}, tổng ${total}`}

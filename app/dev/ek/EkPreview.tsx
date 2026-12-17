@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import "../../../components/voice.css";
 import ExplodingKittensBoard from "../../../components/games/exploding-kittens/ExplodingKittensBoard";
 import { useGameStore } from "../../../store/gameStore";
+import { AVATARS } from "../../../lib/avatars";
 import {
   EK_DEFAULT_OPTIONS,
   type EKView,
@@ -251,6 +252,11 @@ export default function EkPreview() {
         players: ids.slice(0, count).map((id, i) => ({
           id,
           nickname: names[i],
+          // Avatar mẫu (người thứ 2 để trống để thấy kiểu chữ cái).
+          avatar:
+            i === 1
+              ? null
+              : (AVATARS[(i * 5 + 2) % (AVATARS.length || 1)]?.id ?? null),
           ready: true,
         })),
         gameId: 9,
