@@ -59,6 +59,23 @@ export default function VoiceChat() {
     setAudioBlocked(false);
   }, [roomCode, token, playerId]);
   useEffect(() => () => cleanup(), [cleanup, roomId]);
+  // Trình duyệt chặn phát âm thanh voice: lần chạm / bấm phím kế tiếp ở bất kỳ đâu sẽ bật lại.
+  useEffect(() => {
+    if (!audioBlocked) return;
+    const resume = () => {
+      void voiceRoom.current
+        ?.startAudio()
+        .then(() => setAudioBlocked(false))
+        .catch(() => {});
+    };
+    const gestures = ["pointerdown", "touchend", "keydown"] as const;
+    for (const type of gestures)
+      window.addEventListener(type, resume, { capture: true });
+    return () => {
+      for (const type of gestures)
+        window.removeEventListener(type, resume, { capture: true });
+    };
+  }, [audioBlocked]);
 
   const join = async () => {
     if (
@@ -264,7 +281,7 @@ export default function VoiceChat() {
         </button>
       </div>
       {status !== "off" && (
-        <div className="voice-detail">
+        <div className="voice-detail" data-status={status}>
           <span role="status">
             {status === "connecting"
               ? "Đang kết nối voice..."

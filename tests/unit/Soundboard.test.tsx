@@ -6,6 +6,7 @@ import VoiceIndicator from "../../components/VoiceIndicator";
 import { useGameStore } from "../../store/gameStore";
 import { useSoundboard } from "../../store/soundboard";
 import SoundboardVolume from "../../components/table/SoundboardVolume";
+import { resetSoundboardAudioForTests } from "../../lib/soundboardAudio";
 
 const mocked = vi.hoisted(() => ({ get: vi.fn(), send: vi.fn() }));
 vi.mock("../../lib/echo", () => ({ createEcho: () => null }));
@@ -29,6 +30,7 @@ beforeEach(() => {
   mocked.send.mockReset();
 });
 afterEach(() => {
+  resetSoundboardAudioForTests();
   vi.useRealTimers();
   vi.unstubAllGlobals();
   useSoundboard.getState().setPlayingPlayerIds([]);
@@ -278,7 +280,7 @@ it("works in the waiting room and keeps playing when the game starts", async () 
   expect(audio).toHaveBeenCalledTimes(1);
 });
 
-it("allows a player to enable playback if the browser blocks autoplay", async () => {
+it("resumes blocked playback on the next tap without asking", async () => {
   const now = Date.now();
   const items = [
     {
@@ -312,13 +314,13 @@ it("allows a player to enable playback if the browser blocks autoplay", async ()
     await Promise.resolve();
     await Promise.resolve();
   });
-  const unlock = screen.getByRole("button", {
-    name: "Bật âm thanh soundboard",
-  });
+  // Không còn hộp yêu cầu bật âm thanh: chạm vào bất kỳ đâu là phát tiếp.
+  expect(screen.queryByText(/Bật âm thanh/)).toBeNull();
   await act(async () => {
-    fireEvent.click(unlock);
+    fireEvent.pointerDown(document.body);
     await Promise.resolve();
   });
-  expect(play).toHaveBeenCalledTimes(2);
+  // Lần chạm vừa mở khoá sẵn các trình phát (phát đoạn im lặng) vừa phát lại tiếng bị chặn.
+  expect(play.mock.calls.length).toBeGreaterThanOrEqual(2);
   expect(useSoundboard.getState().playingPlayerIds).toContain("p2");
 });

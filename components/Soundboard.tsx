@@ -14,6 +14,12 @@ import {
 } from "../lib/soundboardVolume";
 import { createEcho } from "../lib/echo";
 import {
+  acquireSoundboardAudio,
+  markSoundboardAudioBlocked,
+  releaseSoundboardAudio,
+  unlockSoundboardAudio,
+} from "../lib/soundboardAudio";
+import {
   getSoundboard,
   queueSoundboard,
   type SoundboardItem,
@@ -47,7 +53,6 @@ export default function Soundboard() {
     Record<string, { label: string; durationMs: number }>
   >({});
   const [error, setError] = useState("");
-  const [blocked, setBlocked] = useState(false);
   const queue = useRef(new Map<number, SoundboardItem>());
   const attempted = useRef(new Set<number>());
   const offset = useRef(0);
@@ -137,8 +142,11 @@ export default function Soundboard() {
     };
     const playItem = (next: SoundboardItem, now: number) => {
       const key = next.senderId + ":" + next.clipId;
-      playing.current.get(key)?.audio.pause();
-      const player = new Audio(`/audio/soundboard/${next.clipId}.mp3`);
+      const previous = playing.current.get(key)?.audio;
+      if (previous) releaseSoundboardAudio(previous);
+      const player = acquireSoundboardAudio(
+        `/audio/soundboard/${next.clipId}.mp3`,
+      );
       player.volume = getSoundboardVolume() / 100;
       player.preload = "auto";
       playing.current.set(key, {
@@ -152,8 +160,10 @@ export default function Soundboard() {
         if (!active || playing.current.get(key)?.id !== next.id) return;
         playing.current.delete(key);
         attempted.current.delete(next.id);
+        markSoundboardAudioBlocked(player);
+        // Trình duyệt chặn tự phát: chờ lần chạm / bấm phím kế tiếp ở bất kỳ đâu rồi phát tiếp
+        // (không hiện hộp yêu cầu, xem listener bên dưới).
         blockedRef.current = true;
-        setBlocked(true);
         updatePlaying();
       };
       try {
@@ -164,7 +174,11 @@ export default function Soundboard() {
           .then(() => {
             const entry = playing.current.get(key);
             if (!active || entry?.id !== next.id) {
-              player.pause();
+              // Thẻ có thể đã được trả về bể và cấp cho tiếng khác: chỉ dừng khi không ai dùng.
+              const inUse = [...playing.current.values()].some(
+                (other) => other.audio === player,
+              );
+              if (!inUse) releaseSoundboardAudio(player);
               return;
             }
             entry.started = true;
@@ -195,7 +209,6 @@ export default function Soundboard() {
       queue.current.set(item.id, item);
       attempted.current.add(item.id);
       blockedRef.current = false;
-      setBlocked(false);
       playItem(item, now);
     };
     const tick = () => {
@@ -211,7 +224,7 @@ export default function Soundboard() {
         const key = item.senderId + ":" + item.clipId;
         const current = playing.current.get(key);
         if (current?.id === item.id) {
-          current.audio.pause();
+          releaseSoundboardAudio(current.audio);
           playing.current.delete(key);
           updatePlaying();
         }
@@ -274,12 +287,27 @@ export default function Soundboard() {
       if (Date.now() - lastRefresh >= every) void refresh();
     }, 400);
     const scheduler = setInterval(tick, 100);
+    // Mỗi lần người chơi chạm / bấm phím: mở khoá âm thanh (Safari trên iPhone cần thao tác của
+    // người dùng) và phát tiếp các tiếng đang bị chặn.
+    const onGesture = () => {
+      unlockSoundboardAudio();
+      if (blockedRef.current) {
+        blockedRef.current = false;
+        tick();
+      }
+    };
+    const gestures = ["pointerdown", "touchend", "keydown"] as const;
+    for (const type of gestures)
+      window.addEventListener(type, onGesture, { capture: true });
     return () => {
       active = false;
       clearInterval(poll);
       clearInterval(scheduler);
+      for (const type of gestures)
+        window.removeEventListener(type, onGesture, { capture: true });
       client?.disconnect();
-      for (const entry of activePlayers.values()) entry.audio.pause();
+      for (const entry of activePlayers.values())
+        releaseSoundboardAudio(entry.audio);
       activePlayers.clear();
       tickRef.current = () => {};
       playLocalRef.current = () => {};
@@ -325,19 +353,6 @@ export default function Soundboard() {
           <path d="M4 9v6h4l5 4V5L8 9H4zM16 9a5 5 0 0 1 0 6M19 6a9 9 0 0 1 0 12" />
         </svg>
       </button>
-      {blocked && (
-        <button
-          className="soundboard-unlock"
-          type="button"
-          onClick={() => {
-            blockedRef.current = false;
-            setBlocked(false);
-            tickRef.current();
-          }}
-        >
-          Bật âm thanh soundboard
-        </button>
-      )}
       {open && (
         <section className="soundboard-panel" aria-label="Soundboard">
           <header>
