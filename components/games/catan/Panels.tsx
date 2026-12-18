@@ -741,6 +741,9 @@ function devPlayDetail(entry: CatanLogEntry): string {
  * Lá phát triển người chơi vừa chơi (công khai, theo log PLAY_DEV): lá mới nhất to kèm người chơi
  * và hiệu quả, các lá trước đó thành dãy lá nhỏ. Nhấn lá để xem phóng to.
  */
+/** Số lá hiện trong chồng lá phát triển đã chơi (lá trên cùng là lá vừa chơi). */
+const STACK_SIZE = 4;
+
 export function DevPlayedPanel({
   log,
   nameOf,
@@ -763,7 +766,7 @@ export function DevPlayedPanel({
     .filter((e) => e.type === "PLAY_DEV" && typeof e.card === "string")
     .reverse()
     .slice(0, 7);
-  const [latest, ...older] = plays;
+  const latest = plays[0];
   const who = (id: unknown) => (id === you ? "Bạn" : nameOf(String(id ?? "")));
 
   // Chỉ báo lá chơi sau khi đã vào bàn (lá cũ trong log lúc tải trang thì không bật lại).
@@ -795,56 +798,52 @@ export function DevPlayedPanel({
         </div>
       ) : (
         <div className="ct-devplayed-body">
-          <button
-            type="button"
-            key={latest.seq}
+          <div
             className="ct-devplayed-latest"
             style={
               { "--pc": colorOf(String(latest.player)) } as React.CSSProperties
             }
-            onClick={() => setZoom(latest)}
             data-testid="ct-dev-played-latest"
           >
-            {/* eslint-disable-next-line @next/next/no-img-element -- ảnh lá phát triển tĩnh */}
-            <img
-              src={devCardImage(latest.card as DevCard)}
-              alt=""
-              aria-hidden="true"
-              className="ct-devplayed-img"
-            />
-            <span className="ct-devplayed-text">
+            {/* Chồng bài: lá vừa chơi nằm trên cùng, các lá chơi trước lùi xuống dưới và ló mép ra sau. */}
+            <ul className="ct-devplayed-stack" aria-label="Các lá đã chơi">
+              {[...plays.slice(0, STACK_SIZE)].reverse().map((e) => {
+                const depth = plays.indexOf(e);
+                const label = `${who(e.player)} chơi ${DEV_NAME[e.card as DevCard]}`;
+                return (
+                  <li
+                    key={e.seq}
+                    className={`ct-devplayed-card ${depth === 0 ? "is-top" : ""}`}
+                    style={{ "--i": depth } as React.CSSProperties}
+                  >
+                    <button
+                      type="button"
+                      title={label}
+                      aria-label={label}
+                      onClick={() => setZoom(e)}
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element -- ảnh lá phát triển tĩnh */}
+                      <img
+                        src={devCardImage(e.card as DevCard)}
+                        alt=""
+                        aria-hidden="true"
+                      />
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+            <button
+              type="button"
+              key={latest.seq}
+              className="ct-devplayed-text"
+              onClick={() => setZoom(latest)}
+            >
               <span className="ct-devplayed-who">{who(latest.player)}</span>
               <b>{DEV_NAME[latest.card as DevCard]}</b>
               <small>{devPlayDetail(latest)}</small>
-            </span>
-          </button>
-          {older.length > 0 && (
-            <ul className="ct-devplayed-strip" aria-label="Các lá chơi trước">
-              {older.map((e) => (
-                <li key={e.seq}>
-                  <button
-                    type="button"
-                    className="ct-devplayed-mini"
-                    style={
-                      {
-                        "--pc": colorOf(String(e.player)),
-                      } as React.CSSProperties
-                    }
-                    title={`${who(e.player)} chơi ${DEV_NAME[e.card as DevCard]}`}
-                    aria-label={`${who(e.player)} chơi ${DEV_NAME[e.card as DevCard]}`}
-                    onClick={() => setZoom(e)}
-                  >
-                    {/* eslint-disable-next-line @next/next/no-img-element -- ảnh lá phát triển tĩnh */}
-                    <img
-                      src={devCardImage(e.card as DevCard)}
-                      alt=""
-                      aria-hidden="true"
-                    />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
+            </button>
+          </div>
         </div>
       )}
       {zoom && (

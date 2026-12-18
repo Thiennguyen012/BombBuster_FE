@@ -435,6 +435,29 @@ describe("Catan board", () => {
     expect(screen.queryByTestId("ct-turn-banner")).toBeNull();
   });
 
+  it("keeps the dice button locked until the turn banner closes", () => {
+    vi.useFakeTimers();
+    sessionStorage.removeItem("ct-turn-announced");
+    setup(
+      makeView({
+        phase: "PRE_ROLL",
+        turn: { ...base.turn, playerId: "p1", rolled: false, dice: null },
+        legal: { ...base.legal, roll: true },
+      }),
+    );
+    render(<CatanBoard />);
+    act(() => vi.advanceTimersByTime(10));
+    expect(screen.getByTestId("ct-turn-banner")).toBeInTheDocument();
+    expect(screen.getByTestId("ct-roll")).toBeDisabled();
+    // Cả bàn bị khoá (bản đồ, bài, nút hành động) cho tới khi thông báo tắt.
+    expect(screen.getByTestId("ct-table")).toHaveAttribute("inert");
+    act(() => vi.advanceTimersByTime(1900));
+    expect(screen.queryByTestId("ct-turn-banner")).toBeNull();
+    expect(screen.getByTestId("ct-table")).not.toHaveAttribute("inert");
+    fireEvent.click(screen.getByTestId("ct-roll"));
+    expect(perform).toHaveBeenCalledWith({ type: "ROLL_DICE" });
+  });
+
   it("does not announce someone else's turn", async () => {
     sessionStorage.removeItem("ct-turn-announced");
     setup(makeView({ you: "p2" }), "p2");
@@ -500,6 +523,9 @@ describe("Catan board", () => {
       "Tung xúc xắc quyết định người đi trước",
     );
     expect(screen.getByTestId("ct-order-strip")).toBeInTheDocument();
+    // Thông báo còn hiện: chưa tung được.
+    expect(screen.getByTestId("ct-roll")).toBeDisabled();
+    act(() => vi.advanceTimersByTime(2600));
     fireEvent.click(screen.getByTestId("ct-roll"));
     expect(perform).toHaveBeenCalledWith({ type: "ROLL_ORDER" });
 

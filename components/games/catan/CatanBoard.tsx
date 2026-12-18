@@ -528,6 +528,8 @@ function Table({
     setFirstStage(startSeq > 0 ? "pause" : "idle");
   }
   const firstNotice = firstStage === "notice";
+  // Đang hiện thông báo giữa màn hình (lượt của bạn / hoà / người đi trước): chưa cho tung xúc xắc.
+  const announcing = turnBanner || orderNotice || firstNotice;
   useEffect(() => {
     if (firstStage === "idle") return;
     const timer = setTimeout(
@@ -743,7 +745,13 @@ function Table({
         </div>
       )}
 
-      <section className="ct-table" data-testid="ct-table">
+      {/* Thông báo giữa màn hình còn hiện: khoá mọi thao tác trên bàn (bản đồ, bài, nút hành động). */}
+      <section
+        className={`ct-table ${announcing ? "is-announcing" : ""}`}
+        data-testid="ct-table"
+        inert={announcing}
+        aria-busy={announcing || undefined}
+      >
         {/* Cột trái: người chơi */}
         <ul
           className="ct-col-players"
@@ -876,7 +884,7 @@ function Table({
                   onClick={() =>
                     act({ type: legal?.rollOrder ? "ROLL_ORDER" : "ROLL_DICE" })
                   }
-                  disabled={paused || rolling}
+                  disabled={paused || rolling || announcing}
                   data-testid="ct-roll"
                 >
                   Tung xúc xắc

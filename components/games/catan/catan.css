@@ -2864,20 +2864,55 @@ button.ct-card:focus-visible {
   border: 1px solid #2b4459;
   border-radius: 12px;
   background: #0d1923;
-  text-align: left;
-  animation: ct-devplayed-in 420ms ease-out;
-  transition: border-color 150ms ease;
 }
-.ct-devplayed-latest:hover {
-  border-color: #f2c14e;
+/* Chồng lá phát triển: --i = độ sâu (0 = lá vừa chơi, nằm trên cùng). */
+.ct-devplayed-stack {
+  --cw: 80px;
+  --dx: 9px;
+  --rot: 4deg;
+  position: relative;
+  width: calc(var(--cw) + 3 * var(--dx) + 26px);
+  height: calc(var(--cw) * 1.5 + 6px);
+  flex: none;
 }
-.ct-devplayed-img {
-  width: 92px;
-  flex-shrink: 0;
+.ct-devplayed-card {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: calc(100% - 6px);
   aspect-ratio: 2 / 3;
+  z-index: calc(10 - var(--i));
+  transform: translateX(calc(var(--i) * var(--dx)))
+    rotate(calc(var(--i) * var(--rot)));
+  transform-origin: 50% 100%;
+  filter: brightness(calc(1 - var(--i) * 0.14));
+  transition:
+    transform 380ms ease,
+    filter 380ms ease;
+}
+.ct-devplayed-card button {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
   border-radius: 7px;
-  object-fit: cover;
   box-shadow: 0 4px 10px #0009;
+}
+.ct-devplayed-card img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.ct-devplayed-card.is-top {
+  animation: ct-devplayed-land 460ms cubic-bezier(0.2, 0.8, 0.3, 1.15);
+}
+.ct-devplayed-card.is-top button {
+  outline: 2px solid var(--pc, transparent);
+  outline-offset: -2px;
+}
+.ct-devplayed-card:not(.is-top):hover {
+  filter: brightness(1);
 }
 .ct-devplayed-text {
   display: flex;
@@ -2885,6 +2920,8 @@ button.ct-card:focus-visible {
   flex-direction: column;
   gap: 2px;
   line-height: 1.25;
+  text-align: left;
+  animation: ct-devplayed-in 420ms ease-out;
 }
 .ct-devplayed-who {
   overflow: hidden;
@@ -2902,42 +2939,29 @@ button.ct-card:focus-visible {
   color: #9fb3c4;
   font-size: 12px;
 }
-.ct-devplayed-strip {
-  display: grid;
-  grid-auto-flow: column;
-  grid-template-rows: repeat(2, auto);
-  align-content: center;
-  gap: 5px;
+.ct-devplayed-text:hover b {
+  color: #f2c14e;
 }
-.ct-devplayed-strip li:nth-child(n + 5) {
-  display: none;
-}
-.ct-devplayed-mini {
-  display: block;
-  width: 44px;
-  overflow: hidden;
-  border: 1px solid #2b4459;
-  border-radius: 6px;
-  aspect-ratio: 2 / 3;
-  transition: transform 120ms ease;
-}
-.ct-devplayed-mini:hover {
-  transform: translateY(-2px);
-}
-.ct-devplayed-mini img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
+/* Lá vừa chơi rơi từ trên xuống, đè lên lá trước. */
+@keyframes ct-devplayed-land {
+  from {
+    opacity: 0;
+    transform: translate(-18px, -46px) rotate(-14deg) scale(1.12);
+  }
+  60% {
+    opacity: 1;
+  }
 }
 @keyframes ct-devplayed-in {
   from {
     opacity: 0;
-    transform: translateX(10px) scale(0.96);
+    transform: translateX(10px);
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ct-devplayed-latest {
+  .ct-devplayed-card,
+  .ct-devplayed-text {
+    transition: none;
     animation: none;
   }
 }
@@ -2968,15 +2992,22 @@ button.ct-card:focus-visible {
     gap: 4px;
   }
   .ct-devplayed-latest {
-    gap: 7px;
+    gap: 10px;
     padding: 4px;
+    overflow: hidden;
     border-radius: 9px;
   }
-  .ct-devplayed-img {
+  .ct-devplayed-stack {
+    --dx: 5px;
+    --rot: 1.5deg;
     width: auto;
-    height: 100%;
-    max-height: 150px;
-    border-radius: 6px;
+    height: calc(100% - 8px);
+    max-height: 142px;
+    margin-left: 3px;
+    aspect-ratio: 0.9;
+  }
+  .ct-devplayed-card button {
+    border-radius: 5px;
   }
   .ct-devplayed-text {
     min-width: 0;
@@ -2995,9 +3026,6 @@ button.ct-card:focus-visible {
     font-size: 10px;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 5;
-  }
-  .ct-devplayed-strip {
-    display: none;
   }
   .ct-devplayed-empty {
     border-radius: 9px;
