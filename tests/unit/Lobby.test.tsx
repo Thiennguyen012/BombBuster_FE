@@ -46,6 +46,25 @@ describe("Lobby Component", () => {
     expect(joinRoom).toHaveBeenCalledWith("AB12CD", "An");
   });
 
+  it("takes the room code from a pasted invite link", () => {
+    const joinRoom = vi.fn().mockResolvedValue(undefined);
+    useGameStore.setState({ joinRoom });
+    render(<Lobby />);
+    fireEvent.change(screen.getByLabelText("Tên của bạn"), {
+      target: { value: "An" },
+    });
+    const code = screen.getByLabelText("Mã phòng (6 ký tự)");
+    fireEvent.paste(code, {
+      clipboardData: {
+        getData: () =>
+          "Vào phòng mình nhé https://example.com/catan?room=xy34zq",
+      },
+    });
+    expect(code).toHaveValue("XY34ZQ");
+    fireEvent.click(screen.getByRole("button", { name: "Tham gia phòng" }));
+    expect(joinRoom).toHaveBeenCalledWith("XY34ZQ", "An");
+  });
+
   it("moves the visible cursor to the next cell after typing", () => {
     render(<Lobby />);
     const input = screen.getByLabelText("Mã phòng (6 ký tự)");

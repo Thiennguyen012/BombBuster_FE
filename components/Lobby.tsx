@@ -236,6 +236,20 @@ export default function Lobby({
                   });
                   clearFeedback();
                 }}
+                // Dán nguyên link mời (…?room=ABC123) vào ô mã: tự lấy mã phòng. Cách vào phòng từ
+                // app đã cài trên iPhone, vì iOS luôn mở link bằng Safari chứ không mở app.
+                onPaste={(event) => {
+                  const text = event.clipboardData.getData("text");
+                  const query = text.indexOf("?");
+                  const code =
+                    query >= 0 ? inviteCodeFrom(text.slice(query)) : null;
+                  if (!code) return;
+                  event.preventDefault();
+                  setClickedCodeCell(null);
+                  setRoomCodeInput(code);
+                  setCodeCaret(code.length);
+                  clearFeedback();
+                }}
                 onFocus={() => setCodeFocused(true)}
                 onBlur={() => {
                   setCodeFocused(false);
