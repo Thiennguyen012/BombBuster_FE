@@ -1,6 +1,7 @@
 "use client";
 
 import PlayerFace from "../../PlayerFace";
+import { VoiceAvatar } from "../../VoiceIndicator";
 import React, { useCallback, useEffect, useState } from "react";
 import { CardZoom, type ZoomTarget } from "./CardZoom";
 import type {
@@ -235,9 +236,10 @@ export function PlayerCard({
       )}
       <div className="ct-pcard-head">
         <span className="ct-avatar-wrap">
-          <span className="ct-avatar" aria-hidden="true">
+          {/* Đang nói (voice) hoặc phát soundboard: viền avatar nhấp nháy. */}
+          <VoiceAvatar playerId={player.id} className="ct-avatar">
             <PlayerFace playerId={player.id} name={name} />
-          </span>
+          </VoiceAvatar>
         </span>
         <span className="ct-pcard-who">
           <span className="ct-pcard-name">

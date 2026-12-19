@@ -102,6 +102,30 @@
   position: relative;
   flex-shrink: 0;
 }
+/* Người chơi đang nói hoặc phát soundboard: viền xanh nhấp nháy quanh avatar. */
+.ct-avatar.voice-avatar-speaking {
+  border-color: #3ddc68;
+  animation: ct-voice-pulse 0.9s ease-in-out infinite;
+}
+@keyframes ct-voice-pulse {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 1.5px #2db64f,
+      0 0 4px #2db64f66;
+  }
+  50% {
+    box-shadow:
+      0 0 0 3px #3ddc68,
+      0 0 12px #3ddc68cc;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ct-avatar.voice-avatar-speaking {
+    animation: none;
+    box-shadow: 0 0 0 2.5px #3ddc68;
+  }
+}
 .ct-pair-badge {
   display: inline-grid;
   width: 16px;
@@ -2607,9 +2631,22 @@ button.ct-card:focus-visible {
     padding: 10px 14px;
   }
   .ct-discard-body .ct-trade-cards {
-    grid-template-columns: repeat(5, minmax(0, 84px));
+    grid-template-columns: repeat(5, 88px);
     justify-content: center;
-    gap: 8px;
+    gap: 10px;
+  }
+  /* Bảng bỏ bài vừa khít 5 lá; dòng mô tả xuống dòng theo bề rộng đó. */
+  .gu-overlay .ct-discard-modal {
+    width: auto;
+    max-width: calc(100vw - 16px);
+  }
+  .ct-discard-modal .ct-shop-head > div {
+    min-width: 0;
+    flex: 1;
+  }
+  .ct-discard-modal .ct-shop-head p {
+    width: 0;
+    min-width: 100%;
   }
   .ct-trade-left .ct-trade-cards {
     grid-template-columns: repeat(5, minmax(0, 68px));
@@ -2797,11 +2834,117 @@ button.ct-card:focus-visible {
   .ct-trade-cards {
     gap: 6px;
   }
+  /* Lá hiện đủ hình (2:3) như bảng ngân hàng; lá nhỏ lại để hai hàng vẫn vừa màn hình. */
   .ct-trade-card {
-    height: 66px;
-    min-height: 0;
-    aspect-ratio: auto;
     border-radius: 9px;
+  }
+  .ct-trade-left .ct-trade-cards {
+    grid-template-columns: repeat(5, minmax(0, 56px));
+  }
+  /* Điện thoại: bỏ tên lá (hình đã đủ nhận ra), chỉ giữ số lượng ở đáy lá. */
+  .ct-trade-card .ct-shop-tile-info b {
+    display: none;
+  }
+  .ct-trade-card .ct-shop-tile-info {
+    padding: 6px 2px 2px;
+    background: linear-gradient(to top, #08121ce6 50%, transparent 100%);
+  }
+  /* Nút Trao đổi / Hoàn tác lên cùng dòng tiêu đề để hai hàng lá vừa một màn hình. */
+  .ct-trade-section:has(> .ct-trade-send) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 6px;
+  }
+  .ct-trade-section:has(> .ct-trade-send) > .ct-trade-side-head {
+    grid-row: 1;
+    grid-column: 1;
+    min-width: 0;
+  }
+  .ct-trade-section:has(> .ct-trade-send) > .ct-trade-send {
+    grid-row: 1;
+    grid-column: 2;
+    gap: 4px;
+    margin-top: 0;
+  }
+  .ct-trade-section:has(> .ct-trade-send) > .ct-trade-cards {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+  .ct-trade-side-head h3 {
+    overflow: hidden;
+    min-width: 0;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ct-trade-send .ct-btn,
+  .ct-trade-send .ct-btn-go {
+    min-width: 0;
+    padding: 3px 10px;
+    font-size: 11px;
+  }
+  /* Gọn chiều cao: tiêu đề, lề và khoảng cách giữa hai hàng lá. */
+  .ct-trade-modal .ct-shop-close {
+    width: 28px;
+    height: 28px;
+  }
+  /* Bảng vừa khít 5 lá: cột lá rộng theo nội dung, cột chat cố định. */
+  .ct-trade-modal {
+    width: auto;
+    max-width: calc(100vw - 16px);
+  }
+  .ct-trade-modal .ct-trade-body {
+    grid-template-columns: max-content 220px;
+  }
+  .ct-trade-modal .ct-trade-left .ct-trade-cards {
+    justify-content: start;
+    gap: 8px;
+  }
+  .ct-trade-modal .ct-trade-left .ct-trade-pill {
+    padding: 1px 6px;
+    font-size: 10px;
+  }
+  .ct-trade-modal .ct-trade-left .ct-trade-side-head {
+    width: 0;
+    min-width: 100%;
+  }
+  /* Đang chỉnh lá (có nút Hoàn tác): ẩn nhãn trạng thái để tiêu đề đủ chỗ. */
+  .ct-trade-section:has(.ct-trade-send .ct-btn:not(.ct-btn-go)) .ct-trade-pill {
+    display: none;
+  }
+  .ct-trade-modal .ct-shop-head {
+    padding-block: 4px;
+  }
+  .ct-trade-section:has(> .ct-trade-send) .ct-trade-send .ct-btn {
+    padding-block: 2px;
+  }
+  .ct-trade-modal .ct-trade-body {
+    padding-block: 6px;
+  }
+  .ct-trade-modal .ct-trade-left {
+    gap: 5px;
+  }
+  .ct-trade-modal .ct-trade-left .ct-trade-section {
+    gap: 4px;
+    padding: 4px 8px;
+  }
+  /* Lá nhỏ: nút −/+ nhỏ lại cho khỏi chồng nhau, số lá chọn nằm giữa nút và tên lá. */
+  .ct-trade-left .ct-trade-card-step {
+    top: 3px;
+    width: 19px;
+    height: 19px;
+    font-size: 12px;
+  }
+  .ct-trade-left .ct-trade-card-step.is-minus {
+    left: 3px;
+  }
+  .ct-trade-left .ct-trade-card-step.is-plus {
+    right: 3px;
+  }
+  .ct-trade-left .ct-trade-card.is-pick .ct-trade-card-qty {
+    top: 38%;
+    padding: 0 5px;
+    font-size: 10px;
   }
   .ct-trade-card .ct-shop-tile-info b {
     font-size: 11px;
@@ -2815,8 +2958,8 @@ button.ct-card:focus-visible {
     font-size: 11px;
   }
   .ct-trade-card.is-pick .ct-trade-card-qty {
-    top: 6px;
-    transform: translateX(-50%);
+    top: 46%;
+    transform: translate(-50%, -50%);
   }
   .ct-trade-send {
     margin-top: 2px;

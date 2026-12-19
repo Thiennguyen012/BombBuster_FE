@@ -11,6 +11,8 @@ import { describeLog, pips } from "../../lib/games/catan/text";
 import type { Cards, CatanView, Resource } from "../../lib/games/catan/types";
 import fixture from "./fixtures/catanView.json";
 import fixtureExt from "./fixtures/catanViewExt.json";
+import { useSoundboard } from "../../store/soundboard";
+import { useVoicePresence } from "../../store/voicePresence";
 
 /** View thật sinh từ PlayerView (be) — xem tests/unit/fixtures/catanView.json. */
 const base = fixture as unknown as CatanView;
@@ -93,6 +95,24 @@ describe("Catan board", () => {
     );
     render(<CatanBoard />);
     expect(screen.queryByTestId("ct-robber-random")).toBeNull();
+  });
+
+  it("pulses the avatar ring of players talking or playing a soundboard clip", () => {
+    setup(makeView());
+    render(<CatanBoard />);
+    const avatarOf = (id: string) =>
+      screen.getByTestId(`ct-player-${id}`).querySelector(".ct-avatar");
+    expect(avatarOf("p2")).not.toHaveClass("voice-avatar-speaking");
+    act(() => useVoicePresence.getState().update("p2", "speaking"));
+    expect(avatarOf("p2")).toHaveClass("voice-avatar-speaking");
+    act(() => useSoundboard.getState().setPlayingPlayerIds(["p1"]));
+    expect(avatarOf("p1")).toHaveClass("voice-avatar-speaking");
+    act(() => {
+      useVoicePresence.getState().clear();
+      useSoundboard.getState().setPlayingPlayerIds([]);
+    });
+    expect(avatarOf("p2")).not.toHaveClass("voice-avatar-speaking");
+    expect(avatarOf("p1")).not.toHaveClass("voice-avatar-speaking");
   });
 
   it("renders the island, pieces, players and the hand", () => {
@@ -351,6 +371,8 @@ describe("Catan board", () => {
     render(<CatanBoard />);
     fireEvent.click(screen.getByTestId(`ct-port-${port.edge}`));
     expect(screen.getByTestId("ct-shop-port")).toBeInTheDocument();
+    // Lá phát triển chỉ mua ở ngân hàng, không có trong bảng của cảng.
+    expect(screen.queryByTestId("ct-bank-want-DEV")).toBeNull();
     // Loại của cảng 2:1 đã được chọn sẵn ở cột "đưa".
     expect(screen.getByTestId(`ct-bank-give-${resource}`)).toHaveAttribute(
       "aria-pressed",

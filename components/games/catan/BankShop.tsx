@@ -98,7 +98,6 @@ export function BankShop({
   const devCost = COST.DEV_CARD;
   const buyOk =
     canAct && !busy && !!view.legal?.build?.DEV_CARD && view.devDeckCount > 0;
-
   const run = async (action: { type: string } & Record<string, unknown>) => {
     setBusy(true);
     try {
@@ -192,27 +191,30 @@ export function BankShop({
                   </button>
                 );
               })}
-              <button
-                type="button"
-                className={`ct-shop-tile is-dev ${want === "DEV" ? "is-on" : ""}`}
-                disabled={view.devDeckCount === 0}
-                onClick={() => pickWant("DEV")}
-                aria-pressed={want === "DEV"}
-                data-testid="ct-bank-want-DEV"
-              >
-                {/* eslint-disable-next-line @next/next/no-img-element -- ảnh mặt sau lá phát triển */}
-                <img
-                  src={DEV_BACK_IMAGE}
-                  alt=""
-                  aria-hidden="true"
-                  className="ct-shop-card-img"
-                />
-                <span className="ct-shop-tile-info">
-                  <b>Lá phát triển</b>
-                  <CostDots cards={devCost} />
-                  <small>còn {view.devDeckCount}</small>
-                </span>
-              </button>
+              {/* Lá phát triển chỉ mua ở ngân hàng (đúng giá), không đổi qua cảng. */}
+              {!portLabel && (
+                <button
+                  type="button"
+                  className={`ct-shop-tile is-dev ${want === "DEV" ? "is-on" : ""}`}
+                  disabled={view.devDeckCount === 0}
+                  onClick={() => pickWant("DEV")}
+                  aria-pressed={want === "DEV"}
+                  data-testid="ct-bank-want-DEV"
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element -- ảnh mặt sau lá phát triển */}
+                  <img
+                    src={DEV_BACK_IMAGE}
+                    alt=""
+                    aria-hidden="true"
+                    className="ct-shop-card-img"
+                  />
+                  <span className="ct-shop-tile-info">
+                    <b>Lá phát triển</b>
+                    <CostDots cards={devCost} />
+                    <small>còn {view.devDeckCount}</small>
+                  </span>
+                </button>
+              )}
             </div>
             {bank.hidden && (
               <p className="ct-shop-note">

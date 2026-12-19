@@ -548,7 +548,7 @@ export function TradeSessionModal({
               data-testid="ct-trade-mine"
             >
               <div className="ct-trade-side-head">
-                <h3>Tài nguyên của bạn · chọn lá đưa</h3>
+                <h3>Chọn tài nguyên trao đổi</h3>
                 <span className={`ct-trade-pill ${myReady ? "is-ready" : ""}`}>
                   {myReady ? "✓ Đã đồng ý" : "Chưa đồng ý"}
                 </span>
@@ -632,8 +632,7 @@ export function TradeSessionModal({
           {/* Cột phải: chỉ có chat riêng 2 người */}
           <aside className="ct-trade-right">
             <div className="ct-trade-side-head">
-              <h3>Chat riêng</h3>
-              <span className="ct-trade-pill">Chỉ 2 người thấy</span>
+              <h3>Chat</h3>
             </div>
             <div className="ct-trade-chat">
               <div className="ct-trade-chat-list" data-testid="ct-trade-chat">
