@@ -303,15 +303,16 @@ function ActionSlot({
         {action.target ? ` lên ${nameOf(action.target)}` : ""}
       </p>
       {done && waitingFavor ? (
+        // Điện thoại: mọi trạng thái của ô hành động nổi đè lên đáy lá (bài trên tay che phía dưới).
         <p
-          className="text-[11px] text-slate-300"
+          className="text-[11px] text-slate-300 phone:absolute phone:bottom-[calc(100%+10px)] phone:left-1/2 phone:max-w-full phone:-translate-x-1/2 phone:truncate phone:whitespace-nowrap phone:rounded-full phone:bg-[#0d1512]/90 phone:px-2 phone:py-0.5 phone:text-[10px] phone:shadow-md phone:shadow-black/50"
           data-testid="ek-reaction-done"
         >
           Chờ {nameOf(waitingFavor)} đưa bài…
         </p>
       ) : done ? (
         <p
-          className={`flex items-center gap-1 text-xs font-medium ${cancelled ? "text-[#f2777a]" : "text-[#4cc38a]"}`}
+          className={`flex items-center gap-1 text-xs font-medium phone:absolute phone:bottom-[calc(100%+10px)] phone:left-1/2 phone:max-w-full phone:-translate-x-1/2 phone:truncate phone:whitespace-nowrap phone:rounded-full phone:bg-[#0d1512]/90 phone:px-2 phone:py-0.5 phone:text-[10px] phone:shadow-md phone:shadow-black/50 ${cancelled ? "text-[#f2777a]" : "text-[#4cc38a]"}`}
           data-testid="ek-reaction-done"
         >
           {cancelled ? <IconX size={14} /> : <IconCheck size={14} />}
@@ -342,7 +343,7 @@ function ActionSlot({
           </button>
         </div>
       ) : (
-        <p className="text-xs text-slate-400">
+        <p className="text-xs text-slate-400 phone:absolute phone:bottom-[calc(100%+10px)] phone:left-1/2 phone:max-w-full phone:-translate-x-1/2 phone:truncate phone:whitespace-nowrap phone:rounded-full phone:bg-[#0d1512]/90 phone:px-2 phone:py-0.5 phone:text-[10px] phone:shadow-md phone:shadow-black/50 phone:text-slate-300">
           {responder ? `Chờ ${nameOf(responder)}…` : "Đang áp dụng…"}
         </p>
       )}
@@ -505,7 +506,7 @@ function OpponentSeat({
       ? "Đã rời bàn"
       : "Đã nổ"
     : thinking !== null
-      ? `Đang suy nghĩ… ${thinking}s`
+      ? `Suy nghĩ… ${thinking}s`
       : isTurn
         ? `Đang chơi${turnsLeft > 1 ? ` ×${turnsLeft}` : ""}`
         : isNext
@@ -533,12 +534,20 @@ function OpponentSeat({
         }`}
       >
         <Avatar playerId={player.id} name={name} seat={player.seat} size={36} />
-        <span className="min-w-0 text-left">
-          <span className="block truncate text-sm font-semibold leading-tight text-white phone:text-xs">
+        {/* Dòng trạng thái giữ sẵn bề rộng của chữ dài nhất ("Suy nghĩ… 00s"), để viên tên không
+            phình ra/thu lại mỗi lần đổi trạng thái và đẩy các lá ở giữa bàn. */}
+        <span className="grid min-w-0 text-left">
+          <span className="col-start-1 row-start-1 block truncate text-sm font-semibold leading-tight text-white phone:text-xs">
             {name}
           </span>
           <span
-            className={`block text-xs leading-tight phone:whitespace-nowrap phone:text-[10px] ${
+            aria-hidden
+            className="invisible col-start-1 row-start-2 block whitespace-nowrap text-xs leading-tight tabular-nums phone:text-[10px]"
+          >
+            Suy nghĩ… 00s
+          </span>
+          <span
+            className={`col-start-1 row-start-2 block whitespace-nowrap text-xs leading-tight tabular-nums phone:text-[10px] ${
               dead
                 ? "text-[#f2777a]"
                 : isTurn || thinking !== null
@@ -724,7 +733,13 @@ function Table({
       const cur = midDy.current;
       const tr = table.getBoundingClientRect();
       const p = pile.getBoundingClientRect();
-      const targetCy = tr.top + table.clientTop + table.clientHeight / 2;
+      // Điện thoại: đặt cụm cao hơn tâm bàn một chút cho xa bài trên tay.
+      const lift = window.matchMedia?.(
+        "(orientation: landscape) and (max-height: 540px)",
+      ).matches
+        ? 10
+        : 0;
+      const targetCy = tr.top + table.clientTop + table.clientHeight / 2 - lift;
       let dy = targetCy - (p.top + p.height / 2 - cur);
       const cells = [...grid.children].map((el) => el.getBoundingClientRect());
       const top = Math.min(...cells.map((r) => r.top)) - cur;

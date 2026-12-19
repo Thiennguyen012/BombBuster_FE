@@ -759,7 +759,9 @@ describe("Exploding Kittens board", () => {
     render(<ExplodingKittensBoard />);
     expect(screen.getByTestId("ek-reaction")).toHaveTextContent(/Chờ/);
     // Đồng hồ nằm trên ghế người đang quyết định, góc trên vẫn ghi lượt của ai.
-    expect(screen.getByTestId("ek-seat-p2")).toHaveTextContent(/Đang suy nghĩ/);
+    expect(
+      within(screen.getByTestId("ek-seat-p2")).getByTestId("ek-thinking"),
+    ).toHaveTextContent(/Suy nghĩ… \d+s/);
     expect(screen.getByTestId("ek-banner")).toHaveTextContent("Lượt của");
     expect(screen.queryByRole("button", { name: "NOPE!" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Đồng ý" })).toBeNull();
