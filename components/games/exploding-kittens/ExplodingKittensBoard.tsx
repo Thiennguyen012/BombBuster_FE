@@ -281,11 +281,19 @@ function ActionSlot({
   const reaction = action ? (
     <div
       // Điện thoại: nổi ngay dưới lá trong ô hành động (không đẩy hàng chồng bài xuống).
-      className="flex w-full flex-col items-center gap-1 text-center phone:absolute phone:left-1/2 phone:top-[calc(var(--c,96px)*1.68+4px)] phone:z-30 phone:w-[calc(var(--c,96px)*1.3)] phone:-translate-x-1/2"
+      className="flex w-full flex-col items-center gap-1 text-center phone:absolute phone:left-1/2 phone:top-[calc(var(--c,96px)*1.68+4px)] phone:z-30 phone:w-[calc(var(--c,96px)*1.75)] phone:-translate-x-1/2"
       data-testid="ek-reaction"
     >
-      {/* Điện thoại: gói trong bề rộng ô hành động (2 dòng) để không đè nhãn chồng rút / chồng bỏ. */}
-      <p className="text-xs font-medium leading-snug text-slate-200 phone:line-clamp-2 phone:text-[11px] phone:leading-tight">
+      {/* Điện thoại: chỉ 1 dòng ngắn "Người đánh → mục tiêu" (tên lá đã in trên lá, dòng thứ 2
+          sẽ bị bài trên tay che), vừa khoảng giữa nhãn chồng rút / chồng bỏ. */}
+      <p
+        className="hidden w-full truncate text-[11px] font-medium leading-tight text-slate-200 phone:block"
+        aria-hidden
+      >
+        {mine ? "Bạn" : nameOf(action.by)}
+        {action.target ? ` → ${nameOf(action.target)}` : " đánh"}
+      </p>
+      <p className="text-xs font-medium leading-snug text-slate-200 phone:sr-only">
         {mine ? "Bạn" : nameOf(action.by)} đánh{" "}
         <span className="font-semibold text-white">
           {action.kind === "COMBO"
@@ -310,7 +318,8 @@ function ActionSlot({
           {cancelled ? "Đã bị Nope" : "Đã áp dụng"}
         </p>
       ) : myTurnToAct ? (
-        <div className="flex gap-2">
+        // Điện thoại: bài trên tay che phần dưới ô hành động, nên nút nổi đè lên đáy lá đang chờ.
+        <div className="flex gap-2 phone:absolute phone:bottom-[calc(100%+10px)] phone:left-1/2 phone:-translate-x-1/2 phone:gap-1.5 phone:drop-shadow-[0_2px_6px_rgba(0,0,0,0.6)]">
           {myNope && (
             <button
               type="button"
