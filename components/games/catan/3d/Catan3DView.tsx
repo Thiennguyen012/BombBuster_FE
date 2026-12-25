@@ -24,6 +24,7 @@ import {
   type Quality,
   type View3DSettings,
   isCoarsePointer,
+  nextDpr,
   tierFor,
   useReducedMotion,
 } from "../../../../lib/games/catan/3d/settings";
@@ -179,34 +180,63 @@ function AutoQuality({
   return null;
 }
 
-/** Các nấc độ phân giải vẽ (DPR) trên điện thoại, từ trần của mức đồ hoạ xuống 1. */
-const DPR_STEPS = [1.5, 1.3, 1.15, 1];
-/** Giây mỗi lần đo FPS của bộ chỉnh DPR. */
+/** Giây mỗi lần đo FPS của bộ chỉnh DPR; mỗi quyết định lấy trung bình DPR_SAMPLES lần đo. */
 const DPR_WINDOW = 2;
-/** Dưới mức này (màn 60 Hz) thì hạ một nấc DPR. */
+const DPR_SAMPLES = 2;
+/** Dưới mức này (màn 60 Hz) thì hạ DPR. */
 const DPR_MIN_FPS = 50;
+/** Hạ DPR mà FPS tăng chưa tới mức này thì máy không nghẽn ở điểm ảnh: trả lại độ nét cũ. */
+const DPR_MIN_GAIN = 1.1;
 
 /**
- * Điện thoại: hạ độ phân giải vẽ từng nấc khi không giữ được ~50 FPS (GPU điện thoại thường nghẽn
- * ở số điểm ảnh), trước khi Tự động phải hạ cả mức đồ hoạ (dựng lại cảnh). Chỉ hạ, không tự nâng
+ * Điện thoại: hạ độ phân giải vẽ khi không giữ được ~50 FPS (GPU điện thoại thường nghẽn ở số
+ * điểm ảnh), trước khi Tự động phải hạ cả mức đồ hoạ (dựng lại cảnh). Nấc mới ước theo FPS đo
+ * được (`nextDpr`); hạ rồi mà FPS gần như không tăng thì trả lại nấc cũ và thôi. Không tự nâng
  * lại: máy nóng lên thì chậm dần, nâng lên rồi hạ xuống chỉ gây giật. Đổi mức đồ hoạ thì đo lại.
+ *
+ * DPR do cha giữ (`dpr` / `onDpr`) và đưa vào prop `dpr` của Canvas: R3F đặt lại DPR theo prop đó
+ * mỗi lần Canvas render lại, gọi `setDpr` trực tiếp sẽ bị ghi đè ở nước đi kế tiếp.
  */
-function DprGovernor({ enabled, max }: { enabled: boolean; max: number }) {
-  const setDpr = useThree((s) => s.setDpr);
-  const st = useRef({ dpr: max, t: 0, frames: 0, skip: 1 });
+function DprGovernor({
+  enabled,
+  max,
+  dpr,
+  onDpr,
+}: {
+  enabled: boolean;
+  /** Trần DPR của mức đồ hoạ đang dùng: đổi thì đo lại từ đầu. */
+  max: number;
+  dpr: number;
+  onDpr: (dpr: number) => void;
+}) {
+  const st = useRef({
+    t: 0,
+    frames: 0,
+    skip: 1,
+    samples: [] as number[],
+    prev: null as { dpr: number; fps: number } | null,
+    done: false,
+  });
   useEffect(() => {
-    const dpr = Math.min(max, window.devicePixelRatio || 1);
-    st.current = { dpr, t: 0, frames: 0, skip: 1 };
+    st.current = {
+      t: 0,
+      frames: 0,
+      skip: 1,
+      samples: [],
+      prev: null,
+      done: false,
+    };
   }, [max]);
   useEffect(() => {
     if (enabled) return;
     st.current.t = 0;
     st.current.frames = 0;
     st.current.skip = 1;
+    st.current.samples = [];
   }, [enabled]);
   useFrame((_, dt) => {
-    if (!enabled) return;
     const s = st.current;
+    if (!enabled || s.done) return;
     // Khựng (biên dịch shader, ẩn ứng dụng…): bỏ mẫu đang đo.
     if (dt > 0.25) {
       s.t = 0;
@@ -216,7 +246,7 @@ function DprGovernor({ enabled, max }: { enabled: boolean; max: number }) {
     s.t += dt;
     s.frames++;
     if (s.t < DPR_WINDOW) return;
-    const fps = s.frames / s.t;
+    const window = s.frames / s.t;
     s.t = 0;
     s.frames = 0;
     // Bỏ lần đo đầu sau khi bật / đổi DPR (canvas vừa đổi kích thước).
@@ -224,12 +254,29 @@ function DprGovernor({ enabled, max }: { enabled: boolean; max: number }) {
       s.skip--;
       return;
     }
-    if (fps >= DPR_MIN_FPS) return;
-    const next = DPR_STEPS.find((d) => d < s.dpr - 0.01);
-    if (next === undefined) return;
-    s.dpr = next;
+    s.samples.push(window);
+    if (s.samples.length < DPR_SAMPLES) return;
+    const fps = s.samples.reduce((a, b) => a + b, 0) / s.samples.length;
+    s.samples = [];
+    const prev = s.prev;
+    if (prev && fps < prev.fps * DPR_MIN_GAIN) {
+      // Hạ DPR không giúp gì: không nghẽn ở điểm ảnh, giữ hình nét như trước.
+      s.done = true;
+      onDpr(prev.dpr);
+      return;
+    }
+    if (fps >= DPR_MIN_FPS) {
+      s.done = true;
+      return;
+    }
+    const next = nextDpr(dpr, fps);
+    if (next === null) {
+      s.done = true;
+      return;
+    }
+    s.prev = { dpr, fps };
     s.skip = 1;
-    setDpr(next);
+    onDpr(next);
   });
   return null;
 }
@@ -347,6 +394,8 @@ function Scene({
   arrow,
   robber,
   perf,
+  dpr,
+  onDpr,
 }: {
   props: Catan3DProps;
   geo: BoardGeometry;
@@ -366,6 +415,9 @@ function Scene({
   robber: RobberDirector;
   /** Bảng đo hiệu năng đang bật: nơi ghi số đo, và các ghi đè khoá mức / DPR. */
   perf: { acc: PerfAcc; override: PerfOverride } | null;
+  /** DPR đang vẽ, và nơi bộ tự chỉnh DPR (điện thoại) báo nấc mới. */
+  dpr: number;
+  onDpr: (dpr: number) => void;
 }) {
   const { view } = props;
   // Phim xây dựng: nhận công trình mới từ nhật ký trước khi khung hình kế tiếp được vẽ (quân mới
@@ -464,7 +516,7 @@ function Scene({
     <>
       <SceneClock />
       <QualityApplier shadows={q.tier.shadowMap > 0} />
-      {perf && <PerfProbe acc={perf.acc} />}
+      {perf && <PerfProbe acc={perf.acc} override={perf.override} />}
       <AutoQuality
         enabled={
           props.settings.quality === "auto" &&
@@ -480,6 +532,8 @@ function Scene({
         <DprGovernor
           enabled={q.ambient && !props.paused && perf?.override.dpr == null}
           max={q.tier.dpr}
+          dpr={dpr}
+          onDpr={onDpr}
         />
       )}
       <StaticWorld
@@ -699,6 +753,18 @@ export default function Catan3DView(props: Catan3DProps) {
     () => (perfOn ? { acc: perfAcc, override: perfOverride } : null),
     [perfOn, perfAcc, perfOverride],
   );
+  // DPR do bộ tự chỉnh (điện thoại) hạ, gắn với trần DPR của mức lúc hạ: đổi mức / ghi đè DPR thì bỏ.
+  const [governed, setGoverned] = useState<{ max: number; dpr: number } | null>(
+    null,
+  );
+  const dpr =
+    coarse && ov.dpr === null && governed?.max === tier.dpr
+      ? Math.min(governed.dpr, tier.dpr)
+      : tier.dpr;
+  const onDpr = useCallback(
+    (d: number) => setGoverned({ max: tier.dpr, dpr: d }),
+    [tier.dpr],
+  );
   const ambient = (ov.ambient ?? settings.ambient) && !reduced;
   const autoCamera = settings.autoCamera && !reduced;
   const q = useMemo<SceneQuality>(
@@ -780,7 +846,7 @@ export default function Catan3DView(props: Catan3DProps) {
     >
       <Canvas
         frameloop={props.paused ? "never" : ambient ? "always" : "demand"}
-        dpr={[1, tier.dpr]}
+        dpr={[1, dpr]}
         shadows={tier.shadowMap > 0 ? "percentage" : false}
         camera={{ fov: 38, near: 0.1, far: 500, position: [0, 9, 9] }}
         onPointerMissed={() => {
@@ -819,6 +885,8 @@ export default function Catan3DView(props: Catan3DProps) {
             arrow={cineArrow}
             robber={robber}
             perf={perf}
+            dpr={dpr}
+            onDpr={onDpr}
           />
           <ReadySignal onReady={onReady} />
           <ResumeRender paused={!!props.paused} />

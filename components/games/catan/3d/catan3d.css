@@ -451,6 +451,18 @@
   font-size: 10.5px;
   cursor: pointer;
 }
+.ct3d-perf-tools button.is-bench {
+  border-color: #7dff9b80;
+  background: #7dff9b1f;
+  color: #c9ffd5;
+  font-weight: 700;
+}
+.ct3d-perf pre.ct3d-perf-report {
+  padding: 4px 6px;
+  border-radius: 6px;
+  background: #7dff9b14;
+  color: #dfffe6;
+}
 @media (orientation: landscape) and (max-height: 540px) {
   .ct3d-perf {
     top: 44px;

@@ -23,6 +23,9 @@ import { WIND_GLSL } from "../../../../lib/games/catan/3d/wind";
  */
 export const SHADOW_LAYER = 1;
 
+/** Đánh dấu (userData) vật vẫn được vẽ khi bảng đo hiệu năng thử "Chỉ còn biển". */
+export const PERF_KEEP = "perfKeep";
+
 /** Đồng hồ chung cho gió / nước / hiệu ứng (giây), cập nhật mỗi khung bởi <SceneClock>. */
 export const CLOCK = { value: 0 };
 

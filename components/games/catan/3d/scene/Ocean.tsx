@@ -19,7 +19,7 @@ import { Reflector } from "three/examples/jsm/objects/Reflector.js";
 import { gerstnerGlsl } from "../../../../../lib/games/catan/3d/gerstner";
 import type { BoardGeometry } from "../../../../../lib/games/catan/3d/toWorld";
 import type { CatanHex } from "../../../../../lib/games/catan/types";
-import { CLOCK } from "../common";
+import { CLOCK, PERF_KEEP } from "../common";
 import { useQuality } from "../quality/QualityContext";
 import { SKY_COLOR, SUN_DIR } from "./SkyLights";
 
@@ -269,6 +269,8 @@ export default function Ocean({ geo }: { geo: BoardGeometry }) {
     m.position.set(cx, 0, cz);
     m.receiveShadow = false;
     m.renderOrder = -1;
+    // Bảng đo hiệu năng, phép thử "Chỉ còn biển": mặt biển vẫn được vẽ.
+    m.userData[PERF_KEEP] = true;
     return m;
   }, [tier.oceanSegments, tier.water, size, shore, rect, cx, cz, gl]);
 

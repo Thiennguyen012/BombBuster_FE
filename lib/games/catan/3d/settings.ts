@@ -131,6 +131,22 @@ export function nextQuality(
   return current;
 }
 
+/** Các nấc độ phân giải vẽ (DPR) bộ tự chỉnh trên điện thoại được dùng, từ cao xuống 1. */
+export const DPR_STEPS = [1.5, 1.3, 1.15, 1];
+/** FPS muốn đạt khi chọn nấc DPR (màn 60 Hz, chừa chút dư). */
+export const DPR_AIM_FPS = 58;
+
+/**
+ * Nấc DPR kế tiếp khi chỉ đạt `fps` ở `dpr`. Thời gian GPU gần tỉ lệ với số điểm ảnh (DPR²) nên
+ * ước nấc cần tới bằng căn bậc hai, luôn thấp hơn ít nhất một nấc; hết nấc thì `null`.
+ */
+export function nextDpr(dpr: number, fps: number): number | null {
+  const lower = DPR_STEPS.filter((d) => d < dpr - 0.01);
+  if (!lower.length) return null;
+  const want = dpr * Math.sqrt(Math.max(fps, 1) / DPR_AIM_FPS);
+  return lower.find((d) => d <= want + 0.01) ?? lower[lower.length - 1];
+}
+
 const KEY = "ct-view3d";
 
 function parse(raw: string | null): View3DSettings {

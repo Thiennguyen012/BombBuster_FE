@@ -2,12 +2,21 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
-import type { Camera, Object3D, WebGLRenderer } from "three";
+import type {
+  Camera,
+  Line,
+  Mesh,
+  Object3D,
+  Points,
+  Sprite,
+  WebGLRenderer,
+} from "three";
 import {
   QUALITY_LABEL,
   type Quality,
   type QualityTier,
 } from "../../../../../lib/games/catan/3d/settings";
+import { PERF_KEEP } from "../common";
 
 /**
  * Bảng đo hiệu năng bàn 3D (bật trong Cài đặt đồ hoạ hoặc thêm `?perf=1` vào đường dẫn): đo ngay
@@ -21,6 +30,10 @@ export type PerfOverride = {
   post: boolean | null;
   dpr: number | null;
   ambient: boolean | null;
+  /** Thử: ngừng vẽ lại bản đồ bóng (giữ bóng đang có, không biên dịch lại shader). */
+  freeze: boolean;
+  /** Thử: ẩn mọi vật trừ mặt biển (gần như cùng số điểm ảnh, gần như không còn lệnh vẽ). */
+  isolate: boolean;
 };
 
 export const NO_OVERRIDE: PerfOverride = {
@@ -29,6 +42,8 @@ export const NO_OVERRIDE: PerfOverride = {
   post: null,
   dpr: null,
   ambient: null,
+  freeze: false,
+  isolate: false,
 };
 
 /** Thông số đồ hoạ sau khi áp ghi đè của bảng đo. */
@@ -105,8 +120,16 @@ const IDLE_MS = 500;
  * Đo trong canvas: khoảng cách giữa các khung, thời gian CPU của khung 3D (từ useFrame đầu tiên tới
  * khi vẽ xong, gồm JavaScript và gửi lệnh WebGL; GPU chạy song song nên không tính), số lệnh vẽ.
  */
-export function PerfProbe({ acc }: { acc: PerfAcc }) {
+export function PerfProbe({
+  acc,
+  override,
+}: {
+  acc: PerfAcc;
+  override: PerfOverride;
+}) {
   const gl = useThree((s) => s.gl);
+  const scene = useThree((s) => s.scene);
+  const invalidate = useThree((s) => s.invalidate);
   const start = useRef(0);
   const drawn = useRef(0);
   useEffect(() => {
@@ -154,7 +177,79 @@ export function PerfProbe({ acc }: { acc: PerfAcc }) {
     acc.height = state.gl.domElement.height;
     acc.frameloop = state.frameloop;
   }, -1000);
+  // Thử "Không vẽ bóng": chạy sau SkyLights (ưu tiên -1, nơi hẹn vẽ lại bóng) và huỷ lượt đó.
+  const freeze = override.freeze;
+  useFrame(() => {
+    if (freeze) gl.shadowMap.needsUpdate = false;
+  }, -0.5);
+  // Thử "Chỉ còn biển": ẩn mọi vật vẽ được trừ vật đánh dấu PERF_KEEP, xong thì hiện lại đúng các vật đã ẩn.
+  const isolate = override.isolate;
+  useEffect(() => {
+    if (!isolate) return;
+    const hidden: Object3D[] = [];
+    scene.traverse((o) => {
+      const drawable =
+        (o as Mesh).isMesh ||
+        (o as Points).isPoints ||
+        (o as Line).isLine ||
+        (o as Sprite).isSprite;
+      if (!drawable || !o.visible || o.userData[PERF_KEEP]) return;
+      o.visible = false;
+      hidden.push(o);
+    });
+    invalidate();
+    return () => {
+      for (const o of hidden) o.visible = true;
+      invalidate();
+    };
+  }, [isolate, scene, invalidate]);
   return null;
+}
+
+/** Một bước của phép đo tự động. */
+type BenchStep = { label: string; patch: Partial<PerfOverride> };
+type BenchResult = { label: string; fps: number; gap: number };
+type Bench = {
+  steps: BenchStep[];
+  i: number;
+  /** Số giây đã chờ ổn định ở bước hiện tại. */
+  warm: number;
+  samples: { fps: number; gap: number }[];
+  results: BenchResult[];
+  /** Ghi đè của người dùng trước khi đo (trả lại khi xong / huỷ). */
+  base: PerfOverride;
+  /** Ghi đè dùng chung cho mọi bước: khoá mức và DPR để bộ tự chỉnh không đổi giữa chừng. */
+  pinned: PerfOverride;
+};
+
+/** Giây chờ tối thiểu / tối đa sau khi đổi cấu hình (đổi kích thước canvas, biên dịch shader…). */
+const BENCH_WARM_MIN = 2;
+const BENCH_WARM_MAX = 6;
+/** Số giây đo mỗi bước. */
+const BENCH_SAMPLES = 3;
+
+/** Kết luận ngắn từ kết quả đo tự động. */
+export function benchVerdict(results: BenchResult[]): string[] {
+  const [base, ...rest] = results;
+  if (!base) return [];
+  const gain = (label: string) => {
+    const r = rest.find((x) => x.label.startsWith(label));
+    return r ? r.fps / Math.max(base.fps, 1) - 1 : 0;
+  };
+  const px = gain("DPR");
+  const shadow = gain("Không vẽ bóng");
+  const sea = gain("Chỉ còn biển");
+  const out: string[] = [];
+  if (base.fps >= 55) out.push("Đã mượt ở cấu hình hiện tại.");
+  if (px >= 0.2) out.push("Số điểm ảnh tốn nhiều: hạ DPR có ích rõ.");
+  if (shadow >= 0.12) out.push("Lượt vẽ bóng tốn đáng kể.");
+  if (sea >= 0.3 && px < 0.2)
+    out.push("Nghẽn ở số vật thể / lệnh vẽ, không phải điểm ảnh.");
+  if (!out.length)
+    out.push(
+      "Không phần nào trội hẳn: kiểm tra Nguồn điện thấp hoặc máy đang nóng.",
+    );
+  return out;
 }
 
 const LEVELS: (Quality | null)[] = [null, "low", "medium", "high"];
@@ -184,6 +279,13 @@ export function PerfOverlay({
   useEffect(() => {
     info.current = { level, tier };
   }, [level, tier]);
+  const apply = useRef(onOverride);
+  useEffect(() => {
+    apply.current = onOverride;
+  }, [onOverride]);
+  const bench = useRef<Bench | null>(null);
+  const [benching, setBenching] = useState(false);
+  const [report, setReport] = useState<string | null>(null);
 
   useEffect(() => {
     let t0 = performance.now();
@@ -201,13 +303,48 @@ export function PerfOverlay({
       const tris = a.renders ? Math.round(a.tris / a.renders / 1000) : 0;
       const live = a.frameloop === "always";
       const { level: lv, tier: t } = info.current;
-      const verdict = !live
-        ? "Đang vẽ theo yêu cầu: bật Nền động để đo FPS liên tục"
-        : fps >= 55
-          ? "Mượt"
-          : cpu > gap * 0.7
-            ? "Nghẽn CPU (JavaScript + lệnh vẽ)"
-            : "Nghẽn GPU / hiển thị (CPU còn rảnh)";
+      const b = bench.current;
+      if (b && live) {
+        const step = b.steps[b.i];
+        // Chờ ổn định: tối thiểu vài giây, lâu hơn nếu vẫn còn khựng dài (biên dịch shader).
+        if (
+          b.warm < BENCH_WARM_MIN ||
+          (a.gapMax > 120 && b.warm < BENCH_WARM_MAX)
+        ) {
+          b.warm++;
+        } else {
+          b.samples.push({ fps, gap });
+          if (b.samples.length >= BENCH_SAMPLES) {
+            const n = b.samples.length;
+            b.results.push({
+              label: step.label,
+              fps: b.samples.reduce((s, x) => s + x.fps, 0) / n,
+              gap: b.samples.reduce((s, x) => s + x.gap, 0) / n,
+            });
+            b.i++;
+            b.warm = 0;
+            b.samples = [];
+            if (b.i < b.steps.length) {
+              apply.current({ ...b.pinned, ...b.steps[b.i].patch });
+            } else {
+              bench.current = null;
+              apply.current(b.base);
+              setBenching(false);
+              setReport(formatBench(b.results));
+            }
+          }
+        }
+      }
+      const running = bench.current;
+      const verdict = running
+        ? `Đang đo ${running.i + 1}/${running.steps.length}: ${running.steps[running.i].label}… giữ yên màn hình`
+        : !live
+          ? "Đang vẽ theo yêu cầu: bật Nền động để đo FPS liên tục"
+          : fps >= 55
+            ? "Mượt"
+            : cpu > gap * 0.7
+              ? "Nghẽn CPU (JavaScript + lệnh vẽ)"
+              : "Nghẽn GPU / hiển thị (CPU còn rảnh)";
       const f1 = (x: number) => x.toFixed(1);
       if (fpsRef.current)
         fpsRef.current.textContent = live ? `${Math.round(fps)} FPS` : "—";
@@ -226,6 +363,45 @@ export function PerfOverlay({
 
   const set = (patch: Partial<PerfOverride>) =>
     onOverride({ ...override, ...patch });
+
+  const startBench = () => {
+    if (bench.current) {
+      // Bấm lần nữa: huỷ, trả lại ghi đè cũ.
+      const b = bench.current;
+      bench.current = null;
+      setBenching(false);
+      onOverride(b.base);
+      return;
+    }
+    // Khoá mức và DPR đang dùng (bộ tự chỉnh không đổi giữa chừng), bật Nền động để đo FPS liên tục.
+    const pinned: PerfOverride = {
+      ...override,
+      level,
+      dpr: acc.dpr,
+      ambient: true,
+      freeze: false,
+      isolate: false,
+    };
+    // DPR 1 để cuối: đổi kích thước canvas một lần, bước sau không phải đo lúc canvas vừa đổi lại.
+    const steps: BenchStep[] = [
+      { label: "Hiện tại", patch: {} },
+      { label: "Không vẽ bóng", patch: { freeze: true } },
+      { label: "Chỉ còn biển", patch: { isolate: true } },
+      { label: "DPR 1", patch: { dpr: 1 } },
+    ];
+    bench.current = {
+      steps,
+      i: 0,
+      warm: 0,
+      samples: [],
+      results: [],
+      base: override,
+      pinned,
+    };
+    setReport(null);
+    setBenching(true);
+    onOverride(pinned);
+  };
   const dprLabel =
     override.dpr === null ? "Tự" : override.dpr < 0 ? "Gốc" : override.dpr;
 
@@ -243,7 +419,16 @@ export function PerfOverlay({
       {open && (
         <>
           <pre ref={text} />
+          {report && <pre className="ct3d-perf-report">{report}</pre>}
           <div className="ct3d-perf-tools">
+            <button
+              type="button"
+              className="is-bench"
+              onClick={startBench}
+              data-testid="ct-perf-bench"
+            >
+              {benching ? "Huỷ đo" : "Đo tự động (~25 giây)"}
+            </button>
             <button
               type="button"
               onClick={() => set({ level: next(LEVELS, override.level) })}
@@ -275,7 +460,15 @@ export function PerfOverlay({
             >
               Nền động: {triLabel(override.ambient)}
             </button>
-            <button type="button" onClick={() => onOverride(NO_OVERRIDE)}>
+            <button
+              type="button"
+              onClick={() => {
+                bench.current = null;
+                setBenching(false);
+                setReport(null);
+                onOverride(NO_OVERRIDE);
+              }}
+            >
               Đặt lại
             </button>
           </div>
@@ -283,4 +476,16 @@ export function PerfOverlay({
       )}
     </div>
   );
+}
+
+/** Bảng kết quả đo tự động: FPS, thời gian khung và mức tăng so với cấu hình hiện tại. */
+function formatBench(results: BenchResult[]): string {
+  const base = results[0]?.fps ?? 0;
+  const width = Math.max(...results.map((r) => r.label.length));
+  const rows = results.map((r, i) => {
+    const pct = Math.round((r.fps / Math.max(base, 1) - 1) * 100);
+    const delta = i === 0 ? "" : ` (${pct >= 0 ? "+" : ""}${pct}%)`;
+    return `${r.label.padEnd(width)}  ${Math.round(r.fps)} FPS · ${r.gap.toFixed(1)} ms${delta}`;
+  });
+  return [...rows, ...benchVerdict(results)].join("\n");
 }
