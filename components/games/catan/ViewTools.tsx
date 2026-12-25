@@ -225,6 +225,15 @@ export default function ViewTools({
             />
             <span>Camera tự động</span>
           </label>
+          <label className="ct-gfx-switch">
+            <input
+              type="checkbox"
+              checked={settings.perf}
+              onChange={(e) => update({ perf: e.target.checked })}
+              data-testid="ct-gfx-perf"
+            />
+            <span>Bảng đo hiệu năng</span>
+          </label>
           <b>Phim xây dựng</b>
           <div className="ct-gfx-levels is-three" role="radiogroup">
             {CINE_PREFS.map((p) => (

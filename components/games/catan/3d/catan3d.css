@@ -390,3 +390,80 @@
     padding: 0 10px;
   }
 }
+
+/* ---------- Bảng đo hiệu năng (Cài đặt đồ hoạ → Bảng đo hiệu năng, hoặc ?perf=1) ---------- */
+.ct3d-perf {
+  position: absolute;
+  z-index: 45;
+  /* Dưới hàng nút 2D / xoay / cài đặt ở mép trên bàn. */
+  top: 54px;
+  left: 50%;
+  display: flex;
+  max-width: min(440px, calc(100% - 16px));
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px 8px;
+  border: 1px solid #ffffff2e;
+  border-radius: 10px;
+  background: #07121bd9;
+  color: #e8f1f7;
+  font-size: 11px;
+  line-height: 1.35;
+  transform: translateX(-50%);
+}
+.ct3d-perf-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+.ct3d-perf-head span {
+  color: #7dff9b;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+}
+.ct3d-perf-head small {
+  color: #9fb4c4;
+}
+.ct3d-perf pre {
+  margin: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10.5px;
+  white-space: pre-wrap;
+}
+.ct3d-perf-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.ct3d-perf-tools button {
+  padding: 4px 7px;
+  border: 1px solid #ffffff33;
+  border-radius: 7px;
+  background: #ffffff14;
+  color: inherit;
+  font-size: 10.5px;
+  cursor: pointer;
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  .ct3d-perf {
+    top: 44px;
+    max-width: min(380px, calc(100% - 16px));
+    gap: 4px;
+    padding: 4px 6px;
+    font-size: 10px;
+  }
+  .ct3d-perf pre {
+    font-size: 9.5px;
+  }
+  .ct3d-perf-tools button {
+    padding: 3px 5px;
+    font-size: 9.5px;
+  }
+}

@@ -46,6 +46,15 @@ import { type FadeTarget, FadeController } from "./readability";
 import { QualityContext, type SceneQuality } from "./quality/QualityContext";
 import { useAutoQuality } from "./quality/useAutoQuality";
 import ColorGrade, { GradeToneMapping } from "./fx/ColorGrade";
+import {
+  NO_OVERRIDE,
+  type PerfAcc,
+  type PerfOverride,
+  PerfOverlay,
+  PerfProbe,
+  applyOverride,
+  createPerfAcc,
+} from "./perf/PerfMonitor";
 import SkyLights from "./scene/SkyLights";
 import Ocean from "./scene/Ocean";
 import { IslandBase, Shoreline } from "./scene/IslandBase";
@@ -337,6 +346,7 @@ function Scene({
   cine,
   arrow,
   robber,
+  perf,
 }: {
   props: Catan3DProps;
   geo: BoardGeometry;
@@ -354,6 +364,8 @@ function Scene({
   cine: CineDirector;
   arrow: React.RefObject<HTMLDivElement | null>;
   robber: RobberDirector;
+  /** Bảng đo hiệu năng đang bật: nơi ghi số đo, và các ghi đè khoá mức / DPR. */
+  perf: { acc: PerfAcc; override: PerfOverride } | null;
 }) {
   const { view } = props;
   // Phim xây dựng: nhận công trình mới từ nhật ký trước khi khung hình kế tiếp được vẽ (quân mới
@@ -452,16 +464,23 @@ function Scene({
     <>
       <SceneClock />
       <QualityApplier shadows={q.tier.shadowMap > 0} />
+      {perf && <PerfProbe acc={perf.acc} />}
       <AutoQuality
         enabled={
-          props.settings.quality === "auto" && q.ambient && !props.paused
+          props.settings.quality === "auto" &&
+          q.ambient &&
+          !props.paused &&
+          !perf?.override.level
         }
         level={level}
         coarse={coarse}
         onChange={setAutoLevel}
       />
       {coarse && (
-        <DprGovernor enabled={q.ambient && !props.paused} max={q.tier.dpr} />
+        <DprGovernor
+          enabled={q.ambient && !props.paused && perf?.override.dpr == null}
+          max={q.tier.dpr}
+        />
       )}
       <StaticWorld
         geo={geo}
@@ -655,10 +674,32 @@ export default function Catan3DView(props: Catan3DProps) {
   const [autoLevel, setAutoLevel] = useState<Quality>(
     coarse ? "medium" : "high",
   );
+  // Bảng đo hiệu năng: bật trong cài đặt hoặc `?perf=1`; công tắc thử nhanh ghi đè mức / bóng / DPR.
+  const [perfUrl] = useState(
+    () =>
+      typeof window !== "undefined" &&
+      new URLSearchParams(window.location.search).get("perf") === "1",
+  );
+  const perfOn = settings.perf || perfUrl;
+  const [perfAcc] = useState(createPerfAcc);
+  const [perfOverride, setPerfOverride] = useState<PerfOverride>(NO_OVERRIDE);
+  const ov = perfOn ? perfOverride : NO_OVERRIDE;
   const level: Quality =
-    settings.quality === "auto" ? autoLevel : settings.quality;
-  const tier = tierFor(level, coarse);
-  const ambient = settings.ambient && !reduced;
+    ov.level ?? (settings.quality === "auto" ? autoLevel : settings.quality);
+  const baseTier = tierFor(level, coarse);
+  const tier = useMemo(
+    () =>
+      applyOverride(baseTier, {
+        ...ov,
+        dpr: ov.dpr !== null && ov.dpr < 0 ? window.devicePixelRatio : ov.dpr,
+      }),
+    [baseTier, ov],
+  );
+  const perf = useMemo(
+    () => (perfOn ? { acc: perfAcc, override: perfOverride } : null),
+    [perfOn, perfAcc, perfOverride],
+  );
+  const ambient = (ov.ambient ?? settings.ambient) && !reduced;
   const autoCamera = settings.autoCamera && !reduced;
   const q = useMemo<SceneQuality>(
     () => ({ level, tier, ambient, reduced }),
@@ -777,6 +818,7 @@ export default function Catan3DView(props: Catan3DProps) {
             cine={cine}
             arrow={cineArrow}
             robber={robber}
+            perf={perf}
           />
           <ReadySignal onReady={onReady} />
           <ResumeRender paused={!!props.paused} />
@@ -798,6 +840,15 @@ export default function Catan3DView(props: Catan3DProps) {
         </svg>
       </div>
       <RobberOverlay robber={robber} focus={focus} />
+      {perfOn && (
+        <PerfOverlay
+          acc={perfAcc}
+          override={perfOverride}
+          onOverride={setPerfOverride}
+          level={level}
+          tier={tier}
+        />
+      )}
       <CineSkip cine={cine} focus={focus} />
       {roll && (
         <div

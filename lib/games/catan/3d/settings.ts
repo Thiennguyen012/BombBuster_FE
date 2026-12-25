@@ -20,6 +20,8 @@ export type View3DSettings = {
   cinematic: CinePref;
   /** Phim dời Kẻ cướp: luôn bật / chỉ khi mình bị ảnh hưởng / tắt (nhảy ngắn). */
   robberFilm: RobberPref;
+  /** Bảng đo hiệu năng trên bàn 3D (FPS, thời gian khung, lệnh vẽ, công tắc thử nhanh). */
+  perf: boolean;
 };
 
 export const DEFAULT_SETTINGS: View3DSettings = {
@@ -30,6 +32,7 @@ export const DEFAULT_SETTINGS: View3DSettings = {
   clarity: false,
   cinematic: "mine",
   robberFilm: "all",
+  perf: false,
 };
 
 export type QualityTier = {
@@ -151,6 +154,7 @@ function parse(raw: string | null): View3DSettings {
         data.robberFilm && data.robberFilm in ROBBER_PREF_LABEL
           ? data.robberFilm
           : DEFAULT_SETTINGS.robberFilm,
+      perf: data.perf === true,
     };
   } catch {
     return DEFAULT_SETTINGS;
