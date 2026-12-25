@@ -9,7 +9,7 @@ import {
   TILE_TOP,
 } from "../../../../../lib/games/catan/3d/toWorld";
 import type { TerrainField } from "../../../../../lib/games/catan/3d/terrain";
-import { insideHex, useDisposable } from "../common";
+import { CLOCK, insideHex, useDisposable } from "../common";
 import { usePieceKit } from "../pieces/kit";
 import { CineStage, type Site, type StageEnv, siteOf } from "./stage";
 import { WorkerParts } from "./workerModel";
@@ -101,7 +101,7 @@ export default function BuildCinematic({
       frame,
       director,
       env,
-      state.clock.elapsedTime,
+      CLOCK.value,
       Math.min(dt, 0.1),
       view,
     );
@@ -122,7 +122,7 @@ export default function BuildCinematic({
         let ang = Math.PI / 2;
         if (!behind && x > m && x < w - m && y > m && y < h - m) {
           // Trong màn hình: mũi tên chúc xuống ngay trên công trường.
-          y -= 30 + Math.abs(Math.sin(state.clock.elapsedTime * 5)) * 8;
+          y -= 30 + Math.abs(Math.sin(CLOCK.value * 5)) * 8;
         } else {
           // Ngoài màn hình: nằm ở mép, chỉ về phía công trường.
           const cx = w / 2;
@@ -142,7 +142,9 @@ export default function BuildCinematic({
         el.style.opacity = "1";
       } else if (el.style.opacity !== "0") el.style.opacity = "0";
     }
-    if (live) state.invalidate();
+    // Còn phim trong hàng thì vẽ tiếp dù cảnh không có gì động (vd. không tìm được công trường):
+    // hàng đợi chỉ chạy theo khung, dừng vẽ là quân đang chờ phim bị ẩn mãi.
+    if (live || director.pending > 0) state.invalidate();
   }, -1);
 
   return <primitive object={stage.root} />;

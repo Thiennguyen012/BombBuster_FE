@@ -1,8 +1,12 @@
 "use client";
 
 import { useEffect, useMemo } from "react";
+import { useThree } from "@react-three/fiber";
 import { BlendFunction, Effect } from "postprocessing";
-import { Uniform } from "three";
+import { CustomToneMapping, ShaderChunk, Uniform } from "three";
+
+/** Thông số chỉnh màu mặc định (dùng chung cho hậu kỳ và tone mapping khi không có hậu kỳ). */
+export const GRADE = { contrast: 1.16, exposure: 0.96, saturation: 0.1 };
 
 /**
  * Chỉnh màu cuối (tương phản + bão hoà) gộp trong một hiệu ứng, thay cho BrightnessContrast +
@@ -47,9 +51,9 @@ class ColorGradeEffect extends Effect {
  * `exposure`: hệ số nhân sáng (0.96 ≈ độ sáng -0.02). `saturation`: như HueSaturation (0..1).
  */
 export default function ColorGrade({
-  contrast = 1.16,
-  exposure = 0.96,
-  saturation = 0.1,
+  contrast = GRADE.contrast,
+  exposure = GRADE.exposure,
+  saturation = GRADE.saturation,
 }: {
   contrast?: number;
   exposure?: number;
@@ -61,4 +65,47 @@ export default function ColorGrade({
   );
   useEffect(() => () => effect.dispose(), [effect]);
   return <primitive object={effect} dispose={null} />;
+}
+
+const STOCK_CUSTOM = "vec3 CustomToneMapping( vec3 color ) { return color; }";
+const f = (x: number) => x.toFixed(4);
+/** Cùng công thức với FRAGMENT ở trên, chạy trong bước tone mapping của từng vật liệu. */
+const GRADED_CUSTOM = /* glsl */ `vec3 CustomToneMapping( vec3 color ) {
+  vec3 c = max( color * ${f(GRADE.exposure)}, vec3( 0.0 ) );
+  c = 0.5 * pow( c * 2.0 + vec3( 1e-6 ), vec3( ${f(GRADE.contrast)} ) );
+  float avg = ( c.r + c.g + c.b ) / 3.0;
+  c += ( avg - c ) * ${f(1 - 1 / (1.001 - GRADE.saturation))};
+  return max( c, vec3( 0.0 ) );
+}`;
+
+/** Thay hàm CustomToneMapping (mặc định không làm gì) của three bằng hàm chỉnh màu. Gọi nhiều lần được. */
+export function installGradeToneMapping(): boolean {
+  const chunk = ShaderChunk.tonemapping_pars_fragment;
+  if (chunk.includes(GRADED_CUSTOM)) return true;
+  if (!chunk.includes(STOCK_CUSTOM)) return false;
+  ShaderChunk.tonemapping_pars_fragment = chunk.replace(
+    STOCK_CUSTOM,
+    GRADED_CUSTOM,
+  );
+  return true;
+}
+
+/**
+ * Không có hậu kỳ (điện thoại, mức Thấp): chỉnh màu ngay trong shader vật liệu qua tone mapping,
+ * giữ cùng tông màu với mức có hậu kỳ mà không tốn thêm lượt vẽ toàn màn hình.
+ */
+export function GradeToneMapping() {
+  const gl = useThree((s) => s.gl);
+  const invalidate = useThree((s) => s.invalidate);
+  useEffect(() => {
+    if (!installGradeToneMapping()) return;
+    const before = gl.toneMapping;
+    gl.toneMapping = CustomToneMapping;
+    invalidate();
+    return () => {
+      if (gl.toneMapping === CustomToneMapping) gl.toneMapping = before;
+      invalidate();
+    };
+  }, [gl, invalidate]);
+  return null;
 }

@@ -21,10 +21,10 @@ import { type Material, type Mesh } from "three";
 import type { Cards, CatanView } from "../../../../lib/games/catan/types";
 import type { HexMapProps, MapTargets } from "../HexMap";
 import {
-  QUALITY_TIERS,
   type Quality,
   type View3DSettings,
   isCoarsePointer,
+  tierFor,
   useReducedMotion,
 } from "../../../../lib/games/catan/3d/settings";
 import { boardSeed } from "../../../../lib/games/catan/3d/rng";
@@ -45,7 +45,7 @@ import type { PortFocus } from "./interaction/portRig";
 import { type FadeTarget, FadeController } from "./readability";
 import { QualityContext, type SceneQuality } from "./quality/QualityContext";
 import { useAutoQuality } from "./quality/useAutoQuality";
-import ColorGrade from "./fx/ColorGrade";
+import ColorGrade, { GradeToneMapping } from "./fx/ColorGrade";
 import SkyLights from "./scene/SkyLights";
 import Ocean from "./scene/Ocean";
 import { IslandBase, Shoreline } from "./scene/IslandBase";
@@ -120,11 +120,15 @@ export type Catan3DProps = HexMapProps & {
 /** Đang ở cảng: ẩn các chỗ xây (tránh bấm nhầm khi hộp đổi đang mở). */
 const NO_TARGETS: MapTargets = {};
 
-/** Cập nhật đồng hồ chung của cảnh mỗi khung. */
+/**
+ * Cập nhật đồng hồ chung của cảnh mỗi khung, chạy trước mọi useFrame khác. Cộng dồn thời gian giữa
+ * hai khung thay vì đọc `clock.elapsedTime`: R3F đặt lại đồng hồ về 0 mỗi lần đổi `frameloop`
+ * (về 2D, tắt chuyển động nền…), đồng hồ lùi làm quân đang rơi bị đẩy xuống dưới bàn rất lâu.
+ */
 export function SceneClock() {
-  useFrame((state) => {
-    CLOCK.value = state.clock.elapsedTime;
-  });
+  useFrame((_, dt) => {
+    if (dt > 0) CLOCK.value += dt;
+  }, -10);
   return null;
 }
 
@@ -162,6 +166,61 @@ function AutoQuality({
     target: coarse ? 30 : 60,
     cap: coarse ? "medium" : "high",
     onChange,
+  });
+  return null;
+}
+
+/** Các nấc độ phân giải vẽ (DPR) trên điện thoại, từ trần của mức đồ hoạ xuống 1. */
+const DPR_STEPS = [1.5, 1.3, 1.15, 1];
+/** Giây mỗi lần đo FPS của bộ chỉnh DPR. */
+const DPR_WINDOW = 2;
+/** Dưới mức này (màn 60 Hz) thì hạ một nấc DPR. */
+const DPR_MIN_FPS = 50;
+
+/**
+ * Điện thoại: hạ độ phân giải vẽ từng nấc khi không giữ được ~50 FPS (GPU điện thoại thường nghẽn
+ * ở số điểm ảnh), trước khi Tự động phải hạ cả mức đồ hoạ (dựng lại cảnh). Chỉ hạ, không tự nâng
+ * lại: máy nóng lên thì chậm dần, nâng lên rồi hạ xuống chỉ gây giật. Đổi mức đồ hoạ thì đo lại.
+ */
+function DprGovernor({ enabled, max }: { enabled: boolean; max: number }) {
+  const setDpr = useThree((s) => s.setDpr);
+  const st = useRef({ dpr: max, t: 0, frames: 0, skip: 1 });
+  useEffect(() => {
+    const dpr = Math.min(max, window.devicePixelRatio || 1);
+    st.current = { dpr, t: 0, frames: 0, skip: 1 };
+  }, [max]);
+  useEffect(() => {
+    if (enabled) return;
+    st.current.t = 0;
+    st.current.frames = 0;
+    st.current.skip = 1;
+  }, [enabled]);
+  useFrame((_, dt) => {
+    if (!enabled) return;
+    const s = st.current;
+    // Khựng (biên dịch shader, ẩn ứng dụng…): bỏ mẫu đang đo.
+    if (dt > 0.25) {
+      s.t = 0;
+      s.frames = 0;
+      return;
+    }
+    s.t += dt;
+    s.frames++;
+    if (s.t < DPR_WINDOW) return;
+    const fps = s.frames / s.t;
+    s.t = 0;
+    s.frames = 0;
+    // Bỏ lần đo đầu sau khi bật / đổi DPR (canvas vừa đổi kích thước).
+    if (s.skip > 0) {
+      s.skip--;
+      return;
+    }
+    if (fps >= DPR_MIN_FPS) return;
+    const next = DPR_STEPS.find((d) => d < s.dpr - 0.01);
+    if (next === undefined) return;
+    s.dpr = next;
+    s.skip = 1;
+    setDpr(next);
   });
   return null;
 }
@@ -401,6 +460,9 @@ function Scene({
         coarse={coarse}
         onChange={setAutoLevel}
       />
+      {coarse && (
+        <DprGovernor enabled={q.ambient && !props.paused} max={q.tier.dpr} />
+      )}
       <StaticWorld
         geo={geo}
         field={field}
@@ -501,7 +563,7 @@ function Scene({
         cine={cine}
         robber={robber}
       />
-      {q.tier.post && (
+      {q.tier.post ? (
         <EffectComposer multisampling={0}>
           {/* Không dùng N8AO: tốn thêm lượt vẽ độ sâu/pháp tuyến mỗi khung và bản nửa độ phân giải
               để lại viền răng cưa quanh mép ô, thân cây. Bóng thật + màu đỉnh đã đủ khối. */}
@@ -516,6 +578,8 @@ function Scene({
           <Vignette offset={0.28} darkness={0.42} />
           <SMAA />
         </EffectComposer>
+      ) : (
+        <GradeToneMapping />
       )}
     </>
   );
@@ -593,7 +657,7 @@ export default function Catan3DView(props: Catan3DProps) {
   );
   const level: Quality =
     settings.quality === "auto" ? autoLevel : settings.quality;
-  const tier = QUALITY_TIERS[level];
+  const tier = tierFor(level, coarse);
   const ambient = settings.ambient && !reduced;
   const autoCamera = settings.autoCamera && !reduced;
   const q = useMemo<SceneQuality>(

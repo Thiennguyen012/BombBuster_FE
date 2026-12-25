@@ -84,6 +84,23 @@ export const QUALITY_TIERS: Record<Quality, QualityTier> = {
   },
 };
 
+/**
+ * Máy cảm ứng (điện thoại, máy tính bảng): bỏ hậu kỳ ở mọi mức. Bloom + SMAA + chỉnh màu là cả
+ * chục lượt vẽ toàn màn hình qua bộ đệm số thực, rất tốn băng thông với GPU điện thoại. Chỉnh màu
+ * chuyển vào bước tone mapping của từng vật liệu (không thêm lượt vẽ), khử răng cưa bằng MSAA của
+ * phần cứng (GPU điện thoại xử lý ngay trong bộ nhớ ô, gần như miễn phí).
+ */
+export const TOUCH_TIERS: Record<Quality, QualityTier> = {
+  low: QUALITY_TIERS.low,
+  medium: { ...QUALITY_TIERS.medium, post: false },
+  high: { ...QUALITY_TIERS.high, post: false },
+};
+
+/** Thông số đồ hoạ của một mức trên loại máy này. */
+export function tierFor(level: Quality, touch: boolean): QualityTier {
+  return (touch ? TOUCH_TIERS : QUALITY_TIERS)[level];
+}
+
 export const QUALITY_ORDER: Quality[] = ["low", "medium", "high"];
 
 export const QUALITY_LABEL: Record<QualityPref, string> = {

@@ -26,6 +26,7 @@ import {
   drapedHex,
   robberSpot,
 } from "../robber/robberStage";
+import { CLOCK } from "../common";
 
 export type StealChoice = {
   onSteal: (playerId: string) => void;
@@ -141,7 +142,7 @@ export default function Robber({
       env,
       hexId,
       now,
-      time: state.clock.elapsedTime,
+      time: CLOCK.value,
       dt: Math.min(dt, 0.1),
       camX: cam.x,
       camZ: cam.z,

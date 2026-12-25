@@ -40,6 +40,7 @@ const DUST_N = 8;
 
 /** Độ cao rơi tại thời điểm t (giây) kể từ lúc bắt đầu: rơi tự do, chạm đất, nảy nhẹ. */
 export function dropHeight(t: number): number {
+  if (t <= 0) return DROP_H;
   if (t < FALL_S) return DROP_H - 0.5 * GRAVITY * t * t;
   const b = t - FALL_S;
   if (b < BOUNCE_S) return Math.sin((b / BOUNCE_S) * Math.PI) * 0.07;
@@ -212,7 +213,8 @@ function Piece({
       else g.position.y = DROP_H;
       if (ring.current) ring.current.visible = true;
     }
-    const t = CLOCK.value - (start.current ?? CLOCK.value);
+    // Đồng hồ không bao giờ lùi, nhưng vẫn chặn dưới 0 để quân không thể kẹt ngoài tầm nhìn.
+    const t = Math.max(0, CLOCK.value - (start.current ?? CLOCK.value));
     if (upgrade) {
       // Nhà thu nhỏ biến mất, thành phố mọc lên từ mặt đất.
       const shrink = Math.max(0, 1 - t / 0.28);

@@ -3562,7 +3562,7 @@ button.ct-card:focus-visible {
   border: 1px solid #2b4459;
   border-radius: 14px;
   background: #0f1c28;
-  box-shadow: 0 14px 40px #000b;
+  box-shadow: 0 8px 24px #0005;
   animation: ct-picker-in 160ms ease-out;
 }
 .ct-trade-picker-head {
@@ -3818,11 +3818,16 @@ button.ct-card:focus-visible {
 .ct-table.is-3d > .ct-hand {
   z-index: 1;
 }
+/* Popup chọn người giao dịch tràn xuống khung bài: cột phải nổi lên trên khung bài khi đang mở. */
+.ct-table.is-3d > .ct-col-info:has(.ct-trade-picker) {
+  z-index: 2;
+}
+/* Không dùng backdrop-filter: nằm đè canvas vẽ liên tục, Safari iOS phải làm mờ lại cả vùng ở
+   độ phân giải gốc mỗi khung (rất tốn), trong khi nền gần đục nên lớp mờ gần như không thấy. */
 .ct-table.is-3d > .ct-col-info > .ct-panel,
 .ct-table.is-3d > .ct-hand {
-  background: #111d29eb;
+  background: #111d29f0;
   box-shadow: 0 8px 22px #0006;
-  backdrop-filter: blur(3px);
 }
 .ct-table.is-3d .ct-map-wrap {
   border-color: transparent;
