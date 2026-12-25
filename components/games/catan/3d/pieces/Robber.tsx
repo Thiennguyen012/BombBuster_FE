@@ -1,136 +1,155 @@
 "use client";
 
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Html } from "@react-three/drei";
-import {
-  BackSide,
-  type Group,
-  IcosahedronGeometry,
-  MeshBasicMaterial,
-  MeshStandardMaterial,
-} from "three";
+import type { BufferGeometry, Group } from "three";
 import type { CatanView } from "../../../../../lib/games/catan/types";
 import {
   type BoardGeometry,
+  GROUND_TOP,
   TILE_TOP,
   verticesOfHex,
 } from "../../../../../lib/games/catan/3d/toWorld";
+import type { TerrainField } from "../../../../../lib/games/catan/3d/terrain";
+import type {
+  RobberDirector,
+  V3,
+} from "../../../../../lib/games/catan/3d/robberCinematic";
 import { playerColor } from "../../../../../lib/games/catan/text";
 import PlayerFace from "../../../../PlayerFace";
-import { CLOCK, useDisposable } from "../common";
 import { useQuality } from "../quality/QualityContext";
-import { usePieceKit } from "./kit";
-
-const HOP_S = 0.9;
-const HOP_H = 1.1;
+import { TERRAIN_TOP } from "../scene/IslandBase";
+import {
+  type RobberStage,
+  type RobberStageEnv,
+  drapedHex,
+  robberSpot,
+} from "../robber/robberStage";
 
 export type StealChoice = {
   onSteal: (playerId: string) => void;
   nameOf: (id: string) => string;
 };
 
+/** Địa hình cho Kẻ cướp: mặt đất, vật cản (núi), chỗ đứng và tấm phủ tối của từng ô (giữ sẵn). */
+export function useRobberEnv(
+  geo: BoardGeometry,
+  field: TerrainField,
+): RobberStageEnv {
+  const env = useMemo(() => {
+    const spots = new Map<string, V3>();
+    const plates = new Map<string, BufferGeometry>();
+    const nearest = (x: number, z: number) => {
+      let best = null as BoardGeometry["hexes"][number] | null;
+      let bd = Infinity;
+      for (const h of geo.hexes) {
+        const d = (h.x - x) ** 2 + (h.y - z) ** 2;
+        if (d < bd) {
+          bd = d;
+          best = h;
+        }
+      }
+      return { hex: best, d: Math.sqrt(bd) };
+    };
+    const outside = (d: number) => (d < 1.6 ? GROUND_TOP : 0.05);
+    const env: RobberStageEnv & { dispose: () => void } = {
+      ground: (x, z) => {
+        const n = nearest(x, z);
+        return n.hex && n.d < 1 ? field.y(n.hex, x, z) : outside(n.d);
+      },
+      obstacle: (x, z) => {
+        const n = nearest(x, z);
+        return n.hex && n.d < 1 ? field.peak(n.hex, x, z) : outside(n.d);
+      },
+      hex: (id) => geo.hex.get(id),
+      spot: (id) => {
+        let s = spots.get(id);
+        if (!s) {
+          const h = geo.hex.get(id);
+          if (!h) return null;
+          s = robberSpot(field, h);
+          spots.set(id, s);
+        }
+        return s;
+      },
+      plate: (id) => {
+        let g = plates.get(id);
+        if (!g) {
+          const h = geo.hex.get(id);
+          if (!h) return null;
+          g = drapedHex(field, h);
+          plates.set(id, g);
+        }
+        return g;
+      },
+      soil: (id) => TERRAIN_TOP[geo.hex.get(id)?.terrain ?? "DESERT"],
+      dispose: () => plates.forEach((g) => g.dispose()),
+    };
+    return env;
+  }, [geo, field]);
+  useEffect(() => () => env.dispose(), [env]);
+  return env;
+}
+
 /**
- * Kẻ cướp: hình bóng áo choàng tối viền tím mờ. Dời sang ô mới thì nhảy theo vòng cung. Ô có
- * Kẻ cướp tối đi 40%, có đám mây đen nhỏ phía trên. Đang chờ chọn ô mới (ra 7 / Hiệp sĩ): lơ lửng
- * và rung. Đến bước lấy bài: avatar các nạn nhân hiện ngay trên ô.
+ * Kẻ cướp: người trùm áo choàng tối, mắt tím phát sáng (robber/robberRig.ts). Ô có Kẻ cướp tối đi,
+ * có mây đen phía trên. Dời ô thì chạy phim (robber/robberStage.ts) hoặc nhảy ngắn; đang chờ chọn ô
+ * mới (ra 7 / Hiệp sĩ): lơ lửng và rung. Bước lấy bài: avatar các nạn nhân hiện trên ô, chỉ sau khi
+ * phim xong (hoặc bấm Bỏ qua).
  */
 export default function Robber({
   view,
   geo,
+  field,
   waiting,
   onRandom,
   randomBusy,
   steal,
+  director,
+  stage,
 }: {
   view: CatanView;
   geo: BoardGeometry;
+  field: TerrainField;
   waiting: boolean;
   onRandom?: () => void;
   randomBusy?: boolean;
   steal: StealChoice | null;
+  director: RobberDirector;
+  stage: RobberStage;
 }) {
-  const kit = usePieceKit();
   const { reduced } = useQuality();
   const hexId = view.board.robberHex;
   const hex = geo.hex.get(hexId);
-  const [hop, setHop] = useState({
-    hex: hexId,
-    from: null as string | null,
-    n: 0,
-  });
-  if (hop.hex !== hexId) setHop({ hex: hexId, from: hop.hex, n: hop.n + 1 });
-  const hopStart = useRef<{ n: number; at: number } | null>(null);
-  const figure = useRef<Group>(null);
-  const cloud = useRef<Group>(null);
-
-  const mats = useDisposable(
-    () => ({
-      body: new MeshStandardMaterial({
-        vertexColors: true,
-        roughness: 0.7,
-        emissive: "#3b1d5c",
-        emissiveIntensity: 0.25,
-      }),
-      rim: new MeshBasicMaterial({
-        color: "#a274ff",
-        transparent: true,
-        opacity: 0.35,
-        side: BackSide,
-        depthWrite: false,
-      }),
-      shade: new MeshBasicMaterial({
-        color: "#0b0712",
-        transparent: true,
-        opacity: 0.4,
-        depthWrite: false,
-      }),
-      cloud: new MeshStandardMaterial({
-        color: "#3d3f4a",
-        roughness: 1,
-        transparent: true,
-        opacity: 0.92,
-      }),
-      puff: new IcosahedronGeometry(0.16, 0),
-      dispose() {
-        this.body.dispose();
-        this.rim.dispose();
-        this.shade.dispose();
-        this.cloud.dispose();
-        this.puff.dispose();
-      },
-    }),
-    [],
+  const env = useRobberEnv(geo, field);
+  const anchor = useRef<Group>(null);
+  const filming = useSyncExternalStore(
+    director.subscribe,
+    () => director.filming,
+    () => false,
   );
 
-  useFrame((state) => {
-    const g = figure.current;
-    if (!g || !hex) return;
-    const t = CLOCK.value;
-    let x = hex.x;
-    let z = hex.y;
-    let y = TILE_TOP;
-    const from = hop.from ? geo.hex.get(hop.from) : null;
-    if (from && !reduced) {
-      if (hopStart.current?.n !== hop.n) hopStart.current = { n: hop.n, at: t };
-      const k = Math.min(1, (t - hopStart.current.at) / HOP_S);
-      if (k < 1) {
-        const e = k * k * (3 - 2 * k);
-        x = from.x + (hex.x - from.x) * e;
-        z = from.y + (hex.y - from.y) * e;
-        y += Math.sin(Math.PI * k) * HOP_H;
-        state.invalidate();
-      }
-    }
-    if (waiting && !reduced) {
-      y += 0.28 + Math.sin(t * 3) * 0.05;
-      x += Math.sin(t * 41) * 0.012;
-      z += Math.cos(t * 37) * 0.012;
-    }
-    g.position.set(x, y, z);
-    g.rotation.y = Math.sin(t * 0.6) * 0.4;
-    if (cloud.current) cloud.current.rotation.y = t * 0.15;
-  });
+  // Chạy trước camera trong mỗi khung: đồng hồ phim, kế hoạch góc máy, tư thế, hiệu ứng.
+  useFrame((state, dt) => {
+    const now = performance.now();
+    const frame = director.tick(now);
+    const cam = state.camera.position;
+    const busy = stage.update({
+      frame,
+      director,
+      env,
+      hexId,
+      now,
+      time: state.clock.elapsedTime,
+      dt: Math.min(dt, 0.1),
+      camX: cam.x,
+      camZ: cam.z,
+      waiting: waiting && !reduced,
+    });
+    anchor.current?.position.set(...director.root);
+    if (busy) state.invalidate();
+  }, -1);
 
   const victims = useMemo(() => {
     if (!steal || !hex) return [];
@@ -153,55 +172,10 @@ export default function Robber({
   if (!hex) return null;
   return (
     <>
-      {/* Ô bị chiếm: tối đi, mây đen nhỏ phía trên. */}
-      <mesh
-        geometry={kit.hexPlate}
-        material={mats.shade}
-        position={[hex.x, TILE_TOP + 0.012, hex.y]}
-        renderOrder={3}
-        dispose={null}
-      />
-      <group ref={cloud} position={[hex.x, TILE_TOP + 1.05, hex.y]}>
-        {[
-          [0, 0, 0, 1],
-          [0.17, -0.03, 0.05, 0.8],
-          [-0.16, -0.02, -0.04, 0.85],
-          [0.04, 0.07, -0.12, 0.7],
-        ].map(([px, py, pz, s], i) => (
-          <mesh
-            key={i}
-            geometry={mats.puff}
-            material={mats.cloud}
-            position={[px, py, pz]}
-            scale={[s * 1.3, s * 0.8, s]}
-            castShadow
-            dispose={null}
-          />
-        ))}
-      </group>
-      <group ref={figure} position={[hex.x, TILE_TOP, hex.y]}>
-        <mesh
-          geometry={kit.robber}
-          material={mats.body}
-          scale={1.25}
-          castShadow
-          dispose={null}
-        />
-        <mesh
-          geometry={kit.robber}
-          material={mats.rim}
-          scale={1.36}
-          dispose={null}
-        />
-        <mesh
-          geometry={kit.robber}
-          material={kit.xrayMaterial("#9b6bff")}
-          scale={1.25}
-          renderOrder={20}
-          dispose={null}
-        />
+      <primitive object={stage.root} />
+      <group ref={anchor}>
         {onRandom && (
-          <Html position={[0, 0.65, 0]} center zIndexRange={[30, 0]}>
+          <Html position={[0, 0.78, 0]} center zIndexRange={[30, 0]}>
             <button
               type="button"
               className={`ct3d-chip-btn ${randomBusy ? "is-busy" : ""}`}
@@ -230,7 +204,7 @@ export default function Robber({
           </Html>
         )}
       </group>
-      {steal && victims.length > 0 && (
+      {steal && victims.length > 0 && !filming && (
         <Html
           position={[hex.x, TILE_TOP + 1.6, hex.y]}
           center

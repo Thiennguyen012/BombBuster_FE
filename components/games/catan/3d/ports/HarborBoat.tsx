@@ -45,6 +45,7 @@ import {
   pennant,
   squareSail,
 } from "./boatGeometry";
+import { pierGeometry, woodGrainTexture } from "./pierGeometry";
 
 /** Tên ngắn của cảng trên tooltip: "Cảng Len 2:1" / "Cảng 3:1". */
 export const portShortName = (type: CatanPort["type"]) =>
@@ -219,11 +220,12 @@ type BoatKit = {
   roof: BufferGeometry;
   crate: BoxGeometry;
   barrel: CylinderGeometry;
-  plank: BoxGeometry;
-  post: CylinderGeometry;
   hit: BoxGeometry;
   ring: RingGeometry;
   wood: MeshStandardMaterial;
+  /** Vân gỗ cầu tàu và vật liệu cầu tàu (màu từng thanh theo đỉnh × vân gỗ). */
+  grain: CanvasTexture;
+  pierMat: MeshStandardMaterial;
   hullMat: MeshStandardMaterial;
   plankMat: MeshStandardMaterial;
   cabinMat: MeshStandardMaterial;
@@ -252,6 +254,7 @@ function makeKit(): BoatKit {
   // Thanh tròn dài 1 theo trục x (xà buồm, sào mũi), co giãn khi dùng.
   const spar = new CylinderGeometry(1, 1, 1, 5);
   spar.rotateZ(Math.PI / 2);
+  const grain = woodGrainTexture();
   const kit = {
     hull,
     shell,
@@ -265,14 +268,19 @@ function makeKit(): BoatKit {
     roof: cabinRoof(),
     crate: new BoxGeometry(0.042, 0.042, 0.042),
     barrel: new CylinderGeometry(0.018, 0.018, 0.04, 8),
-    plank: new BoxGeometry(1, 0.025, 0.09),
-    post: new CylinderGeometry(0.016, 0.016, 0.42, 5),
     hit: new BoxGeometry(0.75, 0.85, 0.45),
     ring: new RingGeometry(0.36, 0.42, 32).rotateX(-Math.PI / 2),
     wood: new MeshStandardMaterial({
       color: "#8a5a33",
       flatShading: true,
       roughness: 0.8,
+    }),
+    grain,
+    pierMat: new MeshStandardMaterial({
+      map: grain,
+      vertexColors: true,
+      flatShading: true,
+      roughness: 0.85,
     }),
     hullMat: new MeshStandardMaterial({
       vertexColors: true,
@@ -326,14 +334,14 @@ function makeKit(): BoatKit {
         this.roof,
         this.crate,
         this.barrel,
-        this.plank,
-        this.post,
         this.hit,
         this.ring,
         this.focusRing,
       ].forEach((g) => g.dispose());
       [
         this.wood,
+        this.grain,
+        this.pierMat,
         this.hullMat,
         this.plankMat,
         this.cabinMat,
@@ -347,58 +355,20 @@ function makeKit(): BoatKit {
   return kit;
 }
 
-/** Cầu tàu: hai lối ván từ hai đỉnh cạnh bờ ra một bến nhỏ, có cọc cắm xuống nước. */
+/**
+ * Cầu tàu: hai lối ván (thanh ngang, dầm dọc, tay vịn) từ hai đỉnh cảng xuống một bến nhỏ trên
+ * cọc, có cọc buộc thuyền và cuộn dây. Một khối gộp sẵn mỗi cảng, phủ vân gỗ.
+ */
 function Pier({ place, kit }: { place: PortPlacement; kit: BoatKit }) {
-  const dock: [number, number] = [
-    place.mid[0] + place.out[0] * 0.5,
-    place.mid[1] + place.out[1] * 0.5,
-  ];
-  const planks = [place.a, place.b].map((v) => {
-    const dx = dock[0] - v.x;
-    const dz = dock[1] - v.y;
-    const len = Math.hypot(dx, dz);
-    return {
-      key: v.id,
-      pos: [(v.x + dock[0]) / 2, 0.21, (v.y + dock[1]) / 2] as [
-        number,
-        number,
-        number,
-      ],
-      rotY: -Math.atan2(dz, dx),
-      len,
-      // Đầu trên bờ cao hơn đầu ngoài bến.
-      tilt: Math.atan2(0.18, len),
-    };
-  });
+  const geometry = useDisposable(() => pierGeometry(place), [place]);
   return (
-    <group>
-      {planks.map((p) => (
-        <mesh
-          key={p.key}
-          geometry={kit.plank}
-          material={kit.plankMat}
-          position={p.pos}
-          rotation={[0, p.rotY, -p.tilt]}
-          scale={[p.len * 0.92, 1, 1]}
-          castShadow
-          receiveShadow
-          dispose={null}
-        />
-      ))}
-      {[-1, 1].map((side) => (
-        <mesh
-          key={side}
-          geometry={kit.post}
-          material={kit.wood}
-          position={[
-            dock[0] - place.out[1] * 0.08 * side,
-            0.0,
-            dock[1] + place.out[0] * 0.08 * side,
-          ]}
-          dispose={null}
-        />
-      ))}
-    </group>
+    <mesh
+      geometry={geometry}
+      material={kit.pierMat}
+      castShadow
+      receiveShadow
+      dispose={null}
+    />
   );
 }
 

@@ -50,7 +50,7 @@ export const CINE_T = {
 
 export type CinePhase = { id: string; label: string; from: number; to: number };
 
-/** 6 đoạn của thanh tiến trình (không chồng nhau, độ dài theo đúng thời lượng). */
+/** 6 giai đoạn của phim (không chồng nhau, độ dài theo đúng thời lượng). */
 export const CINE_PHASES: readonly CinePhase[] = [
   { id: "camera", label: "Camera tới công trường", from: 0, to: 700 },
   { id: "workers", label: "Công nhân tới", from: 700, to: 1000 },

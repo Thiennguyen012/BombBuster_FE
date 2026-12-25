@@ -11,9 +11,14 @@ import {
   CINE_PREF_LABEL,
   type CinePref,
 } from "../../../lib/games/catan/3d/cinematic";
+import {
+  ROBBER_PREF_LABEL,
+  type RobberPref,
+} from "../../../lib/games/catan/3d/robberCinematic";
 
 const PREFS: QualityPref[] = ["low", "medium", "high", "auto"];
 const CINE_PREFS: CinePref[] = ["all", "mine", "off"];
+const ROBBER_PREFS: RobberPref[] = ["all", "affected", "off"];
 
 /**
  * Nút chuyển bàn 2D ⇄ 3D (lưu localStorage) và, khi đang ở 3D: camera về góc mặc định, nhìn từ
@@ -233,6 +238,27 @@ export default function ViewTools({
                 data-testid={`ct-cine-${p}`}
               >
                 {CINE_PREF_LABEL[p]}
+              </button>
+            ))}
+          </div>
+          <b>Phim dời Cướp</b>
+          <div className="ct-gfx-levels is-three" role="radiogroup">
+            {ROBBER_PREFS.map((p) => (
+              <button
+                key={p}
+                type="button"
+                role="radio"
+                aria-checked={settings.robberFilm === p}
+                className={settings.robberFilm === p ? "is-on" : ""}
+                onClick={() => update({ robberFilm: p })}
+                data-testid={`ct-robber-film-${p}`}
+                title={
+                  p === "affected"
+                    ? "Chỉ khi ô bị chặn có công trình của bạn, hoặc bạn là người dời"
+                    : undefined
+                }
+              >
+                {ROBBER_PREF_LABEL[p]}
               </button>
             ))}
           </div>

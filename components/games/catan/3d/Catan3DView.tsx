@@ -29,6 +29,7 @@ import {
 } from "../../../../lib/games/catan/3d/settings";
 import { boardSeed } from "../../../../lib/games/catan/3d/rng";
 import { CineDirector } from "../../../../lib/games/catan/3d/cinematic";
+import { RobberDirector } from "../../../../lib/games/catan/3d/robberCinematic";
 import { TerrainField } from "../../../../lib/games/catan/3d/terrain";
 import {
   type BoardGeometry,
@@ -36,9 +37,10 @@ import {
   boardGeometry,
   edgePose,
   TILE_TOP,
+  verticesOfHex,
 } from "../../../../lib/games/catan/3d/toWorld";
 import type { Terrain } from "../../../../lib/games/catan/types";
-import { CLOCK, type TileProps } from "./common";
+import { CLOCK, type TileProps, useDisposable } from "./common";
 import type { PortFocus } from "./interaction/portRig";
 import { type FadeTarget, FadeController } from "./readability";
 import { QualityContext, type SceneQuality } from "./quality/QualityContext";
@@ -67,8 +69,10 @@ import CameraRig, {
 import DiceTray, { type DiceRoll } from "./fx/DiceTray";
 import ResourceFlights from "./fx/ResourceFlight";
 import BuildCinematic from "./cinematic/BuildCinematic";
-import CineBar from "./cinematic/CineBar";
+import CineSkip from "./cinematic/CineSkip";
 import { siteOf } from "./cinematic/stage";
+import { RobberStage } from "./robber/robberStage";
+import RobberOverlay from "./robber/RobberOverlay";
 import "./catan3d.css";
 
 export type Roll3D = {
@@ -109,6 +113,8 @@ export type Catan3DProps = HexMapProps & {
   cineSkip?: number;
   /** Bộ điều phối phim dùng từ bên ngoài (phòng thử); mặc định tự tạo. */
   cineDirector?: CineDirector;
+  /** Bộ điều phối phim dời Kẻ cướp dùng từ bên ngoài (phòng thử); mặc định tự tạo. */
+  robberDirector?: RobberDirector;
 };
 
 /** Đang ở cảng: ẩn các chỗ xây (tránh bấm nhầm khi hộp đổi đang mở). */
@@ -271,6 +277,7 @@ function Scene({
   fade,
   cine,
   arrow,
+  robber,
 }: {
   props: Catan3DProps;
   geo: BoardGeometry;
@@ -287,6 +294,7 @@ function Scene({
   fade: React.RefObject<HTMLDivElement | null>;
   cine: CineDirector;
   arrow: React.RefObject<HTMLDivElement | null>;
+  robber: RobberDirector;
 }) {
   const { view } = props;
   // Phim xây dựng: nhận công trình mới từ nhật ký trước khi khung hình kế tiếp được vẽ (quân mới
@@ -299,12 +307,48 @@ function Scene({
       reduced: q.reduced,
     });
   }, [cine, view.log, view.you, cinePref, q.reduced]);
-  // Công trường đang chiếu phim: cây, núi phía trước mờ đi cho thấy công nhân (đọc mỗi khung).
-  const cineFade = useCallback((): FadeTarget | null => {
+  // Phim dời Kẻ cướp: nhận lần dời mới (kèm mốc server để mọi người xem cùng lúc). Bàn 3D đang ẩn
+  // thì chỉ nhảy ngắn.
+  const robberPref = props.paused ? "off" : props.settings.robberFilm;
+  const robberStage = useDisposable(() => new RobberStage(), []);
+  useLayoutEffect(() => {
+    robber.ingest(view.log, view.board.robberHex, {
+      you: view.you,
+      pref: robberPref,
+      reduced: q.reduced,
+      serverNow: view.serverNow,
+      now: performance.now(),
+      touches: (id) => {
+        const h = geo.hex.get(id);
+        return (
+          !!h &&
+          verticesOfHex(view.board.vertices, h).some(
+            (v) => view.buildings[v.id]?.owner === view.you,
+          )
+        );
+      },
+    });
+  }, [
+    robber,
+    view.log,
+    view.board.robberHex,
+    view.board.vertices,
+    view.buildings,
+    view.you,
+    view.serverNow,
+    robberPref,
+    q.reduced,
+    geo,
+  ]);
+  // Công trường đang chiếu phim, Kẻ cướp (cả lúc bay) và chỗ đáp: cây, núi phía trước mờ đi
+  // (đọc mỗi khung).
+  const extraFade = useCallback((): FadeTarget[] => {
+    const out = robberStage.fadeTargets(robber);
     const job = cine.active;
     const s = job ? siteOf(geo, job.kind, job.at) : null;
-    return s ? { x: s.x, y: TILE_TOP + 0.12, z: s.z, r: 0.38 } : null;
-  }, [cine, geo]);
+    if (s) out.push({ x: s.x, y: TILE_TOP + 0.12, z: s.z, r: 0.38 });
+    return out;
+  }, [cine, geo, robber, robberStage]);
   const portEdge = props.portFocus ?? null;
   const portTarget = useMemo<PortFocus | null>(() => {
     const place = portEdge
@@ -329,20 +373,19 @@ function Scene({
   );
   const field = useMemo(() => new TerrainField(seed, geo.hexes), [seed, geo]);
   const clarity = props.settings.clarity;
-  // Mục tiêu cần nhìn thấy: thẻ số, nhà / thành phố, Kẻ cướp. Vật cản phía trước chúng tự mờ đi.
+  // Mục tiêu cần nhìn thấy: thẻ số, nhà / thành phố (Kẻ cướp đọc mỗi khung ở extraFade). Vật cản
+  // phía trước chúng tự mờ đi.
   const fadeTargets = useMemo<FadeTarget[]>(() => {
     const out: FadeTarget[] = [];
     for (const h of geo.hexes)
-      if (h.number !== null && h.id !== view.board.robberHex)
+      if (h.number !== null)
         out.push({ x: h.x, y: TOKEN_Y, z: h.y, r: TOKEN_R * 1.5 });
-    const rob = geo.hex.get(view.board.robberHex);
-    if (rob) out.push({ x: rob.x, y: TILE_TOP + 0.2, z: rob.y, r: 0.3 });
     for (const id of Object.keys(view.buildings)) {
       const v = geo.vertex.get(id);
       if (v) out.push({ x: v.x, y: TILE_TOP + 0.1, z: v.y, r: 0.2 });
     }
     return out;
-  }, [geo, view.board.robberHex, view.buildings]);
+  }, [geo, view.buildings]);
   const waitingRobber =
     view.phase === "MOVE_ROBBER" && !props.roll && !view.finished;
 
@@ -369,7 +412,7 @@ function Scene({
       <FadeController
         targets={fadeTargets}
         enabled={!clarity}
-        extra={cineFade}
+        extra={extraFade}
       />
       <CineTokens
         cine={cine}
@@ -377,6 +420,7 @@ function Scene({
         robberHex={view.board.robberHex}
         litNumber={props.litNumber ?? null}
         hidden={!!portEdge}
+        fx={robberStage.tokens}
       />
       <PieceKitProvider>
         <Harbors
@@ -403,10 +447,13 @@ function Scene({
         <Robber
           view={view}
           geo={geo}
+          field={field}
           waiting={waitingRobber}
           onRandom={props.onRandomRobber}
           randomBusy={props.randomRobberBusy}
           steal={props.steal}
+          director={robber}
+          stage={robberStage}
         />
         {/* Đang ở cảng: bỏ vùng bắt chuột của ô đất để bấm ra ngoài thuyền là đóng hộp đổi. */}
         {!portEdge && (
@@ -452,6 +499,7 @@ function Scene({
         reduced={q.reduced}
         fade={fade}
         cine={cine}
+        robber={robber}
       />
       {q.tier.post && (
         <EffectComposer multisampling={0}>
@@ -535,6 +583,8 @@ export default function Catan3DView(props: Catan3DProps) {
   const { view, settings, frame, onFail, onReady, onQuality } = props;
   const [ownCine] = useState(() => new CineDirector());
   const cine = props.cineDirector ?? ownCine;
+  const [ownRobber] = useState(() => new RobberDirector());
+  const robber = props.robberDirector ?? ownRobber;
   const cineArrow = useRef<HTMLDivElement>(null);
   const reduced = useReducedMotion();
   const [coarse] = useState(isCoarsePointer);
@@ -559,8 +609,19 @@ export default function Catan3DView(props: Catan3DProps) {
   const skipN = props.cineSkip ?? 0;
   const cineOff = !!props.menuOpen || !!props.paused;
   useEffect(() => {
-    if (cineOff || skipN) cine.skip();
-  }, [cine, cineOff, skipN]);
+    if (cineOff || skipN) {
+      cine.skip();
+      robber.skip();
+    }
+  }, [cine, robber, cineOff, skipN]);
+  // Phim dời Kẻ cướp ưu tiên: đang chiếu phim xây dựng thì bỏ qua phim đó.
+  useEffect(
+    () =>
+      robber.subscribe(() => {
+        if (robber.filming) cine.skip();
+      }),
+    [robber, cine],
+  );
 
   const board = useStableBoard(view.board);
   const geo = useMemo(() => boardGeometry(board), [board]);
@@ -651,6 +712,7 @@ export default function Catan3DView(props: Catan3DProps) {
             fade={fadeRef}
             cine={cine}
             arrow={cineArrow}
+            robber={robber}
           />
           <ReadySignal onReady={onReady} />
           <ResumeRender paused={!!props.paused} />
@@ -671,16 +733,8 @@ export default function Catan3DView(props: Catan3DProps) {
           />
         </svg>
       </div>
-      <CineBar
-        cine={cine}
-        nameOf={props.nameOf}
-        colorOf={props.colorOf}
-        style={
-          focus
-            ? { left: focus.x + focus.w / 2, top: focus.y + focus.h }
-            : undefined
-        }
-      />
+      <RobberOverlay robber={robber} focus={focus} />
+      <CineSkip cine={cine} focus={focus} />
       {roll && (
         <div
           className={`ct3d-roll ${seven ? "is-seven" : ""}`}

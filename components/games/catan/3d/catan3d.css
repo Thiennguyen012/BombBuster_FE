@@ -291,98 +291,7 @@
   pointer-events: none;
 }
 
-/* Phim xây dựng: thanh tiến trình phía dưới vùng đảo + mũi tên chỉ công trường. */
-.ct3d-cine {
-  position: absolute;
-  bottom: 16px;
-  left: 50%;
-  z-index: 6;
-  width: min(440px, 72%);
-  padding: 7px 10px 9px 12px;
-  border: 1px solid #f2c14e66;
-  border-radius: 14px;
-  background: #0b1822eb;
-  box-shadow: 0 8px 22px #0007;
-  color: #e9f1f6;
-  transform: translate(-50%, 0);
-  animation: ct3d-cine-in 0.22s ease-out;
-}
-.ct3d-cine[style*="top"] {
-  bottom: auto;
-  transform: translate(-50%, calc(-100% - 14px));
-}
-@keyframes ct3d-cine-in {
-  from {
-    opacity: 0;
-    margin-top: 8px;
-  }
-}
-.ct3d-cine-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  font-size: 13px;
-}
-.ct3d-cine-head em {
-  font-style: normal;
-  font-weight: 800;
-  white-space: nowrap;
-}
-.ct3d-cine-head b {
-  color: #ffe6a3;
-  white-space: nowrap;
-}
-.ct3d-cine-phase {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  color: #a9bccb;
-  font-size: 12px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.ct3d-cine-head small {
-  color: #8aa0b0;
-  font-size: 11px;
-  white-space: nowrap;
-}
-.ct3d-cine-head button {
-  flex: none;
-  height: 26px;
-  padding: 0 10px;
-  border: 1px solid #2c4a5f;
-  border-radius: 8px;
-  background: #102231;
-  color: #dbe6ee;
-  font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
-}
-.ct3d-cine-head button:hover,
-.ct3d-cine-head button:focus-visible {
-  border-color: #f2c14e;
-  color: #ffe6a3;
-}
-.ct3d-cine-track {
-  display: flex;
-  gap: 3px;
-  margin-top: 7px;
-}
-.ct3d-cine-track span {
-  height: 5px;
-  flex-basis: 0;
-  overflow: hidden;
-  border-radius: 3px;
-  background: #21384a;
-}
-.ct3d-cine-track i {
-  display: block;
-  height: 100%;
-  background: #f2c14e;
-  transform: scaleX(0);
-  transform-origin: left;
-}
+/* Phim xây dựng: mũi tên chỉ công trường khi nó ở ngoài khung. */
 .ct3d-cine-arrow {
   position: absolute;
   top: 0;
@@ -403,16 +312,81 @@
   color: var(--ct-cine-c, #f2c14e);
   filter: drop-shadow(0 2px 4px #000a);
 }
+/* Phim dời Kẻ cướp: dải đen điện ảnh, chớp sáng lúc đáp. Nút Bỏ qua dùng chung với phim xây dựng. */
+.ct3d-rob-bars {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+}
+.ct3d-rob-bars::before,
+.ct3d-rob-bars::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 0;
+  background: #000;
+  transition: height 0.35s ease;
+}
+.ct3d-rob-bars::before {
+  top: 0;
+}
+.ct3d-rob-bars::after {
+  bottom: 0;
+}
+.ct3d-rob-bars.is-on::before,
+.ct3d-rob-bars.is-on::after {
+  height: 7%;
+}
+.ct3d-rob-flash {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  opacity: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    circle,
+    rgb(255 240 255 / 85%),
+    rgb(150 90 220 / 35%) 60%,
+    transparent
+  );
+}
+@keyframes ct3d-film-in {
+  from {
+    opacity: 0;
+    margin-top: 8px;
+  }
+}
+.ct3d-film-skip {
+  position: absolute;
+  right: 18px;
+  bottom: 18px;
+  z-index: 7;
+  height: 34px;
+  padding: 0 14px;
+  border: 1px solid #4a3a66;
+  border-radius: 8px;
+  background: #10151fd9;
+  color: #e3dcef;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  animation: ct3d-film-in 0.35s ease-out;
+}
+.ct3d-film-skip[style*="top"] {
+  right: auto;
+  bottom: auto;
+  transform: translate(-100%, -100%);
+}
+.ct3d-film-skip:hover {
+  border-color: #a879e0;
+  color: #fff;
+}
 @media (max-height: 540px) {
-  .ct3d-cine {
-    width: min(360px, 80%);
-    padding: 5px 8px 7px 10px;
-  }
-  .ct3d-cine-head {
-    font-size: 12px;
-  }
-  .ct3d-cine-head button {
-    height: 24px;
-    padding: 0 8px;
+  .ct3d-film-skip {
+    height: 28px;
+    padding: 0 10px;
   }
 }

@@ -10,6 +10,7 @@ import {
   Matrix4,
   MeshStandardMaterial,
   Object3D,
+  Vector4,
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { CatanHex } from "../../../../lib/games/catan/types";
@@ -18,6 +19,37 @@ import { WIND_GLSL } from "../../../../lib/games/catan/3d/wind";
 
 /** Đồng hồ chung cho gió / nước / hiệu ứng (giây), cập nhật mỗi khung bởi <SceneClock>. */
 export const CLOCK = { value: 0 };
+
+/**
+ * Cú đáp đất gần nhất của Kẻ cướp: (x, z thế giới, thời điểm theo CLOCK, độ mạnh). Cây, cỏ giật nảy
+ * (shader gió), cừu bỏ chạy ra xa điểm đáp.
+ */
+export const IMPACT = { value: new Vector4(0, 0, -100, 0) };
+
+/** Cừu / vật thể ở (x, z) bị dọa ở thời điểm t: độ dời ra xa điểm đáp, độ nảy, mức đang chạy. */
+export function impactScare(
+  x: number,
+  z: number,
+  t: number,
+): { dx: number; dz: number; hop: number; run: number } | null {
+  const imp = IMPACT.value;
+  const k = t - imp.z;
+  if (imp.w <= 0 || k <= 0 || k > 7) return null;
+  const ox = x - imp.x;
+  const oz = z - imp.y;
+  const d = Math.hypot(ox, oz);
+  if (d > 0.9 || d < 1e-4) return null;
+  const go = Math.min(1, k / 0.7);
+  // Chạy ra ~0,2 rồi vài giây sau thong thả quay lại đàn.
+  const back = Math.min(1, Math.max(0, (k - 3) / 4));
+  const away = 0.2 * (1 - (go - 1) ** 2) * (1 - back * back * (3 - 2 * back));
+  return {
+    dx: (ox / d) * away,
+    dz: (oz / d) * away,
+    hop: Math.abs(Math.sin(k * 14)) * 0.02 * (1 - go),
+    run: go < 1 ? 1 : 0,
+  };
+}
 
 /** Tạo một tài nguyên GPU theo deps và dispose() khi đổi deps hoặc rời ván. */
 export function useDisposable<T extends { dispose: () => void }>(
@@ -67,8 +99,9 @@ export type TileProps = {
 export function withSway<M extends Material>(material: M, strength: number): M {
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uWind = CLOCK;
+    shader.uniforms.uImpact = IMPACT;
     shader.vertexShader =
-      `uniform float uWind;\n${WIND_GLSL}\n${shader.vertexShader}`.replace(
+      `uniform float uWind;\nuniform vec4 uImpact;\n${WIND_GLSL}\n${shader.vertexShader}`.replace(
         "#include <begin_vertex>",
         `#include <begin_vertex>
 #ifdef USE_INSTANCING
@@ -81,7 +114,13 @@ export function withSway<M extends Material>(material: M, strength: number): M {
   vec2 windW = windBend(windM[3].xz, uWind, windH * ${strength.toFixed(3)});
   vec3 windL = transpose(mat3(windM)) * vec3(windW.x, 0.0, windW.y) / windS;
   transformed += windL;
-  transformed.y -= dot(windL.xz, windL.xz) * 0.6 / max(windH, 0.04);`,
+  transformed.y -= dot(windL.xz, windL.xz) * 0.6 / max(windH, 0.04);
+  // Kẻ cướp đáp đất gần đây: cả cây / bụi cỏ giật nảy lên rồi rơi lại.
+  float impK = (uWind - uImpact.z) / 0.6;
+  if (impK > 0.0 && impK < 1.0) {
+    float impF = (1.0 - smoothstep(0.25, 0.95, distance(windM[3].xz, uImpact.xy))) * uImpact.w;
+    transformed.y += abs(sin(impK * 6.2832)) * (1.0 - impK) * 0.035 * impF / windS;
+  }`,
       );
   };
   material.customProgramCacheKey = () => `wind${strength}`;

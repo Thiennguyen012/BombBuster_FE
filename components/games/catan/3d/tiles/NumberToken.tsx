@@ -9,6 +9,7 @@ import {
   CylinderGeometry,
   type Group,
   type Mesh,
+  MeshBasicMaterial,
   MeshStandardMaterial,
   type Points,
   PointsMaterial,
@@ -18,6 +19,7 @@ import type { CatanHex } from "../../../../../lib/games/catan/types";
 import { TILE_TOP } from "../../../../../lib/games/catan/3d/toWorld";
 import { pips } from "../../../../../lib/games/catan/text";
 import { Bag, CLOCK, std, useDisposable } from "../common";
+import type { TokenFx } from "../robber/robberStage";
 
 export const TOKEN_R = 0.25;
 export const TOKEN_Y = TILE_TOP + 0.36;
@@ -67,16 +69,20 @@ function Token({
   kit,
   lit,
   hidden,
+  fx,
 }: {
   hex: CatanHex;
   face: MeshStandardMaterial;
   kit: TokenKit;
   lit: boolean;
   hidden: boolean;
+  fx?: TokenFx;
 }) {
   const outer = useRef<Group>(null);
   const group = useRef<Group>(null);
+  const tilt = useRef<Group>(null);
   const body = useRef<Mesh>(null);
+  const shadeMesh = useRef<Mesh>(null);
   const sparks = useRef<Points>(null);
   const litAt = useRef<number | null>(null);
   const sparkPos = useMemo(() => new Float32Array(SPARKS * 3), []);
@@ -92,6 +98,19 @@ function Token({
     [],
   );
   useEffect(() => () => glow.dispose(), [glow]);
+  // Ô có Kẻ cướp: thẻ tối đi 55% (lớp phủ riêng từng thẻ, vật liệu mặt số dùng chung).
+  const shade = useMemo(
+    () =>
+      new MeshBasicMaterial({
+        color: "#000000",
+        transparent: true,
+        opacity: 0,
+        depthTest: false,
+        depthWrite: false,
+      }),
+    [],
+  );
+  useEffect(() => () => shade.dispose(), [shade]);
 
   useFrame((state, dt) => {
     const g = group.current;
@@ -99,7 +118,7 @@ function Token({
     // Thu nhỏ dần rồi ẩn (đang xem cận cảnh cảng), hiện lại khi thôi.
     const o = outer.current;
     if (o) {
-      const goal = hidden ? 0 : 1;
+      const goal = hidden || (fx?.only && !fx.only.has(hex.id)) ? 0 : 1;
       const sc = o.scale.x;
       if (Math.abs(sc - goal) > 0.002) {
         const next = sc + (goal - sc) * Math.min(1, dt * 9);
@@ -119,7 +138,18 @@ function Token({
     const bounce = on
       ? Math.abs(Math.sin(k * Math.PI * 3)) * (1 - k) * 0.22
       : 0;
-    g.position.y = TOKEN_Y + bounce;
+    // Kẻ cướp đáp xuống ô: thẻ bật lên 0,18, lắc lư rồi rơi lại chỗ cũ.
+    const jolt = fx?.jolt?.hex === hex.id ? fx.jolt.k : -1;
+    const jy =
+      jolt >= 0 ? Math.sin(jolt * Math.PI) * 0.18 * (1 - jolt * 0.5) : 0;
+    if (tilt.current)
+      tilt.current.rotation.z =
+        jolt >= 0 ? Math.sin(jolt * 18) * 0.25 * (1 - jolt) : 0;
+    g.position.y = TOKEN_Y + bounce + jy;
+    const dark = fx?.dark.get(hex.id) ?? 0;
+    shade.opacity = 0.55 * dark;
+    shade.depthTest = !!fx?.depth;
+    if (shadeMesh.current) shadeMesh.current.visible = dark > 0.01;
     glow.emissiveIntensity = lit ? (on ? 1.6 * (1 - k) + 0.5 : 0.5) : 0;
     if (body.current) body.current.material = lit ? glow : kit.items.top;
     const p = sparks.current;
@@ -155,23 +185,34 @@ function Token({
         dispose={null}
       />
       <group ref={group}>
-        <group rotation={[-0.38, 0, 0]}>
-          <mesh
-            ref={body}
-            geometry={kit.items.disc}
-            material={kit.items.top}
-            rotation={[Math.PI / 2, 0, 0]}
-            renderOrder={30}
-            castShadow
-            dispose={null}
-          />
-          <mesh
-            geometry={kit.items.face}
-            material={face}
-            position={[0, 0, 0.026]}
-            renderOrder={31}
-            dispose={null}
-          />
+        <group ref={tilt}>
+          <group rotation={[-0.38, 0, 0]}>
+            <mesh
+              ref={body}
+              geometry={kit.items.disc}
+              material={kit.items.top}
+              rotation={[Math.PI / 2, 0, 0]}
+              renderOrder={30}
+              castShadow
+              dispose={null}
+            />
+            <mesh
+              geometry={kit.items.face}
+              material={face}
+              position={[0, 0, 0.026]}
+              renderOrder={31}
+              dispose={null}
+            />
+            <mesh
+              ref={shadeMesh}
+              geometry={kit.items.face}
+              material={shade}
+              position={[0, 0, 0.028]}
+              renderOrder={32}
+              visible={false}
+              dispose={null}
+            />
+          </group>
         </group>
         <points
           ref={sparks}
@@ -202,19 +243,25 @@ type TokenKit = Bag<{
 
 /**
  * Thẻ số: đĩa gỗ dựng hơi nghiêng giữa ô, luôn quay về camera. Ô ra đúng số: đĩa nảy, sáng vàng,
- * bắn hạt. Ô có Kẻ cướp: thẻ bị che (không hiện).
+ * bắn hạt. Ô có Kẻ cướp: thẻ tối đi (có `fx`) hoặc ẩn hẳn.
  */
 export default function NumberTokens({
   hexes,
   robberHex,
   litNumber,
   hidden = false,
+  fx,
 }: {
   hexes: CatanHex[];
   robberHex: string;
   litNumber: number | null;
   /** Ẩn dần (camera đang cận cảnh cảng: thẻ số vẽ đè mọi thứ, che khung hình). */
   hidden?: boolean;
+  /**
+   * Kẻ cướp (bàn 3D): thẻ ô bị chặn vẫn hiện nhưng tối đi, bật lên khi Cướp đáp; đang quay phim thì
+   * chỉ hiện thẻ ô liên quan và bị che theo độ sâu. Không có: ẩn hẳn thẻ ô có Kẻ cướp.
+   */
+  fx?: TokenFx;
 }) {
   const kit: TokenKit = useDisposable(
     () =>
@@ -268,10 +315,20 @@ export default function NumberTokens({
     };
   }, [numbers]);
 
+  // Đang quay phim Kẻ cướp: thẻ bị che theo độ sâu (bình thường vẽ đè mọi thứ để luôn đọc được).
+  useFrame(() => {
+    const depth = !!fx?.depth;
+    if (kit.items.top.depthTest === depth) return;
+    kit.items.top.depthTest = depth;
+    faces.map.forEach((m) => {
+      m.depthTest = depth;
+    });
+  });
+
   return (
     <>
       {hexes.map((hex) => {
-        if (hex.number === null || hex.id === robberHex) return null;
+        if (hex.number === null || (!fx && hex.id === robberHex)) return null;
         const face = faces.map.get(hex.number);
         if (!face) return null;
         return (
@@ -282,6 +339,7 @@ export default function NumberTokens({
             kit={kit}
             lit={litNumber === hex.number}
             hidden={hidden}
+            fx={fx}
           />
         );
       })}

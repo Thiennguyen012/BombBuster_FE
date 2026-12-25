@@ -20,6 +20,7 @@ import {
   type Placement,
   type TileProps,
   dense,
+  impactScare,
   mergeColored,
   placementMatrix,
   scatter,
@@ -339,14 +340,27 @@ export default function PastureTile({ hexes, seed, field }: TileProps) {
           cx + m.ox * c - m.oz * s + Math.sin(t * 0.31 + m.phase) * 0.012;
         const wz =
           cz + m.ox * s + m.oz * c + Math.cos(t * 0.27 + m.phase) * 0.012;
-        const x = fl.hex.x + wx;
-        const z = fl.hex.y + wz;
-        const grazing = !walking && Math.sin(t * 0.8 + m.phase * 3) > -0.3;
-        const turn = walking ? 0 : Math.sin(t * 0.17 + m.phase) * 0.9;
-        const bob = walking ? Math.abs(Math.sin(t * 9 + m.phase)) * 0.008 : 0;
+        let x = fl.hex.x + wx;
+        let z = fl.hex.y + wz;
+        let grazing = !walking && Math.sin(t * 0.8 + m.phase * 3) > -0.3;
+        let turn = walking ? 0 : Math.sin(t * 0.17 + m.phase) * 0.9;
+        let bob = walking ? Math.abs(Math.sin(t * 9 + m.phase)) * 0.008 : 0;
+        let ry = -(heading + turn);
+        // Kẻ cướp đáp gần: giật nảy rồi bỏ chạy ra xa điểm đáp.
+        const scare = impactScare(x, z, t);
+        if (scare) {
+          x += scare.dx;
+          z += scare.dz;
+          bob += scare.hop;
+          if (scare.run) {
+            grazing = false;
+            turn = 0;
+            ry = -Math.atan2(scare.dz, scare.dx);
+          }
+        }
         out.push({
           p: [x, field.y(fl.hex, x, z) + bob, z],
-          ry: -(heading + turn),
+          ry,
           rz: grazing ? -0.3 : 0,
           s: m.s,
         });

@@ -23,6 +23,12 @@ import {
   cinePose,
   seg,
 } from "../../../../../lib/games/catan/3d/cinematic";
+import {
+  type RobberDirector,
+  ROB_T,
+  type RobberShot,
+  robberShot,
+} from "../../../../../lib/games/catan/3d/robberCinematic";
 import { siteOf } from "../cinematic/stage";
 import {
   easeInOutCubic,
@@ -88,6 +94,8 @@ const orbit = (target: Vector3, dist: number, elev: number, azim = 0) =>
  * `cine`: phim xây dựng. Phim giành camera thì lưu góc đang xem, khoá điều khiển, bay vòng cung tới
  * công trường, đẩy vào trong đoạn xây rồi về đúng góc cũ; phim nối tiếp lướt thẳng sang chỗ mới;
  * bỏ qua thì về góc cũ tức thì.
+ * `robber`: phim dời Kẻ cướp (ưu tiên hơn phim xây dựng). Lưu góc + FOV đang xem, khoá điều khiển,
+ * đi theo góc máy của phim (trung cảnh, bay theo, cắt sang góc thấp, rung), cuối phim về đúng góc cũ.
  */
 export default function CameraRig({
   geo,
@@ -100,6 +108,7 @@ export default function CameraRig({
   reduced = false,
   fade,
   cine = null,
+  robber = null,
 }: {
   geo: BoardGeometry;
   focus: FocusRect | null;
@@ -111,6 +120,7 @@ export default function CameraRig({
   reduced?: boolean;
   fade?: React.RefObject<HTMLDivElement | null>;
   cine?: CineDirector | null;
+  robber?: RobberDirector | null;
 }) {
   const camera = useThree((s) => s.camera) as PerspectiveCamera;
   const size = useThree((s) => s.size);
@@ -127,6 +137,25 @@ export default function CameraRig({
   const baseOffset = useRef({ x: 0, y: 0 });
   const rig = useRef<PortRig>(newRig());
   const cineCam = useRef<CineCam>(newCineCam());
+  const robCam = useRef<RobCam>(newRobCam());
+
+  /** Hết phim dời Kẻ cướp (hoặc bỏ qua): về đúng góc và FOV đã lưu, trả quyền cho OrbitControls. */
+  const endRobber = useCallback(
+    (c: OrbitControlsImpl) => {
+      const rc = robCam.current;
+      if (!rc.on) return;
+      rc.on = false;
+      camera.position.set(...rc.saved.pos);
+      c.target.set(...rc.saved.look);
+      camera.fov = rc.saved.fov;
+      camera.near = rc.near;
+      camera.updateProjectionMatrix();
+      c.minPolarAngle = rc.minPolar;
+      c.enabled = true;
+      c.update();
+    },
+    [camera],
+  );
 
   /** Kết thúc phim: về đúng góc đã lưu, trả quyền cho OrbitControls. */
   const endCine = useCallback(
@@ -178,7 +207,11 @@ export default function CameraRig({
     const first = placed.current === null;
     placed.current = key;
     // Đang ở cảng / đang chiếu phim: rig giữ camera, khi về sẽ trả đúng góc cũ.
-    if (!first && (rig.current.mode !== "idle" || cineCam.current.on)) return;
+    if (
+      !first &&
+      (rig.current.mode !== "idle" || cineCam.current.on || robCam.current.on)
+    )
+      return;
     if (first) {
       camera.position.copy(home.pos);
       controls.current?.target.copy(home.target);
@@ -224,6 +257,7 @@ export default function CameraRig({
       pos: camera.position.toArray(),
       target: controls.current?.target.toArray() ?? null,
       enabled: controls.current?.enabled ?? null,
+      fov: camera.fov,
     });
     w.__ct3dCam = (t, p) => {
       if (controls.current) controls.current.minPolarAngle = 0;
@@ -275,6 +309,10 @@ export default function CameraRig({
     const c = controls.current;
     if (!c || rig.current.mode !== "idle") return;
     // Bấm nút camera giữa phim: bỏ qua phim, về góc cũ rồi làm theo lệnh.
+    if (robCam.current.on) {
+      robber?.skip();
+      endRobber(c);
+    }
     if (cineCam.current.on) {
       cine?.skip();
       endCine(c);
@@ -292,7 +330,7 @@ export default function CameraRig({
     }
     returnAt.current = null;
     invalidate();
-  }, [command, home, dist, invalidate, cine, endCine]);
+  }, [command, home, dist, invalidate, cine, endCine, robber, endRobber]);
 
   // Lướt tới chỗ người khác vừa hành động, giữ góc nhìn hiện tại, rồi quay lại sau ~2,4 giây.
   const lastGlide = useRef<string | null>(glideTo?.key ?? null);
@@ -301,7 +339,13 @@ export default function CameraRig({
     lastGlide.current = glideTo.key;
     if (!autoCamera || zoomTo || rig.current.mode !== "idle") return;
     // Công trình này có phim (camera bay tới hoặc mũi tên chỉ tới): không lướt nữa.
-    if (cine?.has(Number(glideTo.key)) || cineCam.current.on) return;
+    if (
+      cine?.has(Number(glideTo.key)) ||
+      robber?.has(Number(glideTo.key)) ||
+      cineCam.current.on ||
+      robCam.current.on
+    )
+      return;
     const c = controls.current;
     if (!c) return;
     const p = new Vector3(...glideTo.point);
@@ -312,7 +356,7 @@ export default function CameraRig({
     goal.current = { target, pos: target.clone().add(offset) };
     returnAt.current = performance.now() + 2400;
     invalidate();
-  }, [glideTo, autoCamera, zoomTo, home, camera, invalidate, cine]);
+  }, [glideTo, autoCamera, zoomTo, home, camera, invalidate, cine, robber]);
 
   // Chạm lần 1 trên điện thoại: phóng tới chỗ chọn; bỏ chọn thì trở về.
   const zoomKey = zoomTo ? zoomTo.join(",") : "";
@@ -345,6 +389,10 @@ export default function CameraRig({
     if (!c) return;
     if (port) {
       // Mở cảng giữa phim: bỏ qua phim, lưu góc nhìn gốc (trước phim) cho cảng.
+      if (robCam.current.on) {
+        robber?.skip();
+        endRobber(c);
+      }
       if (cineCam.current.on) {
         cine?.skip();
         endCine(c);
@@ -478,11 +526,68 @@ export default function CameraRig({
     return false;
   };
 
+  /**
+   * Phim dời Kẻ cướp giành camera (mỗi khung, sau khi cảnh đã chạy đồng hồ và lập kế hoạch góc
+   * máy). Trả về true khi camera đang do phim điều khiển.
+   */
+  const runRobber = (
+    c: OrbitControlsImpl,
+    director: RobberDirector,
+    size: { width: number; height: number },
+  ): boolean => {
+    const f = director.current;
+    const rc = robCam.current;
+    const plan = director.plan;
+    const env = director.env;
+    if (f && f.live && f.job.camera && plan && env) {
+      if (!rc.on) {
+        // Phim xây dựng đang giữ camera: trả về góc gốc trước rồi mới lưu.
+        if (cineCam.current.on) endCine(c);
+        rc.on = true;
+        rc.saved.pos = camera.position.toArray();
+        rc.saved.look = c.target.toArray();
+        rc.saved.fov = camera.fov;
+        rc.near = camera.near;
+        rc.minPolar = c.minPolarAngle;
+        c.enabled = false;
+        goal.current = null;
+        returnAt.current = null;
+        if (panMode.current) {
+          panMode.current = false;
+          setDragMode(c, false, canvas);
+        }
+        applyOffset(camera, baseOffset.current, 0, size);
+      }
+      const shot = robberShot(
+        f.t,
+        plan,
+        rc.saved,
+        director.root,
+        director.rootGround,
+        env,
+        rc.shot,
+      );
+      camera.position.set(...shot.pos);
+      // Góc thấp sát cỏ: đẩy mặt cắt gần ra một chút để ngọn cỏ sát ống kính không phủ kín khung.
+      const near = f.t < ROB_T.back ? Math.max(rc.near, ROB_NEAR) : rc.near;
+      if (Math.abs(camera.fov - shot.fov) > 1e-3 || camera.near !== near) {
+        camera.fov = shot.fov;
+        camera.near = near;
+        camera.updateProjectionMatrix();
+      }
+      camera.lookAt(shot.look[0], shot.look[1], shot.look[2]);
+      return true;
+    }
+    if (rc.on) endRobber(c);
+    return false;
+  };
+
   useFrame((state, dt) => {
     const c = controls.current;
     if (!c) return;
     const r = rig.current;
     cine?.setCameraLocked(r.mode !== "idle");
+    robber?.setCameraLocked(r.mode !== "idle");
     if (r.mode !== "idle") {
       const now = performance.now();
       if (r.mode === "flying") {
@@ -543,6 +648,10 @@ export default function CameraRig({
       camera.position.copy(r.pos);
       camera.lookAt(r.look);
       applyOffset(camera, baseOffset.current, r.m, state.size);
+      state.invalidate();
+      return;
+    }
+    if (robber && runRobber(c, robber, state.size)) {
       state.invalidate();
       return;
     }
@@ -657,6 +766,28 @@ function newCineCam(): CineCam {
     fromLook: new Vector3(),
     tmp: new Vector3(),
     saved: { pos: new Vector3(), target: new Vector3(), minPolar: 0 },
+  };
+}
+
+/** Camera của phim dời Kẻ cướp: góc + FOV lưu lúc bắt đầu (về đúng chỗ này khi hết). */
+type RobCam = {
+  on: boolean;
+  saved: RobberShot;
+  near: number;
+  minPolar: number;
+  shot: RobberShot;
+};
+
+/** Mặt cắt gần trong lúc cận cảnh phim dời Kẻ cướp. */
+const ROB_NEAR = 0.2;
+
+function newRobCam(): RobCam {
+  return {
+    on: false,
+    saved: { pos: [0, 0, 0], look: [0, 0, 0], fov: FOV },
+    near: 0.1,
+    minPolar: 0,
+    shot: { pos: [0, 0, 0], look: [0, 0, 0], fov: FOV },
   };
 }
 

@@ -737,6 +737,20 @@ export class TerrainField {
     return TILE_TOP + this.height(hex, x - hex.x, z - hex.y);
   }
 
+  /**
+   * Độ cao vật cản tại (x, z) trên ô `hex`: mặt đất, cộng khối núi dựng trong MountainsTile (ước theo
+   * sống núi đầy đủ). Dùng cho camera (không chui vào núi, tia nhìn không bị che).
+   */
+  peak(hex: Pick<CatanHex, "id" | "x" | "y">, x: number, z: number): number {
+    const f = this.feature(hex);
+    const dx = x - hex.x;
+    const dz = z - hex.y;
+    let h = terrainHeight(f, dx, dz);
+    for (const rg of f.ranges)
+      h = Math.max(h, rangeHeight(rg, f.noiseSeed, dx, dz));
+    return TILE_TOP + h;
+  }
+
   private buildRivers(hexes: readonly Hex[]) {
     const forest = hexes.filter((h) => h.terrain === "FOREST");
     const at = (x: number, z: number) =>

@@ -1,5 +1,6 @@
 import { useCallback, useSyncExternalStore } from "react";
 import { CINE_PREF_LABEL, type CinePref } from "./cinematic";
+import { ROBBER_PREF_LABEL, type RobberPref } from "./robberCinematic";
 
 /** Cài đặt chế độ xem bàn Catan (2D / 3D) và đồ hoạ 3D, lưu trong localStorage. */
 
@@ -17,6 +18,8 @@ export type View3DSettings = {
   clarity: boolean;
   /** Phim xây dựng: mọi công trình / chỉ của mình / tắt (dùng hiệu ứng rơi nhanh). */
   cinematic: CinePref;
+  /** Phim dời Kẻ cướp: luôn bật / chỉ khi mình bị ảnh hưởng / tắt (nhảy ngắn). */
+  robberFilm: RobberPref;
 };
 
 export const DEFAULT_SETTINGS: View3DSettings = {
@@ -26,6 +29,7 @@ export const DEFAULT_SETTINGS: View3DSettings = {
   autoCamera: true,
   clarity: false,
   cinematic: "mine",
+  robberFilm: "all",
 };
 
 export type QualityTier = {
@@ -126,6 +130,10 @@ function parse(raw: string | null): View3DSettings {
         data.cinematic && data.cinematic in CINE_PREF_LABEL
           ? data.cinematic
           : DEFAULT_SETTINGS.cinematic,
+      robberFilm:
+        data.robberFilm && data.robberFilm in ROBBER_PREF_LABEL
+          ? data.robberFilm
+          : DEFAULT_SETTINGS.robberFilm,
     };
   } catch {
     return DEFAULT_SETTINGS;
