@@ -3,6 +3,8 @@ import ExplodingKittensBoard from "../../components/games/exploding-kittens/Expl
 import EkRoomPanel from "../../components/games/exploding-kittens/EkRoomPanel";
 import CatanBoard from "../../components/games/catan/CatanBoard";
 import CatanRoomPanel from "../../components/games/catan/CatanRoomPanel";
+import SideEffectBoard from "../../components/games/side-effect/SideEffectBoard";
+import SeRoomPanel from "../../components/games/side-effect/SeRoomPanel";
 import { playerLimits } from "./catalog";
 
 /**
@@ -53,6 +55,15 @@ export const GAMES: GameModule[] = [
       options.ruleset === "EXT_5_6" || options.autoExpand !== false ? 6 : 4,
     Board: CatanBoard,
     RoomPanel: CatanRoomPanel,
+  },
+  {
+    slug: "side-effect",
+    title: "Phòng Khám Loạn",
+    tagline: "Chữa khỏi hết bệnh trước — nhưng thuốc nào cũng có tác dụng phụ",
+    emoji: "💊",
+    ...playerLimits("side-effect"),
+    Board: SideEffectBoard,
+    RoomPanel: SeRoomPanel,
   },
 ];
 

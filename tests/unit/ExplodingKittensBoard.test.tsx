@@ -1034,6 +1034,7 @@ describe("Exploding Kittens room panel and registry", () => {
       "bombbusters",
       "exploding-kittens",
       "catan",
+      "side-effect",
     ]);
     expect(getGame("exploding-kittens").Board).toBeDefined();
     expect(getGame("unknown").slug).toBe("bombbusters");

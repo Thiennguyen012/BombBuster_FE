@@ -17,6 +17,7 @@ import RecoveryLoading from "../RecoveryLoading";
 import { savedGameType } from "../../lib/savedSessions";
 import EkRules from "../games/exploding-kittens/EkRules";
 import CatanRules from "../games/catan/CatanRules";
+import SeRules from "../games/side-effect/SeRules";
 import "./home.css";
 
 const CODE_LENGTH = 6;
@@ -57,6 +58,11 @@ const RULES: Record<string, () => React.ReactElement> = {
       <CatanRules />
     </div>
   ),
+  "side-effect": () => (
+    <div className="home-rules">
+      <SeRules />
+    </div>
+  ),
 };
 
 /** Ảnh bìa vẽ bằng CSS cho từng game. */
@@ -69,6 +75,12 @@ function Banner({ game }: { game: GameInfo }) {
           <span className="is-forest" />
           <span className="is-fields" />
           <span className="is-house" />
+        </div>
+      ) : game.path === "phong-kham-loan" ? (
+        <div className="home-banner-pills">
+          <span className="is-card">Rx</span>
+          <span className="is-pill" />
+          <span className="is-pill is-b" />
         </div>
       ) : game.path === "bomb-buster" ? (
         <div className="home-banner-wires">

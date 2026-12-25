@@ -395,6 +395,54 @@
 .home-banner-catan strong {
   color: #ffe6a3;
 }
+.home-banner-phong-kham-loan {
+  background: #0f5c56;
+}
+.home-banner-phong-kham-loan strong {
+  color: #ccfbf1;
+}
+.home-banner-pills {
+  position: absolute;
+  top: 12px;
+  right: 22px;
+  width: 120px;
+  height: 96px;
+}
+.home-banner-pills span {
+  position: absolute;
+}
+.home-banner-pills .is-card {
+  left: 8px;
+  top: 4px;
+  display: grid;
+  width: 52px;
+  height: 72px;
+  place-items: center;
+  border: 2px solid #042f2e;
+  border-radius: 7px;
+  background: #fbfaf5;
+  color: #0f766e;
+  font-size: 22px;
+  font-style: italic;
+  font-weight: 800;
+  transform: rotate(-10deg);
+}
+.home-banner-pills .is-pill {
+  right: 6px;
+  top: 18px;
+  width: 56px;
+  height: 22px;
+  border: 2px solid #042f2e;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #f87171 50%, #fbfaf5 50%);
+  transform: rotate(-28deg);
+}
+.home-banner-pills .is-pill.is-b {
+  top: 56px;
+  right: 18px;
+  background: linear-gradient(90deg, #facc15 50%, #fbfaf5 50%);
+  transform: rotate(18deg);
+}
 .home-banner-island {
   position: absolute;
   top: 12px;

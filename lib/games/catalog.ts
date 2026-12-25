@@ -82,6 +82,21 @@ export const CATALOG: GameInfo[] = [
     isNew: true,
     keywords: ["catan", "khai hoang", "đảo", "xây làng", "giao thương"],
   },
+  {
+    slug: "side-effect",
+    path: "phong-kham-loan",
+    name: "Phòng Khám Loạn",
+    englishName: "Clinic Chaos",
+    banner: "PHÒNG KHÁM LOẠN",
+    description:
+      "Chữa hết bệnh của mình trước mọi người. Thuốc nào cũng có tác dụng phụ, và bạn bè sẵn sàng lây bệnh cho bạn.",
+    categories: ["versus", "cards"],
+    minPlayers: 2,
+    maxPlayers: 8,
+    tags: ["Đối kháng", "~20 phút"],
+    isNew: true,
+    keywords: ["tác dụng phụ", "thuốc", "bệnh", "phòng khám"],
+  },
 ];
 
 /** Nhãn số người, vd "2–5 người". */

@@ -24,11 +24,16 @@ describe("HomePage", () => {
 
   it("lists games with links to their own pages", () => {
     render(<HomePage />);
-    expect(screen.getByText("3 game sẵn có")).toBeInTheDocument();
+    expect(screen.getByText("4 game sẵn có")).toBeInTheDocument();
     const links = screen
       .getAllByRole("link", { name: "Tạo phòng" })
       .map((link) => link.getAttribute("href"));
-    expect(links).toEqual(["/bomb-buster", "/exploding-kitten", "/catan"]);
+    expect(links).toEqual([
+      "/bomb-buster",
+      "/exploding-kitten",
+      "/catan",
+      "/phong-kham-loan",
+    ]);
   });
 
   it("searches without accents and filters by category", () => {
