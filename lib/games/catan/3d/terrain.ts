@@ -3,19 +3,19 @@ import { between, hashString, mulberry32 } from "./rng";
 import { TILE_TOP, sideNormal } from "./toWorld";
 
 /**
- * Địa hình nổi khối của từng ô: hàm độ cao h(dx, dz) theo toạ độ cục bộ (tâm ô = 0), cố định theo
- * seed của ván + id ô nên mọi máy thấy cùng một mặt đất. Mép ô và vùng tâm (thẻ số, Kẻ cướp) bị ép
- * về 0 để các ô nối liền nhau, đường / nhà / thẻ số vẫn nằm đúng độ cao TILE_TOP.
+ * Äá»‹a hÃ¬nh ná»•i khá»‘i cá»§a tá»«ng Ã´: hÃ m Ä‘á»™ cao h(dx, dz) theo toáº¡ Ä‘á»™ cá»¥c bá»™ (tÃ¢m Ã´ = 0), cá»‘ Ä‘á»‹nh theo
+ * seed cá»§a vÃ¡n + id Ã´ nÃªn má»i mÃ¡y tháº¥y cÃ¹ng má»™t máº·t Ä‘áº¥t. MÃ©p Ã´ vÃ  vÃ¹ng tÃ¢m (tháº» sá»‘, Káº» cÆ°á»›p) bá»‹ Ã©p
+ * vá» 0 Ä‘á»ƒ cÃ¡c Ã´ ná»‘i liá»n nhau, Ä‘Æ°á»ng / nhÃ  / tháº» sá»‘ váº«n náº±m Ä‘Ãºng Ä‘á»™ cao TILE_TOP.
  */
 
-/** Từ khoảng cách này (tính tới cạnh, bán kính trong) địa hình bắt đầu hạ về 0. */
+/** Tá»« khoáº£ng cÃ¡ch nÃ y (tÃ­nh tá»›i cáº¡nh, bÃ¡n kÃ­nh trong) Ä‘á»‹a hÃ¬nh báº¯t Ä‘áº§u háº¡ vá» 0. */
 export const EDGE_FLAT_START = 0.54;
-/** Tới đây (sát mép mặt ô, bán kính trong ≈ 0.81) độ cao đã bằng 0. */
+/** Tá»›i Ä‘Ã¢y (sÃ¡t mÃ©p máº·t Ã´, bÃ¡n kÃ­nh trong â‰ˆ 0.81) Ä‘á»™ cao Ä‘Ã£ báº±ng 0. */
 export const EDGE_FLAT_END = 0.78;
-/** Vùng tâm phẳng cho chân thẻ số và Kẻ cướp. */
+/** VÃ¹ng tÃ¢m pháº³ng cho chÃ¢n tháº» sá»‘ vÃ  Káº» cÆ°á»›p. */
 export const CENTER_FLAT = 0.13;
 const CENTER_FLAT_END = 0.27;
-/** Hố mỏ không được sâu quá mặt nền cát bên dưới. */
+/** Há»‘ má» khÃ´ng Ä‘Æ°á»£c sÃ¢u quÃ¡ máº·t ná»n cÃ¡t bÃªn dÆ°á»›i. */
 export const MAX_DEPTH = 0.085;
 
 export type Bump = { x: number; z: number; r: number; h: number };
@@ -23,29 +23,29 @@ export type Bump = { x: number; z: number; r: number; h: number };
 export type HexFeatures = {
   terrain: Terrain;
   noiseSeed: number;
-  /** Đỉnh núi (MOUNTAINS): vị trí chân núi, bán kính chân, độ cao mô hình đỉnh. */
+  /** Äá»‰nh nÃºi (MOUNTAINS): vá»‹ trÃ­ chÃ¢n nÃºi, bÃ¡n kÃ­nh chÃ¢n, Ä‘á»™ cao mÃ´ hÃ¬nh Ä‘á»‰nh. */
   peaks: Bump[];
-  /** Gò đất nhô lên (đồi cỏ, đồi đất đỏ, chân núi). */
+  /** GÃ² Ä‘áº¥t nhÃ´ lÃªn (Ä‘á»“i cá», Ä‘á»“i Ä‘áº¥t Ä‘á», chÃ¢n nÃºi). */
   mounds: Bump[];
-  /** Mỏ lộ thiên bậc thang (HILLS). */
+  /** Má» lá»™ thiÃªn báº­c thang (HILLS). */
   pit: Bump | null;
-  /** Hướng gió cát / luống lúa (radian). */
+  /** HÆ°á»›ng giÃ³ cÃ¡t / luá»‘ng lÃºa (radian). */
   dir: number;
-  /** Độ cao tối đa dự kiến, để tô màu theo độ cao. */
+  /** Äá»™ cao tá»‘i Ä‘a dá»± kiáº¿n, Ä‘á»ƒ tÃ´ mÃ u theo Ä‘á»™ cao. */
   amp: number;
-  /** Lòng sông (toạ độ cục bộ), mỗi nhánh đi từ thượng nguồn xuống hạ nguồn. */
+  /** LÃ²ng sÃ´ng (toáº¡ Ä‘á»™ cá»¥c bá»™), má»—i nhÃ¡nh Ä‘i tá»« thÆ°á»£ng nguá»“n xuá»‘ng háº¡ nguá»“n. */
   river: [number, number][][];
-  /** Hồ nhỏ / mạch nước nơi sông bắt nguồn hoặc kết thúc. */
+  /** Há»“ nhá» / máº¡ch nÆ°á»›c nÆ¡i sÃ´ng báº¯t nguá»“n hoáº·c káº¿t thÃºc. */
   ponds: Bump[];
-  /** Lối mòn (cục bộ) từ mép ô vào gần tâm. */
+  /** Lá»‘i mÃ²n (cá»¥c bá»™) tá»« mÃ©p Ã´ vÃ o gáº§n tÃ¢m. */
   trail: [number, number][];
-  /** Dãy núi (MOUNTAINS): sống núi chạy theo đường gấp khúc, các đỉnh đặt dọc theo chiều dài. */
+  /** DÃ£y nÃºi (MOUNTAINS): sá»‘ng nÃºi cháº¡y theo Ä‘Æ°á»ng gáº¥p khÃºc, cÃ¡c Ä‘á»‰nh Ä‘áº·t dá»c theo chiá»u dÃ i. */
   ranges: MountainRange[];
-  /** Hình khối vùng mỏ đất đỏ (HILLS): mesa, hố khai thác, khe xói, hốc cửa hầm. */
+  /** HÃ¬nh khá»‘i vÃ¹ng má» Ä‘áº¥t Ä‘á» (HILLS): mesa, há»‘ khai thÃ¡c, khe xÃ³i, há»‘c cá»­a háº§m. */
   hills: HillsShape | null;
 };
 
-/** Khối cao nguyên đỉnh bằng: elip méo (bán trục rx, rz, xoay rot), cao h, có / không có thềm chân. */
+/** Khá»‘i cao nguyÃªn Ä‘á»‰nh báº±ng: elip mÃ©o (bÃ¡n trá»¥c rx, rz, xoay rot), cao h, cÃ³ / khÃ´ng cÃ³ thá»m chÃ¢n. */
 export type HillsMesa = {
   x: number;
   z: number;
@@ -58,15 +58,15 @@ export type HillsMesa = {
 };
 export type HillsShape = {
   mesas: HillsMesa[];
-  /** Hố khai thác lõm: tâm, bán kính, độ sâu, góc bắt đầu đường dốc xoắn (phía cửa hầm). */
+  /** Há»‘ khai thÃ¡c lÃµm: tÃ¢m, bÃ¡n kÃ­nh, Ä‘á»™ sÃ¢u, gÃ³c báº¯t Ä‘áº§u Ä‘Æ°á»ng dá»‘c xoáº¯n (phÃ­a cá»­a háº§m). */
   pit: { x: number; z: number; r: number; depth: number; a0: number };
-  /** Khe xói chạy từ chân mesa ra ngoài. */
+  /** Khe xÃ³i cháº¡y tá»« chÃ¢n mesa ra ngoÃ i. */
   gullies: { pts: [number, number][]; depth: number }[];
-  /** Cửa hầm: điểm trên chân vách mesa (mặt quay về +z, phía camera mặc định). */
+  /** Cá»­a háº§m: Ä‘iá»ƒm trÃªn chÃ¢n vÃ¡ch mesa (máº·t quay vá» +z, phÃ­a camera máº·c Ä‘á»‹nh). */
   niche: { x: number; z: number };
 };
 
-/** Thông số địa hình đất đỏ (đơn vị = cạnh ô). */
+/** ThÃ´ng sá»‘ Ä‘á»‹a hÃ¬nh Ä‘áº¥t Ä‘á» (Ä‘Æ¡n vá»‹ = cáº¡nh Ã´). */
 export const HILLS_STEP = 0.09;
 export const HILLS_PIT_DEPTH = 0.18;
 const HILLS_EDGE = [0.66, 0.79] as const;
@@ -74,11 +74,11 @@ const HILLS_CENTER = [0.25, 0.31] as const;
 
 export type MountainRange = {
   pts: [number, number][];
-  /** Đỉnh: vị trí t ∈ [0, 1] dọc sống núi, độ cao. */
+  /** Äá»‰nh: vá»‹ trÃ­ t âˆˆ [0, 1] dá»c sá»‘ng nÃºi, Ä‘á»™ cao. */
   summits: { t: number; h: number }[];
-  /** Độ cao yên ngựa giữa các đỉnh. */
+  /** Äá»™ cao yÃªn ngá»±a giá»¯a cÃ¡c Ä‘á»‰nh. */
   saddle: number;
-  /** Nửa bề rộng chân dãy. */
+  /** Ná»­a bá» rá»™ng chÃ¢n dÃ£y. */
   w: number;
 };
 
@@ -89,7 +89,7 @@ export const smoothstep = (a: number, b: number, x: number) => {
   return t * t * (3 - 2 * t);
 };
 
-/** Khoảng cách "lục giác" tới tâm: hình chiếu lớn nhất lên pháp tuyến các cạnh (= bán kính trong). */
+/** Khoáº£ng cÃ¡ch "lá»¥c giÃ¡c" tá»›i tÃ¢m: hÃ¬nh chiáº¿u lá»›n nháº¥t lÃªn phÃ¡p tuyáº¿n cÃ¡c cáº¡nh (= bÃ¡n kÃ­nh trong). */
 export function hexInner(dx: number, dz: number): number {
   let m = -Infinity;
   for (let i = 0; i < 6; i++) {
@@ -106,7 +106,7 @@ function lattice(seed: number, ix: number, iz: number): number {
   return ((h >>> 0) / 4294967296) * 2 - 1;
 }
 
-/** Nhiễu giá trị 2D có seed, khoảng [-1, 1]. */
+/** Nhiá»…u giÃ¡ trá»‹ 2D cÃ³ seed, khoáº£ng [-1, 1]. */
 export function valueNoise(seed: number, x: number, z: number): number {
   const ix = Math.floor(x);
   const iz = Math.floor(z);
@@ -145,7 +145,7 @@ const polar = (rng: () => number, r0: number, r1: number, a: number) => {
   return { x: Math.cos(a) * r, z: Math.sin(a) * r };
 };
 
-/** Đặc điểm địa hình của ô (đỉnh núi, gò, hố mỏ, hướng gió…), cố định theo seed + id. */
+/** Äáº·c Ä‘iá»ƒm Ä‘á»‹a hÃ¬nh cá»§a Ã´ (Ä‘á»‰nh nÃºi, gÃ², há»‘ má», hÆ°á»›ng giÃ³â€¦), cá»‘ Ä‘á»‹nh theo seed + id. */
 export function hexFeatures(
   seed: number,
   hex: Pick<CatanHex, "id" | "terrain">,
@@ -168,7 +168,7 @@ export function hexFeatures(
   const start = rng() * Math.PI * 2;
   switch (hex.terrain) {
     case "MOUNTAINS": {
-      // Dãy chính: cung cong quanh tâm (chừa thung lũng giữa cho thẻ số), 3–4 đỉnh nối bằng yên ngựa.
+      // DÃ£y chÃ­nh: cung cong quanh tÃ¢m (chá»«a thung lÅ©ng giá»¯a cho tháº» sá»‘), 3â€“4 Ä‘á»‰nh ná»‘i báº±ng yÃªn ngá»±a.
       const span = between(rng, 3.4, 4.2);
       const main: [number, number][] = [];
       for (let i = 0; i <= 16; i++) {
@@ -189,7 +189,7 @@ export function hexFeatures(
         saddle: between(rng, 0.18, 0.24),
         w: 0.27,
       });
-      // Dãy phụ thấp hơn ở khoảng trống còn lại của cung.
+      // DÃ£y phá»¥ tháº¥p hÆ¡n á»Ÿ khoáº£ng trá»‘ng cÃ²n láº¡i cá»§a cung.
       const gapMid = start + span + (Math.PI * 2 - span) / 2;
       const side: [number, number][] = [];
       for (let i = 0; i <= 8; i++) {
@@ -204,7 +204,7 @@ export function hexFeatures(
         saddle: 0.14,
         w: 0.2,
       });
-      // "Đỉnh" (để đặt mỏm đá, mây, cửa mỏ): vị trí các đỉnh trên sống núi, cao nhất trước.
+      // "Äá»‰nh" (Ä‘á»ƒ Ä‘áº·t má»m Ä‘Ã¡, mÃ¢y, cá»­a má»): vá»‹ trÃ­ cÃ¡c Ä‘á»‰nh trÃªn sá»‘ng nÃºi, cao nháº¥t trÆ°á»›c.
       for (const rg of f.ranges)
         for (const sm of rg.summits) {
           const [x, z] = pointAt(rg.pts, sm.t);
@@ -242,7 +242,7 @@ export function hexFeatures(
       f.amp = 0.11;
       break;
   }
-  // Lối mòn: từ giữa một cạnh vào gần tâm (núi: tới cửa mỏ ở chân đỉnh đầu tiên).
+  // Lá»‘i mÃ²n: tá»« giá»¯a má»™t cáº¡nh vÃ o gáº§n tÃ¢m (nÃºi: tá»›i cá»­a má» á»Ÿ chÃ¢n Ä‘á»‰nh Ä‘áº§u tiÃªn).
   const side = Math.floor(rng() * 6);
   const [nx, nz] = sideNormal(side);
   const from: [number, number] = [nx * 0.8, nz * 0.8];
@@ -265,10 +265,10 @@ export function hexFeatures(
   return f;
 }
 
-/** Bề rộng lối mòn. */
+/** Bá» rá»™ng lá»‘i mÃ²n. */
 export const TRAIL_W = 0.06;
 
-/** Độ cao thô (chưa ép phẳng mép / tâm). */
+/** Äá»™ cao thÃ´ (chÆ°a Ã©p pháº³ng mÃ©p / tÃ¢m). */
 function rawHeight(f: HexFeatures, dx: number, dz: number): number {
   const s = f.noiseSeed;
   switch (f.terrain) {
@@ -280,7 +280,7 @@ function rawHeight(f: HexFeatures, dx: number, dz: number): number {
       return h;
     }
     case "FIELDS": {
-      // Thoải nghiêng một chiều, gợn rất nhẹ.
+      // Thoáº£i nghiÃªng má»™t chiá»u, gá»£n ráº¥t nháº¹.
       const u = dx * Math.cos(f.dir) + dz * Math.sin(f.dir);
       return 0.022 + 0.018 * u + 0.01 * fbm(s, dx * 3, dz * 3);
     }
@@ -289,7 +289,7 @@ function rawHeight(f: HexFeatures, dx: number, dz: number): number {
     case "MOUNTAINS": {
       const ridge = 1 - Math.abs(fbm(s, dx * 3.4, dz * 3.4, 4));
       let h = 0.03 + 0.07 * ridge * ridge;
-      // Khối núi thật dựng trong MountainsTile; địa hình chỉ giữ sườn đá vụn thoải quanh chân vách.
+      // Khá»‘i nÃºi tháº­t dá»±ng trong MountainsTile; Ä‘á»‹a hÃ¬nh chá»‰ giá»¯ sÆ°á»n Ä‘Ã¡ vá»¥n thoáº£i quanh chÃ¢n vÃ¡ch.
       for (const rg of f.ranges)
         h = Math.max(h, rangeHeight(rg, s, dx, dz) * 0.4);
       return h;
@@ -304,7 +304,7 @@ function rawHeight(f: HexFeatures, dx: number, dz: number): number {
   }
 }
 
-/** Khoảng cách từ (x, z) tới đường gấp khúc. */
+/** Khoáº£ng cÃ¡ch tá»« (x, z) tá»›i Ä‘Æ°á»ng gáº¥p khÃºc. */
 export function polylineDistance(
   pts: readonly [number, number][],
   x: number,
@@ -323,11 +323,11 @@ export function polylineDistance(
   return best;
 }
 
-/** Bề rộng nửa lòng sông và độ sâu đáy sông (dưới TILE_TOP). */
+/** Bá» rá»™ng ná»­a lÃ²ng sÃ´ng vÃ  Ä‘á»™ sÃ¢u Ä‘Ã¡y sÃ´ng (dÆ°á»›i TILE_TOP). */
 export const RIVER_HALF = 0.045;
 export const RIVER_BED = -0.04;
 
-/** Khoảng cách tới sông / hồ gần nhất của ô (Infinity nếu ô không có sông). */
+/** Khoáº£ng cÃ¡ch tá»›i sÃ´ng / há»“ gáº§n nháº¥t cá»§a Ã´ (Infinity náº¿u Ã´ khÃ´ng cÃ³ sÃ´ng). */
 export function riverDistance(f: HexFeatures, dx: number, dz: number): number {
   let d = Infinity;
   for (const line of f.river) d = Math.min(d, polylineDistance(line, dx, dz));
@@ -339,7 +339,7 @@ export function riverDistance(f: HexFeatures, dx: number, dz: number): number {
   return d;
 }
 
-/** Điểm nằm ở vị trí t ∈ [0, 1] theo chiều dài đường gấp khúc. */
+/** Äiá»ƒm náº±m á»Ÿ vá»‹ trÃ­ t âˆˆ [0, 1] theo chiá»u dÃ i Ä‘Æ°á»ng gáº¥p khÃºc. */
 export function pointAt(
   pts: readonly [number, number][],
   t: number,
@@ -361,7 +361,7 @@ export function pointAt(
   return pts[0];
 }
 
-/** Điểm gần nhất trên đường gấp khúc: khoảng cách và vị trí t ∈ [0, 1] theo chiều dài. */
+/** Äiá»ƒm gáº§n nháº¥t trÃªn Ä‘Æ°á»ng gáº¥p khÃºc: khoáº£ng cÃ¡ch vÃ  vá»‹ trÃ­ t âˆˆ [0, 1] theo chiá»u dÃ i. */
 export function polylineNearest(
   pts: readonly [number, number][],
   x: number,
@@ -387,7 +387,7 @@ export function polylineNearest(
   return { d: best, t: bestAt / (acc || 1) };
 }
 
-/** Độ cao của một dãy núi: sống núi cao nhất ở các đỉnh, thấp ở yên ngựa, sườn lởm chởm. */
+/** Äá»™ cao cá»§a má»™t dÃ£y nÃºi: sá»‘ng nÃºi cao nháº¥t á»Ÿ cÃ¡c Ä‘á»‰nh, tháº¥p á»Ÿ yÃªn ngá»±a, sÆ°á»n lá»Ÿm chá»Ÿm. */
 function rangeHeight(
   rg: MountainRange,
   seed: number,
@@ -398,20 +398,20 @@ function rangeHeight(
   let crest = rg.saddle;
   for (const sm of rg.summits)
     crest = Math.max(crest, sm.h * Math.exp(-(((t - sm.t) / 0.13) ** 2)));
-  // Hai đầu dãy thấp dần.
+  // Hai Ä‘áº§u dÃ£y tháº¥p dáº§n.
   crest *= smoothstep(0, 0.14, t) * smoothstep(1, 0.86, t) * 0.7 + 0.3;
   const w = rg.w * (0.75 + 0.35 * crest);
   if (d >= w) return 0;
   const k = 1 - d / w;
-  // Sườn lồi gần chân, nhọn ở sống; nhiễu dạng ridged tạo rãnh dốc và vách đá.
+  // SÆ°á»n lá»“i gáº§n chÃ¢n, nhá»n á»Ÿ sá»‘ng; nhiá»…u dáº¡ng ridged táº¡o rÃ£nh dá»‘c vÃ  vÃ¡ch Ä‘Ã¡.
   const rough = 1 - Math.abs(fbm(seed + 911, dx * 7.5, dz * 7.5, 3));
   return crest * k ** 1.35 * (0.82 + 0.3 * rough);
 }
 
-/** Độ cao mặt đất so với TILE_TOP tại (dx, dz) cục bộ của ô; 0 ở mép và ở tâm. */
+/** Äá»™ cao máº·t Ä‘áº¥t so vá»›i TILE_TOP táº¡i (dx, dz) cá»¥c bá»™ cá»§a Ã´; 0 á»Ÿ mÃ©p vÃ  á»Ÿ tÃ¢m. */
 export function terrainHeight(f: HexFeatures, dx: number, dz: number): number {
   if (f.hills) {
-    // Đất đỏ: viền ép mềm trong dải [0.82R, R], tâm (r < 0.26R) là bậc phẳng cho thẻ số.
+    // Äáº¥t Ä‘á»: viá»n Ã©p má»m trong dáº£i [0.82R, R], tÃ¢m (r < 0.26R) lÃ  báº­c pháº³ng cho tháº» sá»‘.
     const edge = 1 - smoothstep(HILLS_EDGE[0], HILLS_EDGE[1], hexInner(dx, dz));
     const center = smoothstep(
       HILLS_CENTER[0],
@@ -427,7 +427,7 @@ export function terrainHeight(f: HexFeatures, dx: number, dz: number): number {
   const center = smoothstep(CENTER_FLAT, CENTER_FLAT_END, Math.hypot(dx, dz));
   let h = rawHeight(f, dx, dz) * edge * center;
   if (f.river.length || f.ponds.length) {
-    // Khoét lòng sông sau khi ép phẳng mép để dòng nước chạy tới tận mép ô (chỗ có cầu).
+    // KhoÃ©t lÃ²ng sÃ´ng sau khi Ã©p pháº³ng mÃ©p Ä‘á»ƒ dÃ²ng nÆ°á»›c cháº¡y tá»›i táº­n mÃ©p Ã´ (chá»— cÃ³ cáº§u).
     const k =
       1 -
       smoothstep(RIVER_HALF * 0.7, RIVER_HALF * 2.2, riverDistance(f, dx, dz));
@@ -436,12 +436,12 @@ export function terrainHeight(f: HexFeatures, dx: number, dz: number): number {
   return Math.max(-MAX_DEPTH, h);
 }
 
-/* ---------------- Vùng mỏ đất đỏ (HILLS) ---------------- */
+/* ---------------- VÃ¹ng má» Ä‘áº¥t Ä‘á» (HILLS) ---------------- */
 
 /**
- * Bố cục ô đất đỏ (camera mặc định nhìn từ +z): hố khai thác ở nửa trước (+z) để thấy rõ, mesa cao
- * nhất ở rìa sau (−z) để không che thẻ số, mesa có cửa hầm ở một bên, mặt +z quay ra camera; mesa
- * thứ ba (nếu có) ở bên còn lại. Hai đến ba khe xói chạy từ chân mesa ra ngoài.
+ * Bá»‘ cá»¥c Ã´ Ä‘áº¥t Ä‘á» (camera máº·c Ä‘á»‹nh nhÃ¬n tá»« +z): há»‘ khai thÃ¡c á»Ÿ ná»­a trÆ°á»›c (+z) Ä‘á»ƒ tháº¥y rÃµ, mesa cao
+ * nháº¥t á»Ÿ rÃ¬a sau (âˆ’z) Ä‘á»ƒ khÃ´ng che tháº» sá»‘, mesa cÃ³ cá»­a háº§m á»Ÿ má»™t bÃªn, máº·t +z quay ra camera; mesa
+ * thá»© ba (náº¿u cÃ³) á»Ÿ bÃªn cÃ²n láº¡i. Hai Ä‘áº¿n ba khe xÃ³i cháº¡y tá»« chÃ¢n mesa ra ngoÃ i.
  */
 function hillsShape(rng: () => number): HillsShape {
   const pa = Math.PI / 2 + between(rng, -0.35, 0.35);
@@ -464,7 +464,7 @@ function hillsShape(rng: () => number): HillsShape {
     seed: (rng() * 1e6) | 0,
   });
   const mesas = [
-    // Cao nhất, rìa sau.
+    // Cao nháº¥t, rÃ¬a sau.
     mesa(
       -Math.PI / 2 + between(rng, -0.3, 0.3),
       between(rng, 0.46, 0.5),
@@ -472,7 +472,7 @@ function hillsShape(rng: () => number): HillsShape {
       between(rng, 0.5, 0.6),
       0.32,
     ),
-    // Mesa có cửa hầm (không có thềm chân ở mặt trước để cửa hầm nằm sát vách).
+    // Mesa cÃ³ cá»­a háº§m (khÃ´ng cÃ³ thá»m chÃ¢n á»Ÿ máº·t trÆ°á»›c Ä‘á»ƒ cá»­a háº§m náº±m sÃ¡t vÃ¡ch).
     mesa(
       side + between(rng, -0.15, 0.15),
       between(rng, 0.45, 0.49),
@@ -491,7 +491,7 @@ function hillsShape(rng: () => number): HillsShape {
         0.32,
       ),
     );
-  // Cửa hầm: đi từ tâm mesa theo +z tới mép vách.
+  // Cá»­a háº§m: Ä‘i tá»« tÃ¢m mesa theo +z tá»›i mÃ©p vÃ¡ch.
   const mm = mesas[1];
   let nz = mm.z;
   while (nz < mm.z + 0.5 && mesaEdge(mm, mm.x, nz) < 1) nz += 0.004;
@@ -504,7 +504,7 @@ function hillsShape(rng: () => number): HillsShape {
     a0: 0,
   };
   pit.a0 = Math.atan2(niche.z - pit.z, niche.x - pit.x);
-  // Khe xói: từ chân mesa ra phía ngoài, lượn theo nhiễu.
+  // Khe xÃ³i: tá»« chÃ¢n mesa ra phÃ­a ngoÃ i, lÆ°á»£n theo nhiá»…u.
   const gullies: HillsShape["gullies"] = [];
   const nG = 2 + (rng() < 0.5 ? 1 : 0);
   for (let g = 0; g < nG; g++) {
@@ -525,7 +525,7 @@ function hillsShape(rng: () => number): HillsShape {
   return { mesas, pit, gullies, niche };
 }
 
-/** Khoảng cách chuẩn hoá tới tâm mesa (1 = mép vách), mép méo theo nhiễu cho vách lởm chởm. */
+/** Khoáº£ng cÃ¡ch chuáº©n hoÃ¡ tá»›i tÃ¢m mesa (1 = mÃ©p vÃ¡ch), mÃ©p mÃ©o theo nhiá»…u cho vÃ¡ch lá»Ÿm chá»Ÿm. */
 export function mesaEdge(m: HillsMesa, dx: number, dz: number): number {
   const c = Math.cos(m.rot);
   const s = Math.sin(m.rot);
@@ -548,7 +548,7 @@ const terrace = (h: number) => {
   return h + (ter - h) * 0.85;
 };
 
-/** Độ cao hố khai thác: 3 bậc vòng, đáy phẳng, đường dốc xoắn từ mép (góc a0) xuống đáy. */
+/** Äá»™ cao há»‘ khai thÃ¡c: 3 báº­c vÃ²ng, Ä‘Ã¡y pháº³ng, Ä‘Æ°á»ng dá»‘c xoáº¯n tá»« mÃ©p (gÃ³c a0) xuá»‘ng Ä‘Ã¡y. */
 function pitHeight(p: HillsShape["pit"], dx: number, dz: number): number {
   const dist = Math.hypot(dx - p.x, dz - p.z);
   const d = dist / p.r;
@@ -556,7 +556,7 @@ function pitHeight(p: HillsShape["pit"], dx: number, dz: number): number {
   const fl = Math.floor(t);
   const level = Math.min(3, fl + smoothstep(0.7, 1, t - fl));
   let h = (-p.depth * level) / 3;
-  // Đường dốc: bán kính giảm dần theo góc quay, độ sâu tăng đều → nối liền các bậc.
+  // ÄÆ°á»ng dá»‘c: bÃ¡n kÃ­nh giáº£m dáº§n theo gÃ³c quay, Ä‘á»™ sÃ¢u tÄƒng Ä‘á»u â†’ ná»‘i liá»n cÃ¡c báº­c.
   const th = Math.atan2(dz - p.z, dx - p.x);
   const phi = (((th - p.a0) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
   const k = phi / (Math.PI * 2);
@@ -566,7 +566,7 @@ function pitHeight(p: HillsShape["pit"], dx: number, dz: number): number {
   return h;
 }
 
-/** Bán kính đường dốc xoắn trong hố tại góc quay phi (0 … 2π) tính từ a0. */
+/** BÃ¡n kÃ­nh Ä‘Æ°á»ng dá»‘c xoáº¯n trong há»‘ táº¡i gÃ³c quay phi (0 â€¦ 2Ï€) tÃ­nh tá»« a0. */
 export function pitRamp(p: HillsShape["pit"], phi: number): [number, number] {
   const k = phi / (Math.PI * 2);
   const rr = p.r * (0.93 - 0.68 * k);
@@ -575,8 +575,8 @@ export function pitRamp(p: HillsShape["pit"], phi: number): [number, number] {
 }
 
 /**
- * Hàm độ cao đất đỏ: nền đồi thoải (fbm ±0.06) + mesa đỉnh bằng vách đứng (có thềm chân) đã lượng
- * tử hoá thành bậc thang − khe xói − hốc cửa hầm; trong hố khai thác thay bằng các bậc lõm xuống.
+ * HÃ m Ä‘á»™ cao Ä‘áº¥t Ä‘á»: ná»n Ä‘á»“i thoáº£i (fbm Â±0.06) + mesa Ä‘á»‰nh báº±ng vÃ¡ch Ä‘á»©ng (cÃ³ thá»m chÃ¢n) Ä‘Ã£ lÆ°á»£ng
+ * tá»­ hoÃ¡ thÃ nh báº­c thang âˆ’ khe xÃ³i âˆ’ há»‘c cá»­a háº§m; trong há»‘ khai thÃ¡c thay báº±ng cÃ¡c báº­c lÃµm xuá»‘ng.
  */
 function hillsHeight(
   seed: number,
@@ -588,7 +588,7 @@ function hillsHeight(
   let mass = 0;
   for (const m of H.mesas) {
     const e = mesaEdge(m, dx, dz);
-    // Vách ~0.045 (≈2 ô lưới): vẫn dựng đứng nhưng không thành sọc cột răng cưa.
+    // VÃ¡ch ~0.045 (â‰ˆ2 Ã´ lÆ°á»›i): váº«n dá»±ng Ä‘á»©ng nhÆ°ng khÃ´ng thÃ nh sá»c cá»™t rÄƒng cÆ°a.
     const w = 0.045 / ((m.rx + m.rz) / 2);
     const top = m.h * (1 - smoothstep(1 - w, 1, e));
     const apron = m.h * m.apron * (1 - smoothstep(1.06, 1.5, e));
@@ -599,7 +599,7 @@ function hillsHeight(
     const d = polylineDistance(g.pts, dx, dz);
     h -= g.depth * (1 - smoothstep(0.012, 0.034, d));
   }
-  // Hốc cửa hầm khoét vào chân vách (rộng ~0.08, sâu ~0.09 vào trong vách).
+  // Há»‘c cá»­a háº§m khoÃ©t vÃ o chÃ¢n vÃ¡ch (rá»™ng ~0.08, sÃ¢u ~0.09 vÃ o trong vÃ¡ch).
   const lx = Math.abs(dx - H.niche.x);
   const lz = dz - H.niche.z;
   const notch =
@@ -615,15 +615,15 @@ function hillsHeight(
   return h;
 }
 
-/** Thửa ruộng của ô lúa: các dải song song theo hướng f.dir, mỗi dải cắt đôi ở một chỗ ngẫu nhiên. */
+/** Thá»­a ruá»™ng cá»§a Ã´ lÃºa: cÃ¡c dáº£i song song theo hÆ°á»›ng f.dir, má»—i dáº£i cáº¯t Ä‘Ã´i á»Ÿ má»™t chá»— ngáº«u nhiÃªn. */
 export type FieldPlot = {
-  /** Số thửa (dùng để chọn màu lúa). */
+  /** Sá»‘ thá»­a (dÃ¹ng Ä‘á»ƒ chá»n mÃ u lÃºa). */
   id: number;
-  /** Loại thửa: 0 lúa chín vàng, 1 vàng nhạt, 2 lúa non xanh, 3 đã gặt (gốc rạ). */
+  /** Loáº¡i thá»­a: 0 lÃºa chÃ­n vÃ ng, 1 vÃ ng nháº¡t, 2 lÃºa non xanh, 3 Ä‘Ã£ gáº·t (gá»‘c ráº¡). */
   kind: 0 | 1 | 2 | 3;
-  /** Đang nằm trên bờ ruộng / lối đi giữa các thửa. */
+  /** Äang náº±m trÃªn bá» ruá»™ng / lá»‘i Ä‘i giá»¯a cÃ¡c thá»­a. */
   path: boolean;
-  /** Hướng chải lúa của thửa: 0 dọc dải, 1 ngang dải, 2 / 3 chéo ±45°. */
+  /** HÆ°á»›ng cháº£i lÃºa cá»§a thá»­a: 0 dá»c dáº£i, 1 ngang dáº£i, 2 / 3 chÃ©o Â±45Â°. */
   brush: 0 | 1 | 2 | 3;
 };
 
@@ -644,21 +644,57 @@ export function fieldPlot(f: HexFeatures, dx: number, dz: number): FieldPlot {
       ) % PLOT_KINDS.length
     ];
   const du = Math.abs(u / PLOT_W + 10 - Math.round(u / PLOT_W + 10)) * PLOT_W;
-  // Bờ ruộng rộng (~0.045) để các thửa tách bạch khi nhìn xa.
+  // Bá» ruá»™ng rá»™ng (~0.045) Ä‘á»ƒ cÃ¡c thá»­a tÃ¡ch báº¡ch khi nhÃ¬n xa.
   const path = du < 0.022 || Math.abs(w - cut) < 0.02;
   const brush = (Math.floor((lattice(f.noiseSeed, id, 11) * 0.5 + 0.5) * 4) %
     4) as FieldPlot["brush"];
   return { id, kind, path, brush };
 }
 
-/* ---------------- Sông qua các ô rừng ---------------- */
+/* ---------------- SÃ´ng qua cÃ¡c Ã´ rá»«ng ---------------- */
 
 const SQRT3 = Math.sqrt(3);
-/** Trung điểm cạnh ô (cục bộ), nằm giữa khe cát hai ô. */
+/** Trung Ä‘iá»ƒm cáº¡nh Ã´ (cá»¥c bá»™), náº±m giá»¯a khe cÃ¡t hai Ã´. */
 const edgeMid = (side: number): [number, number] => {
   const [nx, nz] = sideNormal(side);
   return [(nx * SQRT3) / 2, (nz * SQRT3) / 2];
 };
+
+/**
+ * Cáº§u cÃ¡ch mÃ©p Ã´ (Ä‘Æ°á»ng tháº³ng cá»§a cáº¡nh) chá»«ng nÃ y: quÃ¢n Ä‘Æ°á»ng náº±m dá»c cáº¡nh (rá»™ng Â±0,05), cáº§u rá»™ng
+ * Â±0,05, nÃªn Ä‘Æ°á»ng xÃ¢y trÃªn cáº¡nh Ä‘Ã³ khÃ´ng bao giá» Ä‘Ã¨ lÃªn cáº§u.
+ */
+export const BRIDGE_INSET = 0.16;
+
+/**
+ * Cáº§u trÃªn nhÃ¡nh sÃ´ng cá»§a Ã´ `h` cháº£y qua cáº¡nh `side` (nhÃ¡nh lÃ  Ä‘Æ°á»ng cong báº­c hai tá»« Ä‘iá»ƒm há»£p lÆ°u `j`
+ * ra trung Ä‘iá»ƒm cáº¡nh): Ä‘áº·t á»Ÿ Ä‘iá»ƒm trÃªn Ä‘Æ°á»ng cong cÃ¡ch mÃ©p Ã´ BRIDGE_INSET, máº·t cáº§u vuÃ´ng gÃ³c dÃ²ng cháº£y.
+ */
+function bridgeOn(h: Hex, j: [number, number], side: number): Bridge {
+  const m = edgeMid(side);
+  const c: [number, number] = [
+    m[0] * 0.6 + j[0] * 0.25,
+    m[1] * 0.6 + j[1] * 0.25,
+  ];
+  const [nx, nz] = sideNormal(side);
+  const apothem = SQRT3 / 2;
+  let t = 1;
+  let px = m[0];
+  let pz = m[1];
+  for (; t > 0; t -= 0.005) {
+    const u = 1 - t;
+    px = u * u * j[0] + 2 * u * t * c[0] + t * t * m[0];
+    pz = u * u * j[1] + 2 * u * t * c[1] + t * t * m[1];
+    if (apothem - (px * nx + pz * nz) >= BRIDGE_INSET) break;
+  }
+  // HÆ°á»›ng dÃ²ng cháº£y (tiáº¿p tuyáº¿n) â†’ trá»¥c dÃ i cá»§a cáº§u vuÃ´ng gÃ³c vá»›i nÃ³.
+  const tx = 2 * (1 - t) * (c[0] - j[0]) + 2 * t * (m[0] - c[0]);
+  const tz = 2 * (1 - t) * (c[1] - j[1]) + 2 * t * (m[1] - c[1]);
+  const len = Math.hypot(tx, tz) || 1;
+  const ax = -tz / len;
+  const az = tx / len;
+  return { hexId: h.id, x: h.x + px, z: h.y + pz, ry: Math.atan2(-az, ax) };
+}
 
 function bezier(
   a: [number, number],
@@ -680,34 +716,37 @@ function bezier(
 
 export type RiverMouth = {
   hexId: string;
-  /** Cạnh giáp biển nơi sông đổ xuống (thác nhỏ). */
+  /** Cáº¡nh giÃ¡p biá»ƒn nÆ¡i sÃ´ng Ä‘á»• xuá»‘ng (thÃ¡c nhá»). */
   side: number;
-  /** Toạ độ thế giới của chỗ đổ ra mép ô. */
+  /** Toáº¡ Ä‘á»™ tháº¿ giá»›i cá»§a chá»— Ä‘á»• ra mÃ©p Ã´. */
   x: number;
   z: number;
-  /** Hướng ra biển. */
+  /** HÆ°á»›ng ra biá»ƒn. */
   nx: number;
   nz: number;
 };
 
 export type Bridge = {
+  /** Ã” chá»©a cáº§u (Ä‘á»ƒ láº¥y Ä‘á»™ cao hai bá»). */
+  hexId: string;
   x: number;
   z: number;
-  /** Góc xoay quanh trục đứng: mặt cầu dọc theo cạnh ô. */ ry: number;
+  /** GÃ³c xoay quanh trá»¥c Ä‘á»©ng: trá»¥c dÃ i cá»§a cáº§u vuÃ´ng gÃ³c dÃ²ng cháº£y. */
+  ry: number;
 };
 
 type Hex = Pick<CatanHex, "id" | "terrain" | "x" | "y">;
 
 /**
- * Địa hình cả bàn: đặc điểm từng ô + mạng sông nối các ô rừng liền nhau, đổ ra biển ở một cạnh
- * giáp biển (nếu cụm rừng không chạm biển thì sông kết thúc ở một hồ nhỏ).
+ * Äá»‹a hÃ¬nh cáº£ bÃ n: Ä‘áº·c Ä‘iá»ƒm tá»«ng Ã´ + máº¡ng sÃ´ng ná»‘i cÃ¡c Ã´ rá»«ng liá»n nhau, Ä‘á»• ra biá»ƒn á»Ÿ má»™t cáº¡nh
+ * giÃ¡p biá»ƒn (náº¿u cá»¥m rá»«ng khÃ´ng cháº¡m biá»ƒn thÃ¬ sÃ´ng káº¿t thÃºc á»Ÿ má»™t há»“ nhá»).
  */
 export class TerrainField {
   readonly features = new Map<string, HexFeatures>();
   readonly hexes = new Map<string, Hex>();
   readonly bridges: Bridge[] = [];
   readonly mouths: RiverMouth[] = [];
-  /** Các đoạn sông theo toạ độ thế giới, thượng nguồn → hạ nguồn (để dựng mặt nước). */
+  /** CÃ¡c Ä‘oáº¡n sÃ´ng theo toáº¡ Ä‘á»™ tháº¿ giá»›i, thÆ°á»£ng nguá»“n â†’ háº¡ nguá»“n (Ä‘á»ƒ dá»±ng máº·t nÆ°á»›c). */
   readonly reaches: { hexId: string; pts: [number, number][] }[] = [];
 
   constructor(
@@ -727,19 +766,19 @@ export class TerrainField {
     return f;
   }
 
-  /** Độ cao so với TILE_TOP tại toạ độ cục bộ. */
+  /** Äá»™ cao so vá»›i TILE_TOP táº¡i toáº¡ Ä‘á»™ cá»¥c bá»™. */
   height(hex: Pick<CatanHex, "id">, dx: number, dz: number): number {
     return terrainHeight(this.feature(hex), dx, dz);
   }
 
-  /** Toạ độ y mặt đất tại điểm thế giới (x, z) trên ô `hex`. */
+  /** Toáº¡ Ä‘á»™ y máº·t Ä‘áº¥t táº¡i Ä‘iá»ƒm tháº¿ giá»›i (x, z) trÃªn Ã´ `hex`. */
   y(hex: Pick<CatanHex, "id" | "x" | "y">, x: number, z: number): number {
     return TILE_TOP + this.height(hex, x - hex.x, z - hex.y);
   }
 
   /**
-   * Độ cao vật cản tại (x, z) trên ô `hex`: mặt đất, cộng khối núi dựng trong MountainsTile (ước theo
-   * sống núi đầy đủ). Dùng cho camera (không chui vào núi, tia nhìn không bị che).
+   * Äá»™ cao váº­t cáº£n táº¡i (x, z) trÃªn Ã´ `hex`: máº·t Ä‘áº¥t, cá»™ng khá»‘i nÃºi dá»±ng trong MountainsTile (Æ°á»›c theo
+   * sá»‘ng nÃºi Ä‘áº§y Ä‘á»§). DÃ¹ng cho camera (khÃ´ng chui vÃ o nÃºi, tia nhÃ¬n khÃ´ng bá»‹ che).
    */
   peak(hex: Pick<CatanHex, "id" | "x" | "y">, x: number, z: number): number {
     const f = this.feature(hex);
@@ -762,7 +801,7 @@ export class TerrainField {
     const seen = new Set<string>();
     for (const start of forest) {
       if (seen.has(start.id)) continue;
-      // Gom cụm rừng liền nhau.
+      // Gom cá»¥m rá»«ng liá»n nhau.
       const comp: Hex[] = [];
       const queue = [start];
       seen.add(start.id);
@@ -790,7 +829,7 @@ export class TerrainField {
         ? coastal[Math.floor(rng() * coastal.length)]
         : null;
       const root = mouth?.h ?? comp[Math.floor(rng() * comp.length)];
-      // Cây bao trùm BFS từ ô cửa sông: mỗi ô có một cạnh "xuôi dòng" (về phía gốc).
+      // CÃ¢y bao trÃ¹m BFS tá»« Ã´ cá»­a sÃ´ng: má»—i Ã´ cÃ³ má»™t cáº¡nh "xuÃ´i dÃ²ng" (vá» phÃ­a gá»‘c).
       const down = new Map<string, number>();
       const ups = new Map<string, number[]>(comp.map((h) => [h.id, []]));
       const visited = new Set([root.id]);
@@ -804,12 +843,6 @@ export class TerrainField {
           down.set(o.id, (side + 3) % 6);
           ups.get(h.id)!.push(side);
           bfs.push(o);
-          const [mx, mz] = edgeMid(side);
-          this.bridges.push({
-            x: h.x + mx,
-            z: h.y + mz,
-            ry: -((60 * side + 90) * Math.PI) / 180,
-          });
         }
       }
       for (const h of comp) {
@@ -818,7 +851,7 @@ export class TerrainField {
           h === root ? (mouth ? mouth.side : null) : down.get(h.id)!;
         const inSides = ups.get(h.id)!;
         const sides = [...inSides, ...(outSide === null ? [] : [outSide])];
-        // Điểm hợp lưu lệch khỏi tâm (tránh thẻ số), về phía các cạnh có sông.
+        // Äiá»ƒm há»£p lÆ°u lá»‡ch khá»i tÃ¢m (trÃ¡nh tháº» sá»‘), vá» phÃ­a cÃ¡c cáº¡nh cÃ³ sÃ´ng.
         let jx = 0;
         let jz = 0;
         for (const sd of sides) {
@@ -847,7 +880,13 @@ export class TerrainField {
         };
         for (const sd of inSides) f.river.push(branch(sd).reverse());
         if (outSide !== null) f.river.push(branch(outSide));
-        // Ô đầu nguồn (không có nhánh nào chảy vào) có mạch nước; ô cuối không ra biển có hồ.
+        // Cáº§u trÃªn nhÃ¡nh sÃ´ng cháº£y vÃ o tá»« Ã´ rá»«ng bÃªn cáº¡nh, vÃ  á»Ÿ cá»­a sÃ´ng.
+        for (const sd of [
+          ...inSides,
+          ...(h === root && mouth ? [mouth.side] : []),
+        ])
+          this.bridges.push(bridgeOn(h, j, sd));
+        // Ã” Ä‘áº§u nguá»“n (khÃ´ng cÃ³ nhÃ¡nh nÃ o cháº£y vÃ o) cÃ³ máº¡ch nÆ°á»›c; Ã´ cuá»‘i khÃ´ng ra biá»ƒn cÃ³ há»“.
         if (!inSides.length) f.ponds.push({ x: j[0], z: j[1], r: 0.075, h: 0 });
         if (outSide === null) f.ponds.push({ x: j[0], z: j[1], r: 0.12, h: 0 });
         for (const line of f.river)
@@ -867,17 +906,12 @@ export class TerrainField {
           nx,
           nz,
         });
-        this.bridges.push({
-          x: mouth.h.x + mx * 0.93,
-          z: mouth.h.y + mz * 0.93,
-          ry: -((60 * mouth.side + 90) * Math.PI) / 180,
-        });
       }
     }
   }
 }
 
-/** Độ dốc (độ lớn gradient) tại (dx, dz), dùng để tô màu đá / đất trên sườn dốc. */
+/** Äá»™ dá»‘c (Ä‘á»™ lá»›n gradient) táº¡i (dx, dz), dÃ¹ng Ä‘á»ƒ tÃ´ mÃ u Ä‘Ã¡ / Ä‘áº¥t trÃªn sÆ°á»n dá»‘c. */
 export function terrainSlope(
   f: HexFeatures,
   dx: number,

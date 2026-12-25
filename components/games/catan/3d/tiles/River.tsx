@@ -244,10 +244,20 @@ void main() {
 
   const bridges = useMemo(
     () =>
-      field.bridges.map((b): Placement => ({
-        p: [b.x, TILE_TOP - 0.012, b.z],
-        ry: b.ry,
-      })),
+      field.bridges.map((b): Placement => {
+        // Mặt cầu tựa lên bờ cao hơn (cầu nằm trong ô, đất hai bên có thể nhô lên).
+        const hex = field.hexes.get(b.hexId);
+        const ax = Math.cos(b.ry) * 0.12;
+        const az = -Math.sin(b.ry) * 0.12;
+        const bank = hex
+          ? Math.max(
+              TILE_TOP,
+              field.y(hex, b.x + ax, b.z + az),
+              field.y(hex, b.x - ax, b.z - az),
+            )
+          : TILE_TOP;
+        return { p: [b.x, bank - 0.012, b.z], ry: b.ry };
+      }),
     [field],
   );
   const foamBase = useMemo(
