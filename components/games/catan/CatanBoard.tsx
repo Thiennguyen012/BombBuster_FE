@@ -155,6 +155,13 @@ function useServerClock(view: CatanView, fetchGameState: () => Promise<void>) {
   return now;
 }
 
+/** Cảng 2:1 của mình: chỉ đưa đúng loại của cảng; cảng 3:1 hoặc chưa sở hữu: tự chọn. */
+function portDockGive(p: { port: CatanPort; owned: boolean }): Resource | null {
+  return p.owned && p.port.type !== "GENERIC_3_1"
+    ? (p.port.type.replace("_2_1", "") as Resource)
+    : null;
+}
+
 export default function CatanBoard() {
   const view = useGameStore((s) => s.genericState) as CatanView | null;
   const room = useGameStore((s) => s.room);
@@ -237,6 +244,36 @@ function Table({
     only?: boolean;
   } | null>(null);
   const closeShop = useCallback(() => setShop(null), []);
+  // Bàn 3D: nhấn thuyền cảng → camera bay tới cảng, hộp đổi trượt vào từ bên phải.
+  const [portFocus, setPortFocus] = useState<{
+    port: CatanPort;
+    owned: boolean;
+  } | null>(null);
+  const closePort = useCallback(() => setPortFocus(null), []);
+  // Nội dung hộp giữ lại thêm một lúc sau khi đóng để kịp trượt ra.
+  const [portDock, setPortDock] = useState(portFocus);
+  if (portFocus && portDock !== portFocus) setPortDock(portFocus);
+  useEffect(() => {
+    if (portFocus || !portDock) return;
+    const timer = setTimeout(() => setPortDock(null), 450);
+    return () => clearTimeout(timer);
+  }, [portFocus, portDock]);
+  const [portToast, setPortToast] = useState<{
+    key: number;
+    text: string;
+  } | null>(null);
+  useEffect(() => {
+    if (!portToast) return;
+    const timer = setTimeout(() => setPortToast(null), 2600);
+    return () => clearTimeout(timer);
+  }, [portToast]);
+  const onPortTraded = useCallback((text: string) => {
+    // perform không ném lỗi: lỗi nằm trong store, chỉ báo + đóng khi đổi thành công.
+    if (useGameStore.getState().error) return;
+    setPortToast({ key: Date.now(), text });
+    setPortFocus(null);
+  }, []);
+  const swipe = useRef<{ x: number; y: number } | null>(null);
   const [devPick, setDevPick] = useState<"INVENTION" | "MONOPOLY" | null>(null);
   const [showCosts, setShowCosts] = useState(false);
   const [confirmLeave, setConfirmLeave] = useState(false);
@@ -346,6 +383,7 @@ function Table({
   const [ready3d, setReady3d] = useState(false);
   if (!want3d && ready3d) setReady3d(false);
   const use3d = want3d && ready3d;
+  if (portFocus && (!use3d || view.finished)) setPortFocus(null);
   const note3d =
     view3d.mode === "3d" && !webgl
       ? "Máy không hỗ trợ WebGL2, đang dùng bàn 2D."
@@ -463,6 +501,15 @@ function Table({
       port: label,
       only: port.type !== "GENERIC_3_1",
     });
+  };
+
+  // Bàn 3D: mọi cảng đều mở hộp đổi (cảng chưa sở hữu thì báo và đổi theo tỉ lệ đang có).
+  const onPort3d = (port: CatanPort, owned: boolean) => {
+    setPending(null);
+    setTrading(false);
+    setPortFocus((cur) =>
+      cur?.port.edge === port.edge ? cur : { port, owned },
+    );
   };
 
   const onVertex = (id: string) => setPending({ kind: "SETTLEMENT", id });
@@ -844,7 +891,7 @@ function Table({
 
       {/* Thông báo giữa màn hình còn hiện: khoá mọi thao tác trên bàn (bản đồ, bài, nút hành động). */}
       <section
-        className={`ct-table ${announcing ? "is-announcing" : ""} ${use3d ? "is-3d" : ""}`}
+        className={`ct-table ${announcing ? "is-announcing" : ""} ${use3d ? "is-3d" : ""} ${portFocus ? "is-port-focus" : ""}`}
         data-testid="ct-table"
         inert={announcing}
         aria-busy={announcing || undefined}
@@ -925,6 +972,9 @@ function Table({
                   onReady={() => setReady3d(true)}
                   onFail={setFail3d}
                   onQuality={setLevel3d}
+                  onPort={view.me ? onPort3d : undefined}
+                  portFocus={portFocus?.port.edge ?? null}
+                  onPortClose={closePort}
                 />
               </Suspense>
             </Scene3DBoundary>
@@ -1459,6 +1509,50 @@ function Table({
               </ul>
             </div>
           </div>
+        </div>
+      )}
+
+      {portDock && (
+        <aside
+          className={`ct-port-dock ${portFocus ? "is-open" : "is-closing"}`}
+          data-testid="ct-port-dock"
+          onTouchStart={(e) => {
+            const t = e.touches[0];
+            swipe.current = t ? { x: t.clientX, y: t.clientY } : null;
+          }}
+          onTouchEnd={(e) => {
+            const s0 = swipe.current;
+            const t = e.changedTouches[0];
+            swipe.current = null;
+            if (!s0 || !t) return;
+            const dx = t.clientX - s0.x;
+            // Vuốt sang phải để đóng (điện thoại).
+            if (dx > 60 && Math.abs(t.clientY - s0.y) < dx * 0.6) closePort();
+          }}
+        >
+          <BankShop
+            key={portDock.port.edge}
+            docked
+            view={view}
+            perform={perform}
+            canAct={canAct && !paused}
+            onClose={closePort}
+            initialGive={portDockGive(portDock)}
+            portLabel={PORT_NAME(portDock.port.type)}
+            portOwned={portDock.owned}
+            onlyGive={portDockGive(portDock)}
+            onTraded={onPortTraded}
+          />
+        </aside>
+      )}
+      {portToast && (
+        <div
+          key={portToast.key}
+          className="ct-port-toast"
+          role="status"
+          data-testid="ct-port-toast"
+        >
+          {portToast.text}
         </div>
       )}
 

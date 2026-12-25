@@ -25,14 +25,18 @@ import {
   TRAY,
   simulateDiceThrow,
 } from "../../../../../lib/games/catan/3d/dice";
-import type { Vec2 } from "../../../../../lib/games/catan/3d/toWorld";
+import {
+  TRAY_ROCKS,
+  TRAY_SAND,
+  TRAY_SCALE,
+  TRAY_YAW,
+  type Vec2,
+} from "../../../../../lib/games/catan/3d/toWorld";
 import { CLOCK, useDisposable } from "../common";
 
 /** Sau khi xúc xắc dừng, giữ kết quả bao lâu rồi mới sang bước chia tài nguyên. */
 export const DICE_HOLD_S = 1.3;
 const TRAY_Y = 0.12;
-/** Khay nằm phía sau đảo (xa camera) nên phóng to cho dễ nhìn xúc xắc. */
-const TRAY_SCALE = 1.5;
 const PIPS: Record<number, [number, number][]> = {
   1: [[0.5, 0.5]],
   2: [
@@ -107,9 +111,9 @@ const UP = new Vector3(0, 1, 0);
  * ở trên, cát ướt sẫm ở chân. Khay nằm trên đất chứ không lơ lửng trên biển.
  */
 function sandbar() {
-  const g = new CylinderGeometry(1, 1.3, 0.2, 28, 3);
+  const g = new CylinderGeometry(1, TRAY_SAND.flare, 0.2, 28, 3);
   g.translate(0, -0.15, 0);
-  g.scale(TRAY.w + 0.24, 1, TRAY.d + 0.26);
+  g.scale(TRAY_SAND.x, 1, TRAY_SAND.z);
   const pos = g.getAttribute("position");
   const col = new Float32Array(pos.count * 3);
   const dry = new Color("#e6d29b");
@@ -127,15 +131,6 @@ function sandbar() {
   g.computeVertexNormals();
   return g;
 }
-
-/** Vài tảng đá quanh bãi cát (x, z, cỡ). */
-const ROCKS: [number, number, number][] = [
-  [-0.95, 0.42, 0.11],
-  [-0.82, 0.55, 0.07],
-  [0.98, -0.38, 0.13],
-  [0.86, -0.52, 0.08],
-  [0.35, -0.68, 0.07],
-];
 
 /**
  * Hai viên xúc xắc 3D ném lên khay gỗ ở mép đảo. Quỹ đạo định sẵn theo khoá lần tung (mọi máy thấy
@@ -281,7 +276,7 @@ export default function DiceTray({
   return (
     <group
       position={[at[0], TRAY_Y, at[1]]}
-      rotation={[0, -0.08, 0]}
+      rotation={[0, TRAY_YAW, 0]}
       scale={TRAY_SCALE}
     >
       <mesh
@@ -326,7 +321,7 @@ export default function DiceTray({
         receiveShadow
         dispose={null}
       />
-      {ROCKS.map(([x, z, s], i) => (
+      {TRAY_ROCKS.map(([x, z, s], i) => (
         <mesh
           key={i}
           geometry={kit.rock}

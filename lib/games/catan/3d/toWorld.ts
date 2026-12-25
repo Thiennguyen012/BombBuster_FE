@@ -1,3 +1,4 @@
+import { TRAY } from "./dice";
 import type {
   Building,
   CatanEdge,
@@ -156,6 +157,46 @@ export function portPlacement(
  * Chỗ đặt khay xúc xắc: điểm biển phía sau đảo (phía trên màn hình, chỗ biển trống, không bị các
  * khung HUD che), gần giữa, cách mọi ô ≥ 2 và mọi thuyền ≥ 1.3.
  */
+/** Khay xúc xắc nằm phía sau đảo (xa camera) nên phóng to cho dễ nhìn; hơi xoay quanh trục đứng. */
+export const TRAY_SCALE = 1.5;
+export const TRAY_YAW = -0.08;
+/** Bãi cát dưới khay (toạ độ trong khay): elip bán trục x, z ở mặt trên, chân loe rộng ×1.3. */
+export const TRAY_SAND = { x: TRAY.w + 0.24, z: TRAY.d + 0.26, flare: 1.3 };
+/** Vài tảng đá quanh bãi cát (toạ độ trong khay: x, z, cỡ; khối đá dẹt dài ×1.3 theo x). */
+export const TRAY_ROCKS: readonly (readonly [number, number, number])[] = [
+  [-0.95, 0.42, 0.11],
+  [-0.82, 0.55, 0.07],
+  [0.98, -0.38, 0.13],
+  [0.86, -0.52, 0.08],
+  [0.35, -0.68, 0.07],
+];
+/** Khoảng trống (toạ độ thế giới) từ tâm thuyền tới mép cát / đá: nửa thân ~0.32 + chút nước. */
+const BOAT_ROOM = 0.6;
+
+/**
+ * Thuyền ở `boat` có tránh được bãi cát và đá của khay đặt tại (x, z) không. Bãi cát xét ở ngang
+ * mặt nước (rộng hơn mặt trên ~10%), mỗi tảng đá xét riêng, để thân thuyền không lẹm vào.
+ */
+export function trayClearOf(boat: Vec2, x: number, z: number): boolean {
+  const c = Math.cos(TRAY_YAW);
+  const s = Math.sin(TRAY_YAW);
+  const dx = (boat[0] - x) / TRAY_SCALE;
+  const dz = (boat[1] - z) / TRAY_SCALE;
+  const lx = c * dx - s * dz;
+  const lz = s * dx + c * dz;
+  const room = BOAT_ROOM / TRAY_SCALE;
+  const ax = TRAY_SAND.x * 1.1 + room;
+  const az = TRAY_SAND.z * 1.1 + room;
+  if ((lx / ax) ** 2 + (lz / az) ** 2 < 1) return false;
+  return TRAY_ROCKS.every(
+    ([rx, rz, size]) => Math.hypot(lx - rx, lz - rz) >= size * 1.3 + room,
+  );
+}
+
+/**
+ * Chỗ đặt khay: ngoài khơi phía sau đảo, cách các ô đủ xa và không chạm thuyền cảng nào.
+ * Ưu tiên sát chỗ quen (giữa, cách mép đảo 1.2); nếu thuyền chắn thì lùi ra xa hoặc lệch sang bên.
+ */
 export function trayPlacement(
   hexes: readonly CatanHex[],
   boats: readonly Vec2[],
@@ -163,13 +204,16 @@ export function trayPlacement(
 ): Vec2 {
   const cx = (bounds.minX + bounds.maxX) / 2;
   const cz = (bounds.minZ + bounds.maxZ) / 2;
-  let best: Vec2 = [cx, bounds.minZ - 1.2];
+  const idealZ = bounds.minZ - 1.2;
+  let best: Vec2 = [cx, idealZ];
   let bestScore = -Infinity;
-  for (let x = bounds.minX; x <= bounds.maxX + 0.01; x += 0.1) {
-    for (let z = bounds.minZ - 1.2; z <= cz; z += 0.1) {
+  for (let i = 0; bounds.minX + i * 0.1 <= bounds.maxX + 0.01; i++) {
+    const x = bounds.minX + i * 0.1;
+    for (let j = 0; bounds.minZ - 3 + j * 0.1 <= cz; j++) {
+      const z = bounds.minZ - 3 + j * 0.1;
       if (hexes.some((h) => near(h.x, h.y, x, z, 2.35))) continue;
-      if (boats.some(([bx, bz]) => near(bx, bz, x, z, 1.5))) continue;
-      const score = -z * 0.6 - Math.abs(x - cx) * 0.9;
+      if (!boats.every((b) => trayClearOf(b, x, z))) continue;
+      const score = -Math.abs(z - idealZ) * 2 - Math.abs(x - cx) * 0.9;
       if (score > bestScore) {
         bestScore = score;
         best = [x, z];

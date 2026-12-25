@@ -76,8 +76,9 @@ varying vec4 vUvR;
 #include <fog_pars_vertex>
 ${gerstnerGlsl()}
 void main() {
-  // Mặt phẳng nằm trong XY cục bộ, xoay -90° quanh X: thế giới (x, z) = (x, -y) cục bộ.
-  vec2 p = vec2(position.x, -position.y);
+  // Mặt phẳng nằm trong XY cục bộ, xoay -90° quanh X: thế giới (x, z) = (x, -y) cục bộ + tâm tấm nước.
+  // Sóng tính theo toạ độ thế giới để khớp với thuyền (waveSample trên CPU) dù đảo không ở gốc toạ độ.
+  vec2 p = (modelMatrix * vec4(position, 1.0)).xz;
   vec3 off; vec3 n;
   gerstner(p, uTime, off, n);
   off *= uWave;

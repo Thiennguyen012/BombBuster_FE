@@ -66,12 +66,15 @@ function Token({
   face,
   kit,
   lit,
+  hidden,
 }: {
   hex: CatanHex;
   face: MeshStandardMaterial;
   kit: TokenKit;
   lit: boolean;
+  hidden: boolean;
 }) {
+  const outer = useRef<Group>(null);
   const group = useRef<Group>(null);
   const body = useRef<Mesh>(null);
   const sparks = useRef<Points>(null);
@@ -90,9 +93,21 @@ function Token({
   );
   useEffect(() => () => glow.dispose(), [glow]);
 
-  useFrame((state) => {
+  useFrame((state, dt) => {
     const g = group.current;
     if (!g) return;
+    // Thu nhỏ dần rồi ẩn (đang xem cận cảnh cảng), hiện lại khi thôi.
+    const o = outer.current;
+    if (o) {
+      const goal = hidden ? 0 : 1;
+      const sc = o.scale.x;
+      if (Math.abs(sc - goal) > 0.002) {
+        const next = sc + (goal - sc) * Math.min(1, dt * 9);
+        o.scale.setScalar(Math.abs(next - goal) < 0.01 ? goal : next);
+        state.invalidate();
+      }
+      o.visible = o.scale.x > 0.01;
+    }
     // Luôn quay mặt về camera trên trục Y, nghiêng nhẹ ra sau cho dễ đọc từ trên.
     const cam = state.camera.position;
     g.rotation.y = Math.atan2(cam.x - hex.x, cam.z - hex.y);
@@ -130,7 +145,7 @@ function Token({
   });
 
   return (
-    <group position={[hex.x, TOKEN_Y, hex.y]}>
+    <group ref={outer} position={[hex.x, TOKEN_Y, hex.y]}>
       {/* Cọc gỗ cắm xuống ô. */}
       <mesh
         geometry={kit.items.peg}
@@ -193,10 +208,13 @@ export default function NumberTokens({
   hexes,
   robberHex,
   litNumber,
+  hidden = false,
 }: {
   hexes: CatanHex[];
   robberHex: string;
   litNumber: number | null;
+  /** Ẩn dần (camera đang cận cảnh cảng: thẻ số vẽ đè mọi thứ, che khung hình). */
+  hidden?: boolean;
 }) {
   const kit: TokenKit = useDisposable(
     () =>
@@ -263,6 +281,7 @@ export default function NumberTokens({
             face={face}
             kit={kit}
             lit={litNumber === hex.number}
+            hidden={hidden}
           />
         );
       })}

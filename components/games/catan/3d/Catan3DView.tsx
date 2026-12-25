@@ -1,6 +1,6 @@
 "use client";
 
-import React, { memo, useEffect, useMemo, useState } from "react";
+import React, { memo, useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import {
   Bloom,
@@ -10,7 +10,7 @@ import {
 } from "@react-three/postprocessing";
 import { type Material, type Mesh } from "three";
 import type { Cards, CatanView } from "../../../../lib/games/catan/types";
-import type { HexMapProps } from "../HexMap";
+import type { HexMapProps, MapTargets } from "../HexMap";
 import {
   QUALITY_TIERS,
   type Quality,
@@ -29,6 +29,7 @@ import {
 } from "../../../../lib/games/catan/3d/toWorld";
 import type { Terrain } from "../../../../lib/games/catan/types";
 import { CLOCK, type TileProps } from "./common";
+import type { PortFocus } from "./interaction/portRig";
 import { type FadeTarget, FadeController } from "./readability";
 import { QualityContext, type SceneQuality } from "./quality/QualityContext";
 import { useAutoQuality } from "./quality/useAutoQuality";
@@ -80,7 +81,14 @@ export type Catan3DProps = HexMapProps & {
   onReady: () => void;
   onFail: (reason: string) => void;
   onQuality?: (level: Quality) => void;
+  /** Cạnh của cảng đang mở hộp đổi (camera bay tới thuyền); null = không. */
+  portFocus?: string | null;
+  /** Bấm ra mặt biển khi đang ở cảng: đóng hộp đổi. */
+  onPortClose?: () => void;
 };
+
+/** Đang ở cảng: ẩn các chỗ xây (tránh bấm nhầm khi hộp đổi đang mở). */
+const NO_TARGETS: MapTargets = {};
 
 /** Cập nhật đồng hồ chung của cảnh mỗi khung. */
 export function SceneClock() {
@@ -221,6 +229,7 @@ function Scene({
   level,
   coarse,
   setAutoLevel,
+  fade,
 }: {
   props: Catan3DProps;
   geo: BoardGeometry;
@@ -234,8 +243,16 @@ function Scene({
   level: Quality;
   coarse: boolean;
   setAutoLevel: (q: Quality) => void;
+  fade: React.RefObject<HTMLDivElement | null>;
 }) {
   const { view } = props;
+  const portEdge = props.portFocus ?? null;
+  const portTarget = useMemo<PortFocus | null>(() => {
+    const place = portEdge
+      ? geo.ports.find((p) => p.port.edge === portEdge)
+      : null;
+    return place ? { key: portEdge!, boat: place.boat, out: place.out } : null;
+  }, [geo, portEdge]);
   const glideTo = useMemo(() => lastOtherAction(view, geo), [view, geo]);
   const mine = props.colorOf(view.you);
   const roll = props.roll;
@@ -293,9 +310,16 @@ function Scene({
         hexes={geo.hexes}
         robberHex={view.board.robberHex}
         litNumber={props.litNumber ?? null}
+        hidden={!!portEdge}
       />
       <PieceKitProvider>
-        <Harbors view={view} geo={geo} mineColor={mine} onPort={props.onPort} />
+        <Harbors
+          view={view}
+          geo={geo}
+          mineColor={mine}
+          onPort={props.onPort}
+          focusEdge={props.portFocus ?? null}
+        />
         <Pieces
           view={view}
           geo={geo}
@@ -310,17 +334,20 @@ function Scene({
           randomBusy={props.randomRobberBusy}
           steal={props.steal}
         />
-        <HexPicking
-          view={view}
-          geo={geo}
-          robberTargets={props.targets.hexes ?? []}
-          onHex={props.onHex}
-          nameOf={props.nameOf}
-          colorOf={props.colorOf}
-        />
+        {/* Đang ở cảng: bỏ vùng bắt chuột của ô đất để bấm ra ngoài thuyền là đóng hộp đổi. */}
+        {!portEdge && (
+          <HexPicking
+            view={view}
+            geo={geo}
+            robberTargets={props.targets.hexes ?? []}
+            onHex={props.onHex}
+            nameOf={props.nameOf}
+            colorOf={props.colorOf}
+          />
+        )}
         <BuildTargets
           geo={geo}
-          targets={props.targets}
+          targets={props.portFocus ? NO_TARGETS : props.targets}
           quiet={!!props.quietTargets}
           pending={props.pending ?? null}
           color={mine}
@@ -347,6 +374,9 @@ function Scene({
         glideTo={glideTo}
         zoomTo={zoomTo}
         autoCamera={autoCamera}
+        port={portTarget}
+        reduced={q.reduced}
+        fade={fade}
       />
       {q.tier.post && (
         <EffectComposer multisampling={0}>
@@ -419,6 +449,7 @@ export default function Catan3DView(props: Catan3DProps) {
 
   // Vùng trống cho đảo: khung bản đồ trừ cột người chơi (biến CSS --ct-map-inset).
   const [host, setHost] = useState<HTMLDivElement | null>(null);
+  const fadeRef = useRef<HTMLDivElement>(null);
   const [focus, setFocus] = useState<FocusRect | null>(null);
   useEffect(() => {
     const el = frame.current;
@@ -467,6 +498,9 @@ export default function Catan3DView(props: Catan3DProps) {
         dpr={[1, tier.dpr]}
         shadows={tier.shadowMap > 0 ? "percentage" : false}
         camera={{ fov: 38, near: 0.1, far: 500, position: [0, 9, 9] }}
+        onPointerMissed={() => {
+          if (props.portFocus) props.onPortClose?.();
+        }}
         gl={{ antialias: !tier.post, powerPreference: "high-performance" }}
         onCreated={({ gl }) => {
           gl.domElement.addEventListener(
@@ -494,9 +528,12 @@ export default function Catan3DView(props: Catan3DProps) {
             level={level}
             coarse={coarse}
             setAutoLevel={setAutoLevel}
+            fade={fadeRef}
           />
         </QualityContext.Provider>
       </Canvas>
+      {/* Giảm chuyển động: camera đổi góc tới / rời cảng bằng mờ dần qua lớp này thay cho bay. */}
+      <div className="ct3d-veil" ref={fadeRef} aria-hidden="true" />
       {alert && <div className="ct3d-alert" aria-hidden="true" />}
       {roll && (
         <div
