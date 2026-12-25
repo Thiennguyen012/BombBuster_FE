@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { memo, useEffect, useMemo, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import {
   Bloom,
@@ -161,6 +161,53 @@ function lastOtherAction(view: CatanView, geo: BoardGeometry) {
   return null;
 }
 
+/**
+ * Phần cảnh tĩnh (trời, biển, nền đảo, cảnh từng loại ô, thú vật trang trí). Bọc `memo` vì
+ * CatanBoard render lại 4 lần/giây (đồng hồ đếm lượt) và mỗi lần nhận state mới: nếu không,
+ * cả nghìn cây / cừu / ruộng bị React đối chiếu lại mỗi lần, gây khựng khi đang xoay camera.
+ * Mọi prop ở đây đều ổn định giữa các lần render đó.
+ */
+const StaticWorld = memo(function StaticWorld({
+  geo,
+  field,
+  seed,
+  segments,
+  clarity,
+  ambient,
+}: {
+  geo: BoardGeometry;
+  field: TerrainField;
+  seed: number;
+  segments: number;
+  clarity: boolean;
+  ambient: boolean;
+}) {
+  const byTerrain = useMemo(() => {
+    const map = new Map<Terrain, CatanView["board"]["hexes"]>();
+    for (const h of geo.hexes)
+      map.set(h.terrain, [...(map.get(h.terrain) ?? []), h]);
+    return map;
+  }, [geo]);
+  return (
+    <>
+      <SkyLights geo={geo} />
+      <Ocean geo={geo} />
+      <IslandBase geo={geo} field={field} segments={segments} />
+      <Shoreline geo={geo} />
+      {!clarity &&
+        TERRAIN_SCENES.map(([terrain, Tile]) => {
+          const hexes = byTerrain.get(terrain);
+          return hexes ? (
+            <Tile key={terrain} hexes={hexes} seed={seed} field={field} />
+          ) : null;
+        })}
+      {ambient && !clarity && <Ambient geo={geo} />}
+    </>
+  );
+});
+
+const MemoNumberTokens = memo(NumberTokens);
+
 function Scene({
   props,
   geo,
@@ -189,12 +236,6 @@ function Scene({
   setAutoLevel: (q: Quality) => void;
 }) {
   const { view } = props;
-  const byTerrain = useMemo(() => {
-    const map = new Map<Terrain, CatanView["board"]["hexes"]>();
-    for (const h of geo.hexes)
-      map.set(h.terrain, [...(map.get(h.terrain) ?? []), h]);
-    return map;
-  }, [geo]);
   const glideTo = useMemo(() => lastOtherAction(view, geo), [view, geo]);
   const mine = props.colorOf(view.you);
   const roll = props.roll;
@@ -239,19 +280,16 @@ function Scene({
         coarse={coarse}
         onChange={setAutoLevel}
       />
-      <SkyLights geo={geo} />
-      <Ocean geo={geo} />
-      <IslandBase geo={geo} field={field} segments={q.tier.terrainSeg} />
-      <Shoreline geo={geo} />
+      <StaticWorld
+        geo={geo}
+        field={field}
+        seed={seed}
+        segments={q.tier.terrainSeg}
+        clarity={clarity}
+        ambient={q.ambient}
+      />
       <FadeController targets={fadeTargets} enabled={!clarity} />
-      {!clarity &&
-        TERRAIN_SCENES.map(([terrain, Tile]) => {
-          const hexes = byTerrain.get(terrain);
-          return hexes ? (
-            <Tile key={terrain} hexes={hexes} seed={seed} field={field} />
-          ) : null;
-        })}
-      <NumberTokens
+      <MemoNumberTokens
         hexes={geo.hexes}
         robberHex={view.board.robberHex}
         litNumber={props.litNumber ?? null}
@@ -302,7 +340,6 @@ function Scene({
         produce={props.produce}
         reduced={q.reduced}
       />
-      {q.ambient && !clarity && <Ambient geo={geo} />}
       <CameraRig
         geo={geo}
         focus={focus}
@@ -332,6 +369,28 @@ function Scene({
 }
 
 /**
+ * Bố cục bàn (ô, đỉnh, cạnh, cảng) không đổi trong ván, nhưng mỗi lần nhận state từ server
+ * `view.board` là object mới. Giữ lại object cũ khi bố cục giống hệt, để hình học đảo, địa hình và
+ * cảnh các ô không bị dựng lại từ đầu sau mỗi nước đi (khựng cả giây).
+ */
+function useStableBoard(board: CatanView["board"]): CatanView["board"] {
+  const key = useMemo(
+    () =>
+      JSON.stringify([
+        board.hexes,
+        board.vertices,
+        board.edges,
+        board.ports,
+        board.layout ?? null,
+      ]),
+    [board],
+  );
+  const [stable, setStable] = useState({ key, board });
+  if (stable.key !== key) setStable({ key, board });
+  return stable.key === key ? stable.board : board;
+}
+
+/**
  * Bàn Catan 3D: chỉ đọc state (view) và gọi đúng các handler của bản 2D (HexMap), nên mọi action
  * gửi lên server giống hệt. Canvas phủ cả bàn; các khung 2D (người chơi, xúc xắc, tay bài…) nằm
  * đè lên như HUD.
@@ -354,8 +413,9 @@ export default function Catan3DView(props: Catan3DProps) {
   );
   useEffect(() => onQuality?.(level), [level, onQuality]);
 
-  const geo = useMemo(() => boardGeometry(view.board), [view.board]);
-  const seed = useMemo(() => boardSeed(view.board.hexes), [view.board.hexes]);
+  const board = useStableBoard(view.board);
+  const geo = useMemo(() => boardGeometry(board), [board]);
+  const seed = useMemo(() => boardSeed(board.hexes), [board.hexes]);
 
   // Vùng trống cho đảo: khung bản đồ trừ cột người chơi (biến CSS --ct-map-inset).
   const [host, setHost] = useState<HTMLDivElement | null>(null);

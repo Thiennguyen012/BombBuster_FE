@@ -9,10 +9,13 @@ import {
 } from "../../../../../lib/games/catan/3d/settings";
 
 /**
- * Chế độ Tự động: đo FPS (bỏ qua 1,5 giây khởi động / sau mỗi lần đổi mức, lúc shader và lưới
- * đang dựng lại), sau đó đo 3 giây đầu rồi mỗi 10 giây, hạ hoặc nâng một mức.
- * Mức nào đã từng bị hạ vì chậm thì không tự nâng lại lên nữa: tránh vòng lặp Cao → Trung bình →
- * Cao… mà mỗi lần đổi đều dựng lại toàn bộ cảnh (giật).
+ * Chế độ Tự động. Mỗi lần đổi mức phải dựng lại cả cảnh (địa hình, cây, ruộng…), khựng 1–2 giây
+ * trên máy yếu, nên chỉ chỉnh trong lúc mới vào bàn:
+ *  - Hiệu chỉnh: trong CALIBRATE giây đầu, đo 3 giây đầu rồi mỗi 5 giây, hạ hoặc nâng một mức
+ *    (bỏ qua WARMUP giây sau mỗi lần đổi, lúc shader và lưới đang dựng lại).
+ *  - Sau đó giữ nguyên mức; chỉ hạ khi máy thật sự không kham nổi (dưới nửa FPS mục tiêu suốt
+ *    10 giây), không bao giờ tự nâng.
+ * Mức nào đã từng bị hạ vì chậm thì không tự nâng lại: tránh vòng lặp Cao → Trung bình → Cao.
  * Chỉ đo khi canvas vẽ liên tục (frameloop "always"), vì ở chế độ "demand" FPS không có nghĩa.
  */
 export function useAutoQuality({
@@ -34,6 +37,8 @@ export function useAutoQuality({
     first: true,
     level,
     ceiling: QUALITY_ORDER.indexOf(cap),
+    /** Thời điểm bắt đầu đo lần đầu (giây theo đồng hồ cảnh), -1 = chưa đo. */
+    began: -1,
   });
   useFrame((state) => {
     if (!enabled) return;
@@ -49,15 +54,21 @@ export function useAutoQuality({
       return;
     }
     if (now < s.start) return;
+    if (s.began < 0) s.began = s.start;
     s.frames++;
     const span = now - s.start;
-    if (span < (s.first ? 3 : 10)) return;
+    const calibrating = s.start - s.began < CALIBRATE;
+    if (span < (s.first ? 3 : calibrating ? 5 : 10)) return;
     const fps = s.frames / span;
     s.first = false;
     s.start = now;
     s.frames = 0;
     const i = QUALITY_ORDER.indexOf(level);
-    const next = nextQuality(level, fps, target, QUALITY_ORDER[s.ceiling]);
+    const next = calibrating
+      ? nextQuality(level, fps, target, QUALITY_ORDER[s.ceiling])
+      : fps < target * 0.5 && i > 0
+        ? QUALITY_ORDER[i - 1]
+        : level;
     const j = QUALITY_ORDER.indexOf(next);
     if (j < i) s.ceiling = Math.min(s.ceiling, j);
     if (next !== level) onChange(next);
@@ -66,3 +77,5 @@ export function useAutoQuality({
 
 /** Giây bỏ qua trước khi đo (biên dịch shader, dựng lưới, tải texture). */
 const WARMUP = 1.5;
+/** Giây đầu được tự do hạ / nâng mức; sau đó giữ nguyên trừ khi quá chậm. */
+const CALIBRATE = 25;

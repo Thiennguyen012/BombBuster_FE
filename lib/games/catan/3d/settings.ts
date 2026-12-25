@@ -86,7 +86,8 @@ export const QUALITY_LABEL: Record<QualityPref, string> = {
 };
 
 /**
- * Bước tiếp theo của chế độ Tự động sau một lần đo FPS: thấp hơn ~80% mục tiêu thì hạ một mức,
+ * Bước tiếp theo của chế độ Tự động sau một lần đo FPS: thấp hơn 75% mục tiêu thì hạ một mức
+ * (45 FPS trên màn 60 Hz vẫn mượt, không đáng dựng lại cả cảnh),
  * dư sức (≥ 97% mục tiêu ở mức hiện tại) thì thử nâng một mức, không vượt `cap`.
  */
 export function nextQuality(
@@ -97,7 +98,7 @@ export function nextQuality(
 ): Quality {
   const i = QUALITY_ORDER.indexOf(current);
   const max = QUALITY_ORDER.indexOf(cap);
-  if (fps < target * 0.8 && i > 0) return QUALITY_ORDER[i - 1];
+  if (fps < target * 0.75 && i > 0) return QUALITY_ORDER[i - 1];
   if (fps >= target * 0.97 && i < max) return QUALITY_ORDER[i + 1];
   return current;
 }

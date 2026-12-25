@@ -106,25 +106,46 @@ const NO_DISCONNECTED: DisconnectedPlayer[] = [];
 const FIRST_PAUSE_MS = 2000;
 const FIRST_NOTICE_MS = 3000;
 
-/** Giờ server ước lượng (bù lệch đồng hồ) + hỏi lại state khi quá hạn để server xử lý timeout. */
+/** Giây còn lại hiển thị và trạng thái quá hạn theo từng mốc: chỉ khi chúng đổi mới cần render lại. */
+function clockShape(t: number, deadlines: readonly number[]) {
+  return deadlines
+    .map((d) => `${Math.ceil((d - t) / 1000)}${t >= d + OVERDUE_MS ? "!" : ""}`)
+    .join("|");
+}
+const OVERDUE_MS = 150;
+
+/**
+ * Giờ server ước lượng (bù lệch đồng hồ) + hỏi lại state khi quá hạn để server xử lý timeout.
+ * Đo mỗi 250 ms nhưng chỉ cập nhật state khi số giây hiển thị (hoặc trạng thái quá hạn) đổi:
+ * cả bàn (HUD + cảnh 3D) không phải render lại 4 lần mỗi giây.
+ */
 function useServerClock(view: CatanView, fetchGameState: () => Promise<void>) {
   const [now, setNow] = useState(view.serverNow);
   const anchor = useRef({ server: view.serverNow, local: 0 });
+  const deadlines = [view.phaseDeadline, view.trade?.expiresAt ?? null].filter(
+    (d): d is number => d !== null,
+  );
+  const watch = useRef<number[]>(deadlines);
+  const deadlineKey = deadlines.join("|");
+  useEffect(() => {
+    watch.current = deadlineKey ? deadlineKey.split("|").map(Number) : [];
+  }, [deadlineKey]);
   useEffect(() => {
     anchor.current = { server: view.serverNow, local: Date.now() };
   }, [view.serverNow]);
   useEffect(() => {
-    const timer = setInterval(
-      () => setNow(anchor.current.server + (Date.now() - anchor.current.local)),
-      250,
-    );
+    const timer = setInterval(() => {
+      const t = anchor.current.server + (Date.now() - anchor.current.local);
+      setNow((prev) =>
+        clockShape(t, watch.current) === clockShape(prev, watch.current)
+          ? prev
+          : t,
+      );
+    }, 250);
     return () => clearInterval(timer);
   }, []);
-  const deadlines = [view.phaseDeadline, view.trade?.expiresAt ?? null].filter(
-    (d): d is number => d !== null,
-  );
   const next = deadlines.length ? Math.min(...deadlines) : null;
-  const overdue = next !== null && now >= next + 150;
+  const overdue = next !== null && now >= next + OVERDUE_MS;
   useEffect(() => {
     if (!overdue || view.finished) return;
     void fetchGameState();
