@@ -3,9 +3,9 @@ import { nextDpr } from "../../lib/games/catan/3d/settings";
 import { benchVerdict } from "../../components/games/catan/3d/perf/PerfMonitor";
 
 describe("nextDpr", () => {
-  it("nhảy thẳng tới nấc ước đủ FPS khi chậm nhiều", () => {
-    // 33 FPS ở 1,5: cần ~1,13 → xuống 1.
-    expect(nextDpr(1.5, 33)).toBe(1);
+  it("chậm nhiều thì nhảy thẳng xuống nấc thấp nhất (1,15), không xuống 1", () => {
+    // 33 FPS ở 1,5: ước cần ~1,13 → nấc thấp nhất 1,15.
+    expect(nextDpr(1.5, 33)).toBe(1.15);
   });
 
   it("chậm ít thì chỉ hạ một nấc", () => {
@@ -14,8 +14,8 @@ describe("nextDpr", () => {
   });
 
   it("luôn thấp hơn nấc hiện tại, hết nấc thì null", () => {
-    expect(nextDpr(1.3, 40)).toBe(1);
-    expect(nextDpr(1.15, 56)).toBe(1);
+    expect(nextDpr(1.3, 40)).toBe(1.15);
+    expect(nextDpr(1.15, 20)).toBeNull();
     expect(nextDpr(1, 20)).toBeNull();
   });
 

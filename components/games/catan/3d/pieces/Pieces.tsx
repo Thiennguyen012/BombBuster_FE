@@ -1,18 +1,21 @@
 "use client";
 
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import {
   BoxGeometry,
   CylinderGeometry,
   DoubleSide,
-  type Group,
-  type InstancedMesh,
+  Group,
+  InstancedMesh,
+  type Material,
   Matrix4,
   MeshBasicMaterial,
   MeshStandardMaterial,
   type Mesh,
   PlaneGeometry,
+  Quaternion,
+  Vector3,
 } from "three";
 import type { CatanView } from "../../../../../lib/games/catan/types";
 import {
@@ -29,7 +32,7 @@ import {
 } from "../../../../../lib/games/catan/3d/cinematic";
 import { CLOCK, placementMatrix, useDisposable } from "../common";
 import { useQuality } from "../quality/QualityContext";
-import { type PieceKind, usePieceKit } from "./kit";
+import { type PieceKind, type PieceKit, usePieceKit } from "./kit";
 
 const DROP_H = 1.3;
 const GRAVITY = 12;
@@ -89,6 +92,152 @@ function Dust({ startAt }: { startAt: React.RefObject<number | null> }) {
 
 type PieceMode = "pending" | "wait" | "film" | "drop" | "static";
 
+/** Số quân tối đa mỗi (loại, màu) vẽ chung; luật cho 15 đường, 5 nhà, 4 thành phố mỗi người. */
+const BATCH_CAP: Record<PieceKind, number> = {
+  ROAD: 24,
+  SETTLEMENT: 10,
+  CITY: 8,
+};
+/** Bóng tròn giả (mức không có bóng thật) của mọi nhà / thành phố. */
+const BLOB_CAP = 96;
+const BLOB_OFFSET = new Matrix4().makeTranslation(0.03, 0.004, 0.03);
+
+type BatchSlot = { mesh: InstancedMesh[]; owners: BatchHandle[] };
+type BatchHandle = { slots: { slot: BatchSlot; i: number }[] };
+
+/**
+ * Quân đã đứng yên (không rơi, không đang chiếu phim) vẽ chung theo (loại, màu): một InstancedMesh
+ * thân quân + một lớp xuyên vật cản, cùng bóng tròn giả. Số lệnh vẽ không tăng theo số quân trên bàn:
+ * cuối ván ~60 quân × 2 lệnh vẽ (và 60 lượt bóng) trước đây là quá nặng với Safari trên điện thoại.
+ */
+class PieceBatch {
+  readonly root = new Group();
+  private groups = new Map<string, BatchSlot>();
+  private blob: BatchSlot | null = null;
+  private tmp = new Matrix4();
+
+  constructor(private kit: PieceKit) {
+    this.root.name = "piece-batch";
+  }
+
+  private make(
+    geometry: InstancedMesh["geometry"],
+    material: Material,
+    cap: number,
+  ) {
+    const mesh = new InstancedMesh(geometry, material, cap);
+    mesh.count = 0;
+    mesh.frustumCulled = false;
+    this.root.add(mesh);
+    return mesh;
+  }
+
+  private group(kind: PieceKind, color: string): BatchSlot {
+    const key = `${kind}|${color}`;
+    let g = this.groups.get(key);
+    if (!g) {
+      const solid = this.make(
+        this.kit.geometry[kind],
+        this.kit.material(color),
+        BATCH_CAP[kind],
+      );
+      solid.castShadow = true;
+      solid.receiveShadow = true;
+      // Phần bị núi / cây che vẫn hiện viền màu người chơi.
+      const xray = this.make(
+        this.kit.geometry[kind],
+        this.kit.xrayMaterial(color),
+        BATCH_CAP[kind],
+      );
+      xray.renderOrder = 20;
+      g = { mesh: [solid, xray], owners: [] };
+      this.groups.set(key, g);
+    }
+    return g;
+  }
+
+  private blobs(): BatchSlot {
+    if (!this.blob)
+      this.blob = {
+        mesh: [this.make(this.kit.blob, this.kit.blobMat, BLOB_CAP)],
+        owners: [],
+      };
+    return this.blob;
+  }
+
+  private push(slot: BatchSlot, matrix: Matrix4, handle: BatchHandle) {
+    const i = slot.owners.length;
+    if (i >= slot.mesh[0].instanceMatrix.count) return false;
+    for (const m of slot.mesh) {
+      m.setMatrixAt(i, matrix);
+      m.count = i + 1;
+      m.visible = true;
+      m.instanceMatrix.needsUpdate = true;
+    }
+    slot.owners.push(handle);
+    handle.slots.push({ slot, i });
+    return true;
+  }
+
+  /** Thêm một quân đứng yên; hết chỗ thì null (quân tự vẽ như cũ). */
+  add(
+    kind: PieceKind,
+    color: string,
+    matrix: Matrix4,
+    blob: boolean,
+  ): BatchHandle | null {
+    const handle: BatchHandle = { slots: [] };
+    if (!this.push(this.group(kind, color), matrix, handle)) return null;
+    if (
+      blob &&
+      !this.push(
+        this.blobs(),
+        this.tmp.multiplyMatrices(matrix, BLOB_OFFSET),
+        handle,
+      )
+    ) {
+      this.remove(handle);
+      return null;
+    }
+    return handle;
+  }
+
+  /** Bỏ một quân: quân cuối dời vào chỗ trống. */
+  remove(handle: BatchHandle) {
+    for (const { slot, i } of handle.slots) {
+      const last = slot.owners.length - 1;
+      if (i !== last) {
+        const moved = slot.owners[last];
+        for (const m of slot.mesh) {
+          m.getMatrixAt(last, this.tmp);
+          m.setMatrixAt(i, this.tmp);
+        }
+        slot.owners[i] = moved;
+        for (const s of moved.slots) if (s.slot === slot) s.i = i;
+      }
+      slot.owners.pop();
+      for (const m of slot.mesh) {
+        m.count = last;
+        // Hết quân thì khỏi tốn lệnh vẽ rỗng.
+        m.visible = last > 0;
+        m.instanceMatrix.needsUpdate = true;
+      }
+    }
+    handle.slots = [];
+  }
+
+  dispose() {
+    this.root.traverse((o) => (o as InstancedMesh).dispose?.());
+    this.root.clear();
+  }
+}
+
+const BATCH_POS = new Vector3();
+const BATCH_ROT = new Quaternion();
+const BATCH_UP = new Vector3(0, 1, 0);
+const BATCH_ONE = new Vector3(1, 1, 1);
+const BATCH_M = new Matrix4();
+
 /** Chiều cao quân / chiều dài đường: mặt cắt của phim xây dựng đi hết từ móng tới nóc. */
 const PIECE_H: Record<PieceKind, number> = {
   ROAD: 0.07,
@@ -111,6 +260,7 @@ function Piece({
   fresh,
   cine,
   cineKey,
+  batch,
 }: {
   kind: PieceKind;
   color: string;
@@ -120,6 +270,7 @@ function Piece({
   fresh: boolean;
   cine?: CineDirector | null;
   cineKey: string;
+  batch: PieceBatch;
 }) {
   const kit = usePieceKit();
   const { tier, reduced } = useQuality();
@@ -128,14 +279,50 @@ function Piece({
   const xray = useRef<Mesh>(null);
   const old = useRef<Mesh>(null);
   const ring = useRef<Mesh>(null);
+  const blob = useRef<Mesh>(null);
   const start = useRef<number | null>(null);
   const mode = useRef<PieceMode>(isNew ? "pending" : "static");
   const upgrade = isNew && kind === "CITY";
+  const blobbed = tier.shadowMap === 0 && kind !== "ROAD";
+  // Chỗ trong nhóm vẽ chung (quân đã đứng yên); null = đang tự vẽ.
+  const handle = useRef<BatchHandle | null>(null);
+  const [px, py, pz] = pos;
+  useEffect(
+    () => () => {
+      // Đổi màu / vị trí / mức đồ hoạ hoặc gỡ quân: rời nhóm, khung sau vào lại nếu đứng yên.
+      if (handle.current) batch.remove(handle.current);
+      handle.current = null;
+      if (solid.current) solid.current.visible = true;
+      if (xray.current) xray.current.visible = true;
+      if (blob.current) blob.current.visible = true;
+    },
+    [batch, kind, color, px, py, pz, rotY, blobbed],
+  );
 
   useFrame((state) => {
     const m = mode.current;
     const g = body.current;
-    if (m === "static" || !g) return;
+    if (!g) return;
+    if (m === "static") {
+      if (handle.current) return;
+      const h = batch.add(
+        kind,
+        color,
+        BATCH_M.compose(
+          BATCH_POS.set(px, py, pz),
+          BATCH_ROT.setFromAxisAngle(BATCH_UP, rotY),
+          BATCH_ONE,
+        ),
+        blobbed,
+      );
+      if (!h) return;
+      handle.current = h;
+      if (solid.current) solid.current.visible = false;
+      if (xray.current) xray.current.visible = false;
+      if (blob.current) blob.current.visible = false;
+      state.invalidate();
+      return;
+    }
     const st = cine?.status(cineKey) ?? null;
     const oldMesh = old.current;
     if (st?.state === "wait") {
@@ -265,8 +452,9 @@ function Piece({
         />
       )}
       {isNew && !upgrade && <Dust startAt={start} />}
-      {tier.shadowMap === 0 && kind !== "ROAD" && (
+      {blobbed && (
         <mesh
+          ref={blob}
           geometry={kit.blob}
           material={kit.blobMat}
           position={[0.03, 0.004, 0.03]}
@@ -397,6 +585,8 @@ export default function Pieces({
   /** Bộ điều phối phim xây dựng (null = không có phim, chỉ hiệu ứng rơi). */
   cine?: CineDirector | null;
 }) {
+  const kit = usePieceKit();
+  const batch = useDisposable(() => new PieceBatch(kit), [kit]);
   // Quân có sẵn lúc mở bàn thì không chạy hiệu ứng rơi; chỉ quân mới xây sau đó mới rơi.
   const [initial] = useState(
     () =>
@@ -431,6 +621,7 @@ export default function Pieces({
 
   return (
     <>
+      <primitive object={batch.root} />
       {Object.entries(view.roads).map(([edgeId, owner]) => {
         const pose = edgePose(geo, edgeId);
         if (!pose) return null;
@@ -446,6 +637,7 @@ export default function Pieces({
             fresh={!!fresh?.edges.has(edgeId)}
             cine={cine}
             cineKey={key}
+            batch={batch}
           />
         );
       })}
@@ -467,6 +659,7 @@ export default function Pieces({
             fresh={!!fresh?.vertices.has(vertexId)}
             cine={cine}
             cineKey={key}
+            batch={batch}
           />
         );
       })}

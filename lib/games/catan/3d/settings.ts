@@ -131,8 +131,11 @@ export function nextQuality(
   return current;
 }
 
-/** Các nấc độ phân giải vẽ (DPR) bộ tự chỉnh trên điện thoại được dùng, từ cao xuống 1. */
-export const DPR_STEPS = [1.5, 1.3, 1.15, 1];
+/**
+ * Các nấc độ phân giải vẽ (DPR) bộ tự chỉnh trên điện thoại được dùng, từ cao xuống. Không tự xuống
+ * dưới 1,15: ở DPR 1 màn điện thoại (2–3 điểm ảnh thật cho mỗi điểm vẽ) mờ và răng cưa rõ.
+ */
+export const DPR_STEPS = [1.5, 1.3, 1.15];
 /** FPS muốn đạt khi chọn nấc DPR (màn 60 Hz, chừa chút dư). */
 export const DPR_AIM_FPS = 58;
 

@@ -123,8 +123,15 @@ export function xrayMaterial(color: string): ShaderMaterial {
 varying vec3 vN;
 varying vec3 vV;
 void main() {
-  vec4 mv = modelViewMatrix * vec4(position, 1.0);
-  vN = normalize(normalMatrix * normal);
+  vec4 local = vec4(position, 1.0);
+  vec3 n = normal;
+  // Quân đứng yên vẽ chung (InstancedMesh): đặt từng bản theo ma trận của nó.
+  #ifdef USE_INSTANCING
+    local = instanceMatrix * local;
+    n = mat3(instanceMatrix) * n;
+  #endif
+  vec4 mv = modelViewMatrix * local;
+  vN = normalize(normalMatrix * n);
   vV = normalize(-mv.xyz);
   gl_Position = projectionMatrix * mv;
 }`,

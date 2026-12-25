@@ -7,11 +7,16 @@ import {
   BackSide,
   BoxGeometry,
   BufferGeometry,
+  type BufferAttribute,
   CanvasTexture,
+  Color,
   CylinderGeometry,
   DoubleSide,
+  DynamicDrawUsage,
   Euler,
   type Group,
+  InstancedBufferAttribute,
+  InstancedMesh,
   Matrix4,
   type Mesh,
   MeshBasicMaterial,
@@ -36,6 +41,7 @@ import { tileRng } from "../../../../../lib/games/catan/3d/rng";
 import {
   RESOURCE_COLOR,
   RESOURCE_NAME,
+  RESOURCES,
 } from "../../../../../lib/games/catan/text";
 import { CLOCK, mergeColored, useDisposable } from "../common";
 import { useQuality } from "../quality/QualityContext";
@@ -164,7 +170,7 @@ function drawIcon(
 }
 
 /** Cánh buồm: màu tài nguyên (cảng 3:1 thì trắng), icon + tỉ lệ đổi. */
-function sailTexture(type: CatanPort["type"]) {
+function sailCanvas(type: CatanPort["type"]) {
   const r = portResource(type);
   const canvas = document.createElement("canvas");
   canvas.width = 192;
@@ -205,6 +211,52 @@ function sailTexture(type: CatanPort["type"]) {
     ctx.textBaseline = "middle";
     ctx.fillText(r ? "2:1" : "3:1", 96, 184);
   }
+  return canvas;
+}
+
+const SAIL_W = 192;
+const SAIL_H = 224;
+/** Lề quanh mỗi buồm trong bộ ảnh (mipmap không loang màu buồm bên cạnh). */
+const SAIL_PAD = 6;
+const SAIL_COLS = 3;
+const SAIL_ROWS = 2;
+const SAIL_CW = SAIL_W + SAIL_PAD * 2;
+const SAIL_CH = SAIL_H + SAIL_PAD * 2;
+const SAIL_AW = SAIL_CW * SAIL_COLS;
+const SAIL_AH = SAIL_CH * SAIL_ROWS;
+/** Các loại cảng theo thứ tự ô trong bộ ảnh buồm. */
+const SAIL_TYPES: CatanPort["type"][] = [
+  "GENERIC_3_1",
+  ...RESOURCES.map((r) => `${r}_2_1` as const),
+];
+
+/** UV của buồm trong ô đầu (trên cùng bên trái) của bộ ảnh; texture lật dọc nên v = 1 là mép trên. */
+const sailUv = (u: number, v: number): [number, number] => [
+  (SAIL_PAD + u * SAIL_W) / SAIL_AW,
+  1 - (SAIL_PAD + (1 - v) * SAIL_H) / SAIL_AH,
+];
+
+/** Độ dời UV từ ô đầu tới ô `i` của bộ ảnh buồm. */
+const sailCell = (i: number): [number, number] => [
+  ((i % SAIL_COLS) * SAIL_CW) / SAIL_AW,
+  -(Math.floor(i / SAIL_COLS) * SAIL_CH) / SAIL_AH,
+];
+
+/** Buồm của mọi loại cảng trong một texture: mọi thuyền dùng chung một vật liệu buồm. */
+function sailAtlas() {
+  const canvas = document.createElement("canvas");
+  canvas.width = SAIL_AW;
+  canvas.height = SAIL_AH;
+  const ctx = canvas.getContext("2d");
+  if (ctx)
+    SAIL_TYPES.forEach((type, i) => {
+      const x = (i % SAIL_COLS) * SAIL_CW;
+      const y = Math.floor(i / SAIL_COLS) * SAIL_CH;
+      const one = sailCanvas(type);
+      // Kéo giãn chính ảnh đó phủ kín lề rồi vẽ đúng cỡ ở giữa: mép buồm liền màu với lề.
+      ctx.drawImage(one, x, y, SAIL_CW, SAIL_CH);
+      ctx.drawImage(one, x + SAIL_PAD, y + SAIL_PAD);
+    });
   const tex = new CanvasTexture(canvas);
   tex.colorSpace = SRGBColorSpace;
   tex.anisotropy = 4;
@@ -426,25 +478,101 @@ function makeKit(): BoatKit {
 }
 
 /**
- * Cầu tàu: hai lối ván (thanh ngang, dầm dọc, tay vịn) từ hai đỉnh cảng xuống một bến nhỏ trên
- * cọc, có cọc buộc thuyền và cuộn dây. Một khối gộp sẵn mỗi cảng, phủ vân gỗ.
+ * Mọi thuyền vẽ chung: mỗi bộ phận (thân, buồm tam giác, xà, buồm vuông, cờ) một InstancedMesh, mỗi
+ * thuyền một chỗ. 9 thuyền × 5 lượt vẽ trước đây là quá nhiều với Safari trên điện thoại.
  */
-function Pier({ place, kit }: { place: PortPlacement; kit: BoatKit }) {
-  const geometry = useDisposable(() => pierGeometry(place), [place]);
-  return (
-    <mesh
-      geometry={geometry}
-      material={kit.pierMat}
-      castShadow
-      receiveShadow
-      dispose={null}
-    />
+type Fleet = {
+  body: InstancedMesh;
+  jib: InstancedMesh;
+  rods: InstancedMesh;
+  sail: InstancedMesh;
+  flag: InstancedMesh;
+  dispose: () => void;
+};
+
+function makeFleet(kit: BoatKit, ports: readonly PortPlacement[]): Fleet {
+  const n = Math.max(1, ports.length);
+  const atlas = sailAtlas();
+  const sailGeo = kit.sail.clone();
+  const uv = sailGeo.attributes.uv as BufferAttribute;
+  for (let i = 0; i < uv.count; i++)
+    uv.setXY(i, ...sailUv(uv.getX(i), uv.getY(i)));
+  const cells = new InstancedBufferAttribute(new Float32Array(n * 2), 2);
+  ports.forEach((p, i) =>
+    cells.setXY(i, ...sailCell(Math.max(0, SAIL_TYPES.indexOf(p.port.type)))),
   );
+  sailGeo.setAttribute("aCell", cells);
+  // Vải buồm hơi tự sáng như ánh nắng xuyên qua; mỗi thuyền lấy ô buồm của loại cảng mình.
+  const sailMat = new MeshStandardMaterial({
+    map: atlas,
+    emissiveMap: atlas,
+    emissive: "#ffffff",
+    emissiveIntensity: 0.18,
+    side: DoubleSide,
+    roughness: 0.9,
+  });
+  sailMat.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nattribute vec2 aCell;")
+      .replace(
+        "#include <uv_vertex>",
+        "#include <uv_vertex>\nvMapUv += aCell;\nvEmissiveMapUv += aCell;",
+      );
+  };
+  sailMat.customProgramCacheKey = () => "ct-sail-atlas";
+  const flagMat = new MeshStandardMaterial({
+    color: "#ffffff",
+    side: DoubleSide,
+    flatShading: true,
+  });
+  const make = (
+    g: BufferGeometry,
+    m: MeshStandardMaterial,
+    shadow: boolean,
+  ) => {
+    const mesh = new InstancedMesh(g, m, n);
+    mesh.count = ports.length;
+    mesh.castShadow = shadow;
+    mesh.frustumCulled = false;
+    mesh.instanceMatrix.setUsage(DynamicDrawUsage);
+    return mesh;
+  };
+  const body = make(kit.body, kit.hullMat, true);
+  body.receiveShadow = true;
+  const jib = make(kit.jib, kit.jibMat, true);
+  const rods = make(kit.rods, kit.wood, true);
+  const sail = make(sailGeo, sailMat, true);
+  const flag = make(kit.flag, flagMat, false);
+  const color = new Color();
+  ports.forEach((p, i) => {
+    const r = portResource(p.port.type);
+    flag.setColorAt(i, color.set(r ? RESOURCE_COLOR[r] : "#ffffff"));
+  });
+  return {
+    body,
+    jib,
+    rods,
+    sail,
+    flag,
+    dispose() {
+      atlas.dispose();
+      sailGeo.dispose();
+      sailMat.dispose();
+      flagMat.dispose();
+      [body, jib, rods, sail, flag].forEach((m) => m.dispose());
+    },
+  };
 }
+
+const SLOT = new Matrix4();
+const PARENT_INV = new Matrix4();
+const IDENTITY = new Matrix4();
 
 function Boat({
   place,
   kit,
+  fleet,
+  slot,
   owned,
   mineColor,
   onPort,
@@ -452,35 +580,23 @@ function Boat({
 }: {
   place: PortPlacement;
   kit: BoatKit;
+  fleet: Fleet;
+  slot: number;
   owned: boolean;
   mineColor: string;
   onPort?: (port: CatanPort, owned: boolean, x: number, y: number) => void;
   focused: boolean;
 }) {
   const bob = useRef<Group>(null);
+  const head = useRef<Group>(null);
   const focusRing = useRef<Mesh>(null);
   const ownRing = useRef<Mesh>(null);
   const sail = useRef<Group>(null);
-  const flag = useRef<Mesh>(null);
+  const flag = useRef<Group>(null);
   const [hover, setHover] = useState(false);
   useCursor(hover && !!onPort);
-  const r = portResource(place.port.type);
-  const mats = useDisposable(() => {
-    const tex = sailTexture(place.port.type);
-    return {
-      sail: new MeshStandardMaterial({
-        map: tex,
-        emissiveMap: tex,
-        emissive: "#ffffff",
-        emissiveIntensity: 0.18,
-        side: DoubleSide,
-        roughness: 0.9,
-      }),
-      flag: new MeshStandardMaterial({
-        color: r ? RESOURCE_COLOR[r] : "#ffffff",
-        side: DoubleSide,
-        flatShading: true,
-      }),
+  const mats = useDisposable(
+    () => ({
       outline: new MeshBasicMaterial({ color: mineColor, side: BackSide }),
       ring: new MeshBasicMaterial({
         color: mineColor,
@@ -490,14 +606,12 @@ function Boat({
         side: DoubleSide,
       }),
       dispose() {
-        tex.dispose();
-        this.sail.dispose();
-        this.flag.dispose();
         this.outline.dispose();
         this.ring.dispose();
       },
-    };
-  }, [place.port.type, mineColor]);
+    }),
+    [mineColor],
+  );
   const phase = useMemo(
     () => tileRng(7, place.port.edge)() * 10,
     [place.port.edge],
@@ -536,6 +650,25 @@ function Boat({
       focusRing.current.scale.setScalar(1 + Math.sin(t * 4) * 0.04);
       kit.focusMat.opacity = 0.84 + 0.12 * Math.sin(t * 4);
     }
+    // Ghi vị trí thân / buồm / cờ của thuyền này vào chỗ của nó trong các InstancedMesh chung.
+    const h = head.current;
+    const s = sail.current;
+    const f = flag.current;
+    if (!h || !s || !f) return;
+    h.updateWorldMatrix(true, true);
+    const inv = PARENT_INV.copy(
+      fleet.body.parent?.matrixWorld ?? IDENTITY,
+    ).invert();
+    SLOT.multiplyMatrices(inv, h.matrixWorld);
+    fleet.body.setMatrixAt(slot, SLOT);
+    fleet.jib.setMatrixAt(slot, SLOT);
+    SLOT.multiplyMatrices(inv, s.matrixWorld);
+    fleet.rods.setMatrixAt(slot, SLOT);
+    fleet.sail.setMatrixAt(slot, SLOT);
+    SLOT.multiplyMatrices(inv, f.matrixWorld);
+    fleet.flag.setMatrixAt(slot, SLOT);
+    for (const m of [fleet.body, fleet.jib, fleet.rods, fleet.sail, fleet.flag])
+      m.instanceMatrix.needsUpdate = true;
   });
 
   const click = (e: ThreeEvent<MouseEvent>) => {
@@ -565,15 +698,8 @@ function Boat({
         />
       )}
       <group ref={bob}>
-        <group rotation={[0, heading, 0]}>
-          {/* Vỏ, cabin, thùng hàng, cột buồm, sào mũi: một khối gộp sẵn. */}
-          <mesh
-            geometry={kit.body}
-            material={kit.hullMat}
-            castShadow
-            receiveShadow
-            dispose={null}
-          />
+        {/* Thân, buồm, cờ vẽ trong các InstancedMesh chung (Fleet); ở đây chỉ giữ khung vị trí. */}
+        <group ref={head} rotation={[0, heading, 0]}>
           {owned && (
             <mesh
               geometry={kit.shell}
@@ -582,34 +708,9 @@ function Boat({
               dispose={null}
             />
           )}
-          <mesh
-            geometry={kit.jib}
-            material={kit.jibMat}
-            castShadow
-            dispose={null}
-          />
           {/* Buồm vuông trên hai xà, cả cụm quay mặt về camera quanh cột buồm. */}
-          <group ref={sail} position={[MAST.x, 0, 0]}>
-            <mesh
-              geometry={kit.sail}
-              material={mats.sail}
-              castShadow
-              dispose={null}
-            />
-            <mesh
-              geometry={kit.rods}
-              material={kit.wood}
-              castShadow
-              dispose={null}
-            />
-          </group>
-          <mesh
-            ref={flag}
-            geometry={kit.flag}
-            material={mats.flag}
-            position={[MAST.x, MAST.top, 0]}
-            dispose={null}
-          />
+          <group ref={sail} position={[MAST.x, 0, 0]} />
+          <group ref={flag} position={[MAST.x, MAST.top, 0]} />
         </group>
         <mesh
           geometry={kit.hit}
@@ -659,24 +760,49 @@ export default function Harbors({
   focusEdge?: string | null;
 }) {
   const kit = useDisposable(makeKit, []);
+  const fleet = useDisposable(
+    () => makeFleet(kit, geo.ports),
+    [kit, geo.ports],
+  );
+  // Cầu tàu (hai lối ván, bến trên cọc, cọc buộc thuyền) của mọi cảng gộp một khối đứng yên.
+  const piers = useDisposable(() => {
+    const parts = geo.ports.map((p) => pierGeometry(p));
+    const merged =
+      (parts.length ? mergeGeometries(parts, false) : null) ??
+      new BufferGeometry();
+    parts.forEach((g) => g.dispose());
+    return merged;
+  }, [geo.ports]);
   return (
     <>
-      {geo.ports.map((place) => {
+      <mesh
+        geometry={piers}
+        material={kit.pierMat}
+        castShadow
+        receiveShadow
+        dispose={null}
+      />
+      <primitive object={fleet.body} />
+      <primitive object={fleet.jib} />
+      <primitive object={fleet.rods} />
+      <primitive object={fleet.sail} />
+      <primitive object={fleet.flag} />
+      {geo.ports.map((place, i) => {
         const owned = [place.a.id, place.b.id].some(
           (id) => view.buildings[id]?.owner === view.you,
         );
         return (
-          <group key={place.port.edge}>
-            <Pier place={place} kit={kit} />
-            <Boat
-              place={place}
-              kit={kit}
-              owned={owned}
-              mineColor={mineColor}
-              onPort={onPort}
-              focused={focusEdge === place.port.edge}
-            />
-          </group>
+          <Boat
+            key={place.port.edge}
+            place={place}
+            kit={kit}
+            fleet={fleet}
+            slot={i}
+            owned={owned}
+            mineColor={mineColor}
+            onPort={onPort}
+            focused={focusEdge === place.port.edge}
+          />
         );
       })}
     </>

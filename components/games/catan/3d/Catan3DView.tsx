@@ -185,8 +185,11 @@ const DPR_WINDOW = 2;
 const DPR_SAMPLES = 2;
 /** Dưới mức này (màn 60 Hz) thì hạ DPR. */
 const DPR_MIN_FPS = 50;
-/** Hạ DPR mà FPS tăng chưa tới mức này thì máy không nghẽn ở điểm ảnh: trả lại độ nét cũ. */
-const DPR_MIN_GAIN = 1.1;
+/**
+ * Hạ DPR mà FPS tăng chưa tới 20% thì máy không nghẽn chủ yếu ở điểm ảnh: hình mờ đi không đáng,
+ * trả lại độ nét cũ.
+ */
+const DPR_MIN_GAIN = 1.2;
 
 /**
  * Điện thoại: hạ độ phân giải vẽ khi không giữ được ~50 FPS (GPU điện thoại thường nghẽn ở số
