@@ -74,9 +74,12 @@ const tmpView = new Vector3();
 export function FadeController({
   targets,
   enabled,
+  extra,
 }: {
   targets: readonly FadeTarget[];
   enabled: boolean;
+  /** Mục tiêu thêm đọc mỗi khung (vd. công trường đang chiếu phim), không cần render lại. */
+  extra?: () => FadeTarget | null;
 }) {
   useFrame(({ camera, gl }) => {
     if (!enabled) {
@@ -87,7 +90,8 @@ export function FadeController({
     const h = gl.domElement.height;
     const p = camera.projectionMatrix.elements;
     let n = 0;
-    for (const t of targets) {
+    const more = extra?.();
+    for (const t of more ? [...targets, more] : targets) {
       if (n >= MAX_FADE_TARGETS) break;
       tmpView.set(t.x, t.y, t.z).applyMatrix4(camera.matrixWorldInverse);
       const depth = -tmpView.z;

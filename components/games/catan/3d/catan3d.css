@@ -290,3 +290,129 @@
   opacity: 0;
   pointer-events: none;
 }
+
+/* Phim xây dựng: thanh tiến trình phía dưới vùng đảo + mũi tên chỉ công trường. */
+.ct3d-cine {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  z-index: 6;
+  width: min(440px, 72%);
+  padding: 7px 10px 9px 12px;
+  border: 1px solid #f2c14e66;
+  border-radius: 14px;
+  background: #0b1822eb;
+  box-shadow: 0 8px 22px #0007;
+  color: #e9f1f6;
+  transform: translate(-50%, 0);
+  animation: ct3d-cine-in 0.22s ease-out;
+}
+.ct3d-cine[style*="top"] {
+  bottom: auto;
+  transform: translate(-50%, calc(-100% - 14px));
+}
+@keyframes ct3d-cine-in {
+  from {
+    opacity: 0;
+    margin-top: 8px;
+  }
+}
+.ct3d-cine-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 13px;
+}
+.ct3d-cine-head em {
+  font-style: normal;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.ct3d-cine-head b {
+  color: #ffe6a3;
+  white-space: nowrap;
+}
+.ct3d-cine-phase {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: #a9bccb;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ct3d-cine-head small {
+  color: #8aa0b0;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.ct3d-cine-head button {
+  flex: none;
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid #2c4a5f;
+  border-radius: 8px;
+  background: #102231;
+  color: #dbe6ee;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.ct3d-cine-head button:hover,
+.ct3d-cine-head button:focus-visible {
+  border-color: #f2c14e;
+  color: #ffe6a3;
+}
+.ct3d-cine-track {
+  display: flex;
+  gap: 3px;
+  margin-top: 7px;
+}
+.ct3d-cine-track span {
+  height: 5px;
+  flex-basis: 0;
+  overflow: hidden;
+  border-radius: 3px;
+  background: #21384a;
+}
+.ct3d-cine-track i {
+  display: block;
+  height: 100%;
+  background: #f2c14e;
+  transform: scaleX(0);
+  transform-origin: left;
+}
+.ct3d-cine-arrow {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 5;
+  width: 0;
+  height: 0;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s;
+}
+.ct3d-cine-arrow svg {
+  position: absolute;
+  top: -18px;
+  left: -18px;
+  width: 36px;
+  height: 36px;
+  color: var(--ct-cine-c, #f2c14e);
+  filter: drop-shadow(0 2px 4px #000a);
+}
+@media (max-height: 540px) {
+  .ct3d-cine {
+    width: min(360px, 80%);
+    padding: 5px 8px 7px 10px;
+  }
+  .ct3d-cine-head {
+    font-size: 12px;
+  }
+  .ct3d-cine-head button {
+    height: 24px;
+    padding: 0 8px;
+  }
+}

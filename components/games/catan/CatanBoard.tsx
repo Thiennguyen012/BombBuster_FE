@@ -279,6 +279,9 @@ function Table({
   const swipe = useRef<{ x: number; y: number } | null>(null);
   const [devPick, setDevPick] = useState<"INVENTION" | "MONOPOLY" | null>(null);
   const [showCosts, setShowCosts] = useState(false);
+  // Phim xây dựng (bàn 3D): mở hộp / menu hay bấm Kết thúc lượt thì bỏ qua ngay, không chặn HUD.
+  const [cineSkip, setCineSkip] = useState(0);
+  const menuOpen = trading || !!shop || !!devPick || !!portFocus || showCosts;
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [resultsClosed, setResultsClosed] = useState(false);
 
@@ -1005,6 +1008,9 @@ function Table({
                   onPort={view.me ? onPort3d : undefined}
                   portFocus={portFocus?.port.edge ?? null}
                   onPortClose={closePort}
+                  uiBusy={menuOpen || !!pending}
+                  menuOpen={menuOpen}
+                  cineSkip={cineSkip}
                 />
               </Suspense>
             </Scene3DBoundary>
@@ -1315,9 +1321,12 @@ function Table({
                   type="button"
                   className="ct-btn ct-btn-go ct-action-btn"
                   disabled={!canAct || paused}
-                  onClick={() =>
-                    act({ type: pairedPhase ? "END_PAIRED_TURN" : "END_TURN" })
-                  }
+                  onClick={() => {
+                    setCineSkip((n) => n + 1);
+                    act({
+                      type: pairedPhase ? "END_PAIRED_TURN" : "END_TURN",
+                    });
+                  }}
                   title={pairedPhase ? "Kết thúc lượt phụ" : "Kết thúc lượt"}
                   data-testid="ct-end-turn"
                 >

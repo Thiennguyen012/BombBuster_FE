@@ -1,4 +1,5 @@
 import { useCallback, useSyncExternalStore } from "react";
+import { CINE_PREF_LABEL, type CinePref } from "./cinematic";
 
 /** Cài đặt chế độ xem bàn Catan (2D / 3D) và đồ hoạ 3D, lưu trong localStorage. */
 
@@ -14,6 +15,8 @@ export type View3DSettings = {
   autoCamera: boolean;
   /** Chế độ rõ ràng (phím C): ẩn cây, núi, thú vật… chỉ giữ mặt đất màu, thẻ số và quân cờ. */
   clarity: boolean;
+  /** Phim xây dựng: mọi công trình / chỉ của mình / tắt (dùng hiệu ứng rơi nhanh). */
+  cinematic: CinePref;
 };
 
 export const DEFAULT_SETTINGS: View3DSettings = {
@@ -22,6 +25,7 @@ export const DEFAULT_SETTINGS: View3DSettings = {
   ambient: true,
   autoCamera: true,
   clarity: false,
+  cinematic: "mine",
 };
 
 export type QualityTier = {
@@ -118,6 +122,10 @@ function parse(raw: string | null): View3DSettings {
       ambient: data.ambient ?? DEFAULT_SETTINGS.ambient,
       autoCamera: data.autoCamera ?? DEFAULT_SETTINGS.autoCamera,
       clarity: data.clarity ?? DEFAULT_SETTINGS.clarity,
+      cinematic:
+        data.cinematic && data.cinematic in CINE_PREF_LABEL
+          ? data.cinematic
+          : DEFAULT_SETTINGS.cinematic,
     };
   } catch {
     return DEFAULT_SETTINGS;

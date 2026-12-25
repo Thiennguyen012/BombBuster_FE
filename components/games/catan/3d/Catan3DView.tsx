@@ -1,6 +1,15 @@
 "use client";
 
-import React, { memo, useEffect, useMemo, useRef, useState } from "react";
+import React, {
+  memo,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import {
   Bloom,
@@ -19,6 +28,7 @@ import {
   useReducedMotion,
 } from "../../../../lib/games/catan/3d/settings";
 import { boardSeed } from "../../../../lib/games/catan/3d/rng";
+import { CineDirector } from "../../../../lib/games/catan/3d/cinematic";
 import { TerrainField } from "../../../../lib/games/catan/3d/terrain";
 import {
   type BoardGeometry,
@@ -56,6 +66,9 @@ import CameraRig, {
 } from "./interaction/CameraRig";
 import DiceTray, { type DiceRoll } from "./fx/DiceTray";
 import ResourceFlights from "./fx/ResourceFlight";
+import BuildCinematic from "./cinematic/BuildCinematic";
+import CineBar from "./cinematic/CineBar";
+import { siteOf } from "./cinematic/stage";
 import "./catan3d.css";
 
 export type Roll3D = {
@@ -88,6 +101,14 @@ export type Catan3DProps = HexMapProps & {
   portFocus?: string | null;
   /** Bấm ra mặt biển khi đang ở cảng: đóng hộp đổi. */
   onPortClose?: () => void;
+  /** Người chơi đang thao tác (menu mở, đang chọn chỗ xây): phim của người khác không giành camera. */
+  uiBusy?: boolean;
+  /** Có hộp / menu đang mở: bỏ qua phim xây dựng đang chiếu. */
+  menuOpen?: boolean;
+  /** Tăng lên mỗi lần cần bỏ qua phim (bấm Kết thúc lượt…). */
+  cineSkip?: number;
+  /** Bộ điều phối phim dùng từ bên ngoài (phòng thử); mặc định tự tạo. */
+  cineDirector?: CineDirector;
 };
 
 /** Đang ở cảng: ẩn các chỗ xây (tránh bấm nhầm khi hộp đổi đang mở). */
@@ -219,6 +240,21 @@ const StaticWorld = memo(function StaticWorld({
 
 const MemoNumberTokens = memo(NumberTokens);
 
+/**
+ * Thẻ số; ẩn thêm khi camera đang bay theo phim xây dựng (thẻ gần ống kính che mất cảnh). Tự nghe
+ * bộ điều phối để chỉ phần này render lại khi phim bắt đầu / kết thúc, không phải cả cảnh.
+ */
+function CineTokens({
+  cine,
+  hidden,
+  ...rest
+}: React.ComponentProps<typeof NumberTokens> & { cine: CineDirector }) {
+  useSyncExternalStore(cine.subscribe, cine.getVersion, cine.getVersion);
+  return (
+    <MemoNumberTokens {...rest} hidden={!!hidden || !!cine.active?.camera} />
+  );
+}
+
 function Scene({
   props,
   geo,
@@ -233,6 +269,8 @@ function Scene({
   coarse,
   setAutoLevel,
   fade,
+  cine,
+  arrow,
 }: {
   props: Catan3DProps;
   geo: BoardGeometry;
@@ -247,8 +285,26 @@ function Scene({
   coarse: boolean;
   setAutoLevel: (q: Quality) => void;
   fade: React.RefObject<HTMLDivElement | null>;
+  cine: CineDirector;
+  arrow: React.RefObject<HTMLDivElement | null>;
 }) {
   const { view } = props;
+  // Phim xây dựng: nhận công trình mới từ nhật ký trước khi khung hình kế tiếp được vẽ (quân mới
+  // đọc trạng thái phim ngay khung đầu). Bàn 3D đang ẩn thì không xếp phim.
+  const cinePref = props.paused ? "off" : props.settings.cinematic;
+  useLayoutEffect(() => {
+    cine.ingest(view.log, {
+      you: view.you,
+      pref: cinePref,
+      reduced: q.reduced,
+    });
+  }, [cine, view.log, view.you, cinePref, q.reduced]);
+  // Công trường đang chiếu phim: cây, núi phía trước mờ đi cho thấy công nhân (đọc mỗi khung).
+  const cineFade = useCallback((): FadeTarget | null => {
+    const job = cine.active;
+    const s = job ? siteOf(geo, job.kind, job.at) : null;
+    return s ? { x: s.x, y: TILE_TOP + 0.12, z: s.z, r: 0.38 } : null;
+  }, [cine, geo]);
   const portEdge = props.portFocus ?? null;
   const portTarget = useMemo<PortFocus | null>(() => {
     const place = portEdge
@@ -310,8 +366,13 @@ function Scene({
         clarity={clarity}
         ambient={q.ambient}
       />
-      <FadeController targets={fadeTargets} enabled={!clarity} />
-      <MemoNumberTokens
+      <FadeController
+        targets={fadeTargets}
+        enabled={!clarity}
+        extra={cineFade}
+      />
+      <CineTokens
+        cine={cine}
         hexes={geo.hexes}
         robberHex={view.board.robberHex}
         litNumber={props.litNumber ?? null}
@@ -330,6 +391,14 @@ function Scene({
           geo={geo}
           colorOf={props.colorOf}
           fresh={props.fresh}
+          cine={cine}
+        />
+        <BuildCinematic
+          director={cine}
+          geo={geo}
+          field={field}
+          colorOf={props.colorOf}
+          arrow={arrow}
         />
         <Robber
           view={view}
@@ -382,6 +451,7 @@ function Scene({
         port={portTarget}
         reduced={q.reduced}
         fade={fade}
+        cine={cine}
       />
       {q.tier.post && (
         <EffectComposer multisampling={0}>
@@ -463,6 +533,9 @@ function ResumeRender({ paused }: { paused: boolean }) {
 
 export default function Catan3DView(props: Catan3DProps) {
   const { view, settings, frame, onFail, onReady, onQuality } = props;
+  const [ownCine] = useState(() => new CineDirector());
+  const cine = props.cineDirector ?? ownCine;
+  const cineArrow = useRef<HTMLDivElement>(null);
   const reduced = useReducedMotion();
   const [coarse] = useState(isCoarsePointer);
   const [autoLevel, setAutoLevel] = useState<Quality>(
@@ -478,6 +551,16 @@ export default function Catan3DView(props: Catan3DProps) {
     [level, tier, ambient, reduced],
   );
   useEffect(() => onQuality?.(level), [level, onQuality]);
+  // Phim của người khác chỉ giành camera khi mình không đang thao tác và bật Camera tự động.
+  useEffect(() => {
+    cine.configure({ busy: !!props.uiBusy, followOthers: autoCamera });
+  }, [cine, props.uiBusy, autoCamera]);
+  // Không bao giờ chặn HUD: mở hộp / menu, bấm Kết thúc lượt, về 2D thì bỏ qua phim ngay.
+  const skipN = props.cineSkip ?? 0;
+  const cineOff = !!props.menuOpen || !!props.paused;
+  useEffect(() => {
+    if (cineOff || skipN) cine.skip();
+  }, [cine, cineOff, skipN]);
 
   const board = useStableBoard(view.board);
   const geo = useMemo(() => boardGeometry(board), [board]);
@@ -539,6 +622,8 @@ export default function Catan3DView(props: Catan3DProps) {
         }}
         gl={{ antialias: !tier.post, powerPreference: "high-performance" }}
         onCreated={({ gl }) => {
+          // Phim xây dựng: công trình lộ dần theo mặt cắt riêng của vật liệu.
+          gl.localClippingEnabled = true;
           gl.domElement.addEventListener(
             "webglcontextlost",
             (e) => {
@@ -564,6 +649,8 @@ export default function Catan3DView(props: Catan3DProps) {
             coarse={coarse}
             setAutoLevel={setAutoLevel}
             fade={fadeRef}
+            cine={cine}
+            arrow={cineArrow}
           />
           <ReadySignal onReady={onReady} />
           <ResumeRender paused={!!props.paused} />
@@ -572,6 +659,28 @@ export default function Catan3DView(props: Catan3DProps) {
       {/* Giảm chuyển động: camera đổi góc tới / rời cảng bằng mờ dần qua lớp này thay cho bay. */}
       <div className="ct3d-veil" ref={fadeRef} aria-hidden="true" />
       {alert && <div className="ct3d-alert" aria-hidden="true" />}
+      {/* Phim chạy tại chỗ (camera không bay tới): mũi tên chỉ về công trường. */}
+      <div className="ct3d-cine-arrow" ref={cineArrow} aria-hidden="true">
+        <svg viewBox="0 0 36 36">
+          <path
+            d="M6 13h14V6l12 12-12 12v-7H6z"
+            fill="currentColor"
+            stroke="#0b1822"
+            strokeWidth="2"
+            strokeLinejoin="round"
+          />
+        </svg>
+      </div>
+      <CineBar
+        cine={cine}
+        nameOf={props.nameOf}
+        colorOf={props.colorOf}
+        style={
+          focus
+            ? { left: focus.x + focus.w / 2, top: focus.y + focus.h }
+            : undefined
+        }
+      />
       {roll && (
         <div
           className={`ct3d-roll ${seven ? "is-seven" : ""}`}

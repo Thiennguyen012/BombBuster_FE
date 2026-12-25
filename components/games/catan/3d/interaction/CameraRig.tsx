@@ -1,6 +1,12 @@
 "use client";
 
-import React, { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+} from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
 import { MOUSE, type PerspectiveCamera, TOUCH, Vector3 } from "three";
@@ -9,6 +15,15 @@ import type {
   BoardGeometry,
   Vec3,
 } from "../../../../../lib/games/catan/3d/toWorld";
+import {
+  CINE_ARC,
+  CINE_MS,
+  CINE_T,
+  type CineDirector,
+  cinePose,
+  seg,
+} from "../../../../../lib/games/catan/3d/cinematic";
+import { siteOf } from "../cinematic/stage";
 import {
   easeInOutCubic,
   isCompact,
@@ -70,6 +85,9 @@ const orbit = (target: Vector3, dist: number, elev: number, azim = 0) =>
  * dời khung hình để thuyền nằm giữa phần màn hình bên trái hộp, trôi nhẹ khi dừng; null thì bay về
  * đúng góc nhìn lúc mở. Rig: idle → flying → focused → flying → idle; lệnh mới giữa đường bay tiếp
  * từ vị trí hiện tại. `reduced`: giảm chuyển động, đổi góc bằng mờ dần qua `fade` thay cho bay.
+ * `cine`: phim xây dựng. Phim giành camera thì lưu góc đang xem, khoá điều khiển, bay vòng cung tới
+ * công trường, đẩy vào trong đoạn xây rồi về đúng góc cũ; phim nối tiếp lướt thẳng sang chỗ mới;
+ * bỏ qua thì về góc cũ tức thì.
  */
 export default function CameraRig({
   geo,
@@ -81,6 +99,7 @@ export default function CameraRig({
   port = null,
   reduced = false,
   fade,
+  cine = null,
 }: {
   geo: BoardGeometry;
   focus: FocusRect | null;
@@ -91,11 +110,13 @@ export default function CameraRig({
   port?: PortFocus | null;
   reduced?: boolean;
   fade?: React.RefObject<HTMLDivElement | null>;
+  cine?: CineDirector | null;
 }) {
   const camera = useThree((s) => s.camera) as PerspectiveCamera;
   const size = useThree((s) => s.size);
   const invalidate = useThree((s) => s.invalidate);
   const canvas = useThree((s) => s.gl.domElement);
+  const gl = useThree((s) => s.gl);
   const controls = useRef<OrbitControlsImpl>(null);
   /** Đang ở chế độ kéo bản đồ (zoom gần): chuột trái / một ngón = kéo, chuột phải / hai ngón = xoay. */
   const panMode = useRef(false);
@@ -105,6 +126,25 @@ export default function CameraRig({
   /** Độ dời khung hình gốc (px) để tâm đảo nằm giữa vùng trống ngoài HUD. */
   const baseOffset = useRef({ x: 0, y: 0 });
   const rig = useRef<PortRig>(newRig());
+  const cineCam = useRef<CineCam>(newCineCam());
+
+  /** Kết thúc phim: về đúng góc đã lưu, trả quyền cho OrbitControls. */
+  const endCine = useCallback(
+    (c: OrbitControlsImpl) => {
+      const cc = cineCam.current;
+      if (!cc.on) return;
+      cc.on = false;
+      cc.seq = -1;
+      cc.backStart = 0;
+      camera.position.copy(cc.saved.pos);
+      c.target.copy(cc.saved.target);
+      c.minPolarAngle = cc.saved.minPolar;
+      c.enabled = true;
+      c.update();
+      cine?.clearView();
+    },
+    [camera, cine],
+  );
 
   const rect = useMemo<FocusRect>(
     () => focus ?? { x: 0, y: 0, w: size.width, h: size.height },
@@ -137,8 +177,8 @@ export default function CameraRig({
     if (placed.current === key) return;
     const first = placed.current === null;
     placed.current = key;
-    // Đang ở cảng: rig giữ camera, khi về sẽ trả đúng góc cũ.
-    if (!first && rig.current.mode !== "idle") return;
+    // Đang ở cảng / đang chiếu phim: rig giữ camera, khi về sẽ trả đúng góc cũ.
+    if (!first && (rig.current.mode !== "idle" || cineCam.current.on)) return;
     if (first) {
       camera.position.copy(home.pos);
       controls.current?.target.copy(home.target);
@@ -171,6 +211,20 @@ export default function CameraRig({
         tray: [number, number];
       }[];
     };
+    // Đếm tài nguyên GPU (kiểm tra rò rỉ sau nhiều lần xây).
+    (w as { __ct3dInfo?: () => Record<string, unknown> }).__ct3dInfo =
+      (): Record<string, unknown> => ({
+        geometries: gl.info.memory.geometries,
+        textures: gl.info.memory.textures,
+        programs: gl.info.programs?.length ?? 0,
+        calls: gl.info.render.calls,
+        triangles: gl.info.render.triangles,
+      });
+    (w as { __ct3dPose?: () => unknown }).__ct3dPose = () => ({
+      pos: camera.position.toArray(),
+      target: controls.current?.target.toArray() ?? null,
+      enabled: controls.current?.enabled ?? null,
+    });
     w.__ct3dCam = (t, p) => {
       if (controls.current) controls.current.minPolarAngle = 0;
       goal.current = {
@@ -208,8 +262,10 @@ export default function CameraRig({
       delete w.__ct3dCam;
       delete w.__ct3dLook;
       delete w.__ct3dPorts;
+      delete (w as { __ct3dInfo?: unknown }).__ct3dInfo;
+      delete (w as { __ct3dPose?: unknown }).__ct3dPose;
     };
-  }, [invalidate, geo, camera, canvas]);
+  }, [invalidate, geo, camera, canvas, gl]);
 
   // Lệnh từ nút HUD.
   const lastCommand = useRef(0);
@@ -218,6 +274,11 @@ export default function CameraRig({
     lastCommand.current = command.n;
     const c = controls.current;
     if (!c || rig.current.mode !== "idle") return;
+    // Bấm nút camera giữa phim: bỏ qua phim, về góc cũ rồi làm theo lệnh.
+    if (cineCam.current.on) {
+      cine?.skip();
+      endCine(c);
+    }
     if (command.kind === "top") {
       topMode.current = true;
       c.minPolarAngle = 0;
@@ -231,7 +292,7 @@ export default function CameraRig({
     }
     returnAt.current = null;
     invalidate();
-  }, [command, home, dist, invalidate]);
+  }, [command, home, dist, invalidate, cine, endCine]);
 
   // Lướt tới chỗ người khác vừa hành động, giữ góc nhìn hiện tại, rồi quay lại sau ~2,4 giây.
   const lastGlide = useRef<string | null>(glideTo?.key ?? null);
@@ -239,6 +300,8 @@ export default function CameraRig({
     if (!glideTo || glideTo.key === lastGlide.current) return;
     lastGlide.current = glideTo.key;
     if (!autoCamera || zoomTo || rig.current.mode !== "idle") return;
+    // Công trình này có phim (camera bay tới hoặc mũi tên chỉ tới): không lướt nữa.
+    if (cine?.has(Number(glideTo.key)) || cineCam.current.on) return;
     const c = controls.current;
     if (!c) return;
     const p = new Vector3(...glideTo.point);
@@ -249,7 +312,7 @@ export default function CameraRig({
     goal.current = { target, pos: target.clone().add(offset) };
     returnAt.current = performance.now() + 2400;
     invalidate();
-  }, [glideTo, autoCamera, zoomTo, home, camera, invalidate]);
+  }, [glideTo, autoCamera, zoomTo, home, camera, invalidate, cine]);
 
   // Chạm lần 1 trên điện thoại: phóng tới chỗ chọn; bỏ chọn thì trở về.
   const zoomKey = zoomTo ? zoomTo.join(",") : "";
@@ -281,6 +344,11 @@ export default function CameraRig({
     const r = rig.current;
     if (!c) return;
     if (port) {
+      // Mở cảng giữa phim: bỏ qua phim, lưu góc nhìn gốc (trước phim) cho cảng.
+      if (cineCam.current.on) {
+        cine?.skip();
+        endCine(c);
+      }
       if (r.mode === "idle") {
         r.saved.pos.copy(camera.position);
         r.saved.target.copy(c.target);
@@ -317,10 +385,104 @@ export default function CameraRig({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [portKey]);
 
+  /**
+   * Phim xây dựng giành camera (mỗi khung, sau khi bộ điều phối đã chạy đồng hồ). Trả về true khi
+   * camera đang do phim điều khiển.
+   */
+  const runCine = (
+    c: OrbitControlsImpl,
+    director: CineDirector,
+    size: { width: number; height: number },
+  ): boolean => {
+    const f = director.current;
+    const cc = cineCam.current;
+    const now = performance.now();
+    if (f && f.job.camera) {
+      if (!cc.on) {
+        cc.on = true;
+        cc.saved.pos.copy(camera.position);
+        cc.saved.target.copy(c.target);
+        cc.saved.minPolar = c.minPolarAngle;
+        cc.look.copy(c.target);
+        c.enabled = false;
+        goal.current = null;
+        returnAt.current = null;
+        if (panMode.current) {
+          panMode.current = false;
+          setDragMode(c, false, canvas);
+        }
+        applyOffset(camera, baseOffset.current, 0, size);
+      }
+      cc.backStart = 0;
+      if (cc.seq !== f.job.seq) {
+        cc.seq = f.job.seq;
+        cc.fromPos.copy(camera.position);
+        cc.fromLook.copy(cc.look);
+      }
+      const view =
+        director.view ??
+        director.setView([
+          cc.saved.pos.x - cc.saved.target.x,
+          cc.saved.pos.z - cc.saved.target.z,
+        ]);
+      const site = siteOf(geo, f.job.kind, f.job.at);
+      if (site) {
+        const push = easeInOutCubic(seg(f.t, CINE_T.build, CINE_T.buildEnd));
+        const pose = cinePose(
+          [site.x, site.y, site.z],
+          f.job.kind,
+          view[0],
+          view[1],
+          push,
+        );
+        // Phim đầu: bay vòng cung 0–800 ms; phim nối tiếp: lướt thẳng từ chỗ cũ trong 600 ms.
+        const fly = f.job.short
+          ? seg(f.elapsed, 0, 600)
+          : seg(f.t, 0, CINE_T.flyEnd);
+        const e = easeInOutCubic(fly);
+        cc.pos.lerpVectors(cc.fromPos, cc.tmp.set(...pose.pos), e);
+        if (!f.job.short) cc.pos.y += Math.sin(Math.PI * fly) * CINE_ARC;
+        cc.look.lerpVectors(cc.fromLook, cc.tmp.set(...pose.look), e);
+        // Cuối phim về góc cũ (còn phim kế tiếp thì ở lại, phim sau lướt thẳng sang).
+        const back = f.next
+          ? 0
+          : f.job.short
+            ? seg(f.elapsed, f.dur - 600, f.dur)
+            : seg(f.t, CINE_T.back, CINE_MS);
+        if (back > 0) {
+          const eb = easeInOutCubic(back);
+          cc.pos.lerp(cc.saved.pos, eb);
+          cc.look.lerp(cc.saved.target, eb);
+        }
+        camera.position.copy(cc.pos);
+        camera.lookAt(cc.look);
+      }
+      return true;
+    }
+    if (!cc.on) return false;
+    if (f) {
+      // Phim kế tiếp không giành camera (người khác xây khi mình đang thao tác): lướt về góc cũ.
+      if (!cc.backStart) {
+        cc.backStart = now;
+        cc.fromPos.copy(camera.position);
+        cc.fromLook.copy(cc.look);
+      }
+      const k = easeInOutCubic(seg(now, cc.backStart, cc.backStart + 600));
+      camera.position.lerpVectors(cc.fromPos, cc.saved.pos, k);
+      cc.look.lerpVectors(cc.fromLook, cc.saved.target, k);
+      camera.lookAt(cc.look);
+      if (k < 1) return true;
+    }
+    // Hết phim (hoặc bị bỏ qua): về đúng góc đã lưu.
+    endCine(c);
+    return false;
+  };
+
   useFrame((state, dt) => {
     const c = controls.current;
     if (!c) return;
     const r = rig.current;
+    cine?.setCameraLocked(r.mode !== "idle");
     if (r.mode !== "idle") {
       const now = performance.now();
       if (r.mode === "flying") {
@@ -384,6 +546,10 @@ export default function CameraRig({
       state.invalidate();
       return;
     }
+    if (cine && runCine(c, cine, state.size)) {
+      state.invalidate();
+      return;
+    }
     if (returnAt.current !== null) {
       if (performance.now() >= returnAt.current) {
         returnAt.current = null;
@@ -431,9 +597,11 @@ export default function CameraRig({
       screenSpacePanning={false}
       onEnd={() => {
         if (panMode.current) canvas.style.cursor = "grab";
+        cine?.setDragging(false);
       }}
       onStart={() => {
         if (panMode.current) canvas.style.cursor = "grabbing";
+        cine?.setDragging(true);
         // Người chơi tự xoay: huỷ mọi chuyển động tự động.
         goal.current = null;
         returnAt.current = null;
@@ -461,6 +629,35 @@ function setDragMode(
     ? { ONE: TOUCH.PAN, TWO: TOUCH.DOLLY_ROTATE }
     : { ONE: TOUCH.ROTATE, TWO: TOUCH.DOLLY_PAN };
   canvas.style.cursor = pan ? "grab" : "";
+}
+
+/** Camera của phim xây dựng. */
+type CineCam = {
+  on: boolean;
+  /** Phim đang bay theo (số thứ tự nhật ký); đổi phim thì bay tiếp từ vị trí hiện tại. */
+  seq: number;
+  /** Lúc bắt đầu lướt về khi phim kế tiếp không giành camera (ms; 0 = không). */
+  backStart: number;
+  pos: Vector3;
+  look: Vector3;
+  fromPos: Vector3;
+  fromLook: Vector3;
+  tmp: Vector3;
+  saved: { pos: Vector3; target: Vector3; minPolar: number };
+};
+
+function newCineCam(): CineCam {
+  return {
+    on: false,
+    seq: -1,
+    backStart: 0,
+    pos: new Vector3(),
+    look: new Vector3(),
+    fromPos: new Vector3(),
+    fromLook: new Vector3(),
+    tmp: new Vector3(),
+    saved: { pos: new Vector3(), target: new Vector3(), minPolar: 0 },
+  };
 }
 
 type PortRig = {

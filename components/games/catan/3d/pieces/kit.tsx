@@ -10,8 +10,10 @@ import {
   IcosahedronGeometry,
   MeshBasicMaterial,
   MeshStandardMaterial,
+  Plane,
   RingGeometry,
   type ShaderMaterial,
+  Vector3,
 } from "three";
 import { useDisposable } from "../common";
 import { xrayMaterial } from "../readability";
@@ -50,6 +52,47 @@ export class PieceKit {
     depthWrite: false,
     side: DoubleSide,
   });
+  /**
+   * Phim xây dựng: mặt cắt dùng chung (mỗi lúc chỉ một công trình đang lộ dần) và vật liệu quân bị cắt
+   * theo mặt đó, kèm viền vàng phát sáng ở mép cắt (`clipEdge` 0..1). Một bản cho mọi màu (đổi
+   * `color` khi bắt đầu phim) để chỉ biên dịch shader một lần.
+   */
+  clipPlane = new Plane(new Vector3(0, -1, 0), 0);
+  clipEdge = { value: 0 };
+  clipMaterial = (() => {
+    const m = new MeshStandardMaterial({
+      vertexColors: true,
+      flatShading: true,
+      roughness: 0.55,
+      metalness: 0.05,
+      clippingPlanes: [this.clipPlane],
+      clipShadows: true,
+      // Mặt trong lộ ra ở chỗ cắt tô màu gỗ mới: trông như khối đặc chứ không rỗng ruột.
+      side: DoubleSide,
+    });
+    m.onBeforeCompile = (shader) => {
+      shader.uniforms.uCineEdge = this.clipEdge;
+      shader.fragmentShader =
+        `uniform float uCineEdge;\n${shader.fragmentShader}`
+          .replace(
+            "#include <emissivemap_fragment>",
+            `#include <emissivemap_fragment>
+#if NUM_CLIPPING_PLANES > 0
+  float cineCut = clippingPlanes[ 0 ].w - dot( vClipPosition, clippingPlanes[ 0 ].xyz );
+  // Chỉ mép cắt trên mặt cắt ngang qua (tường), không phải mặt song song với mặt cắt (đỉnh tường).
+  float cineSide = smoothstep( 0.15, 0.7, 1.0 - abs( dot( normal, clippingPlanes[ 0 ].xyz ) ) );
+  totalEmissiveRadiance += vec3( 1.0, 0.78, 0.3 ) * 1.6 * uCineEdge * cineSide * ( 1.0 - smoothstep( 0.0, 0.007, cineCut ) );
+#endif`,
+          )
+          .replace(
+            "#include <dithering_fragment>",
+            `#include <dithering_fragment>
+  if ( ! gl_FrontFacing ) gl_FragColor.rgb = mix( vec3( 0.5, 0.33, 0.18 ), vec3( 0.95, 0.74, 0.4 ), 0.12 + 0.3 * uCineEdge );`,
+          );
+    };
+    m.customProgramCacheKey = () => "cine-clip";
+    return m;
+  })();
   private solid = new Map<string, MeshStandardMaterial>();
   private ghost = new Map<string, MeshStandardMaterial>();
   private glow = new Map<string, MeshBasicMaterial>();
@@ -144,7 +187,7 @@ export class PieceKit {
     [this.robber, this.puff, this.ring, this.blob, this.hexPlate].forEach((g) =>
       g.dispose(),
     );
-    [this.dust, this.blobMat].forEach((m) => m.dispose());
+    [this.dust, this.blobMat, this.clipMaterial].forEach((m) => m.dispose());
     [
       ...this.solid.values(),
       ...this.ghost.values(),

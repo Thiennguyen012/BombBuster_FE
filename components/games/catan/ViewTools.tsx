@@ -7,12 +7,17 @@ import {
   type QualityPref,
   type View3DSettings,
 } from "../../../lib/games/catan/3d/settings";
+import {
+  CINE_PREF_LABEL,
+  type CinePref,
+} from "../../../lib/games/catan/3d/cinematic";
 
 const PREFS: QualityPref[] = ["low", "medium", "high", "auto"];
+const CINE_PREFS: CinePref[] = ["all", "mine", "off"];
 
 /**
  * Nút chuyển bàn 2D ⇄ 3D (lưu localStorage) và, khi đang ở 3D: camera về góc mặc định, nhìn từ
- * trên xuống, cài đặt đồ hoạ (Thấp / Trung bình / Cao / Tự động) + 2 công tắc.
+ * trên xuống, cài đặt đồ hoạ (Thấp / Trung bình / Cao / Tự động) + 2 công tắc + phim xây dựng.
  */
 export default function ViewTools({
   settings,
@@ -215,6 +220,22 @@ export default function ViewTools({
             />
             <span>Camera tự động</span>
           </label>
+          <b>Phim xây dựng</b>
+          <div className="ct-gfx-levels is-three" role="radiogroup">
+            {CINE_PREFS.map((p) => (
+              <button
+                key={p}
+                type="button"
+                role="radio"
+                aria-checked={settings.cinematic === p}
+                className={settings.cinematic === p ? "is-on" : ""}
+                onClick={() => update({ cinematic: p })}
+                data-testid={`ct-cine-${p}`}
+              >
+                {CINE_PREF_LABEL[p]}
+              </button>
+            ))}
+          </div>
         </div>
       )}
     </div>

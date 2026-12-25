@@ -3908,6 +3908,13 @@ button.ct-card:focus-visible {
   color: #c9d7e1;
   font-weight: 700;
 }
+.ct-gfx-levels.is-three {
+  grid-template-columns: repeat(3, 1fr);
+}
+.ct-gfx-levels.is-three button {
+  padding: 0 2px;
+  font-size: 11.5px;
+}
 .ct-gfx-levels button.is-on {
   border-color: #f2c14e;
   background: #3a2f12;

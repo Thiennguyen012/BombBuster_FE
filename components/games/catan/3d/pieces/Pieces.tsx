@@ -21,9 +21,15 @@ import {
   edgePose,
 } from "../../../../../lib/games/catan/3d/toWorld";
 import { longestTrail } from "../../../../../lib/games/catan/3d/longestRoute";
+import {
+  CINE_T,
+  type CineDirector,
+  revealAt,
+  seg,
+} from "../../../../../lib/games/catan/3d/cinematic";
 import { CLOCK, placementMatrix, useDisposable } from "../common";
 import { useQuality } from "../quality/QualityContext";
-import { usePieceKit } from "./kit";
+import { type PieceKind, usePieceKit } from "./kit";
 
 const DROP_H = 1.3;
 const GRAVITY = 12;
@@ -80,60 +86,158 @@ function Dust({ startAt }: { startAt: React.RefObject<number | null> }) {
   );
 }
 
-/** Quân đặt xuống bàn; `animate`: rơi từ trên xuống, nảy nhẹ, tung bụi. */
+type PieceMode = "pending" | "wait" | "film" | "drop" | "static";
+
+/** Chiều cao quân / chiều dài đường: mặt cắt của phim xây dựng đi hết từ móng tới nóc. */
+const PIECE_H: Record<PieceKind, number> = {
+  ROAD: 0.07,
+  SETTLEMENT: 0.165,
+  CITY: 0.3,
+};
+const ROAD_LEN = 0.58;
+
+/**
+ * Quân đặt xuống bàn. Quân mới (`isNew`): nếu có phim xây dựng thì ẩn khi đang chờ trong hàng, lộ
+ * dần theo mặt cắt khi phim chiếu, hiện hẳn khi phim xong / bị bỏ qua; không có phim thì rơi từ trên
+ * xuống, nảy nhẹ, tung bụi (giảm chuyển động: hiện ngay).
+ */
 function Piece({
   kind,
   color,
   pos,
   rotY = 0,
-  animate,
+  isNew,
   fresh,
+  cine,
+  cineKey,
 }: {
-  kind: "ROAD" | "SETTLEMENT" | "CITY";
+  kind: PieceKind;
   color: string;
   pos: [number, number, number];
   rotY?: number;
-  animate: boolean;
+  isNew: boolean;
   fresh: boolean;
+  cine?: CineDirector | null;
+  cineKey: string;
 }) {
   const kit = usePieceKit();
-  const { tier } = useQuality();
+  const { tier, reduced } = useQuality();
   const body = useRef<Group>(null);
+  const solid = useRef<Mesh>(null);
+  const xray = useRef<Mesh>(null);
   const old = useRef<Mesh>(null);
+  const ring = useRef<Mesh>(null);
   const start = useRef<number | null>(null);
-  const upgrade = animate && kind === "CITY";
+  const mode = useRef<PieceMode>(isNew ? "pending" : "static");
+  const upgrade = isNew && kind === "CITY";
 
   useFrame((state) => {
+    const m = mode.current;
     const g = body.current;
-    if (!g || !animate) return;
-    if (start.current === null) start.current = CLOCK.value;
-    const t = CLOCK.value - start.current;
+    if (m === "static" || !g) return;
+    const st = cine?.status(cineKey) ?? null;
+    const oldMesh = old.current;
+    if (st?.state === "wait") {
+      // Chờ tới lượt phim: chưa hiện (nâng cấp thì vẫn thấy nhà cũ).
+      mode.current = "wait";
+      g.visible = false;
+      if (oldMesh) {
+        oldMesh.visible = true;
+        oldMesh.position.y = 0;
+        oldMesh.scale.setScalar(1);
+      }
+      if (ring.current) ring.current.visible = false;
+      return;
+    }
+    if (st?.state === "film") {
+      if (m !== "film") {
+        mode.current = "film";
+        kit.clipMaterial.color.set(color);
+        if (solid.current) solid.current.material = kit.clipMaterial;
+        if (xray.current) xray.current.visible = false;
+      }
+      const t = st.t;
+      const r = revealAt(t);
+      const plane = kit.clipPlane;
+      if (r >= 1) {
+        plane.normal.set(0, -1, 0);
+        plane.constant = 1e3;
+      } else if (kind === "ROAD") {
+        // Đường lộ dần dọc theo chiều dài (trục X cục bộ).
+        const dx = Math.cos(rotY);
+        const dz = -Math.sin(rotY);
+        const front = -ROAD_LEN / 2 - 0.012 + r * (ROAD_LEN + 0.024);
+        plane.normal.set(-dx, 0, -dz);
+        plane.constant = dx * pos[0] + dz * pos[2] + front;
+      } else {
+        // Nhà / thành phố lộ dần từ móng lên.
+        plane.normal.set(0, -1, 0);
+        plane.constant = pos[1] - 0.003 + r * (PIECE_H[kind] + 0.015);
+      }
+      kit.clipEdge.value = r > 0.001 && r < 1 ? 1 : 0;
+      g.visible = true;
+      g.position.y = 0;
+      const pop = seg(t, CINE_T.done, CINE_T.popEnd);
+      g.scale.setScalar(1 + 0.08 * Math.sin(Math.PI * pop));
+      if (oldMesh) {
+        // Nhà cũ lún xuống, thu nhỏ rồi biến mất trước khi thành phố mọc lên.
+        const k = seg(t, CINE_T.oldSink, CINE_T.oldSinkEnd);
+        oldMesh.visible = k < 1;
+        oldMesh.position.y = -0.12 * k * k;
+        oldMesh.scale.setScalar(1 - 0.45 * k);
+      }
+      if (ring.current) ring.current.visible = t >= CINE_T.done;
+      state.invalidate();
+      return;
+    }
+    if (m === "film" || st?.state === "done" || (reduced && m !== "drop")) {
+      // Phim xong / bị bỏ qua (hoặc giảm chuyển động): trả vật liệu chung, hiện ở trạng thái cuối.
+      if (m === "film") kit.clipEdge.value = 0;
+      mode.current = "static";
+      g.visible = true;
+      g.position.y = 0;
+      g.scale.set(1, 1, 1);
+      if (solid.current) solid.current.material = kit.material(color);
+      if (xray.current) xray.current.visible = true;
+      if (oldMesh) oldMesh.visible = false;
+      if (ring.current) ring.current.visible = true;
+      state.invalidate();
+      return;
+    }
+    if (m !== "drop") {
+      mode.current = "drop";
+      start.current = CLOCK.value;
+      g.visible = true;
+      if (upgrade) g.scale.set(1, 0.001, 1);
+      else g.position.y = DROP_H;
+      if (ring.current) ring.current.visible = true;
+    }
+    const t = CLOCK.value - (start.current ?? CLOCK.value);
     if (upgrade) {
       // Nhà thu nhỏ biến mất, thành phố mọc lên từ mặt đất.
       const shrink = Math.max(0, 1 - t / 0.28);
-      if (old.current) {
-        old.current.scale.setScalar(shrink);
-        old.current.visible = shrink > 0;
+      if (oldMesh) {
+        oldMesh.scale.setScalar(shrink);
+        oldMesh.visible = shrink > 0;
       }
       const k = Math.min(1, Math.max(0, (t - 0.15) / 0.5));
       const ease = 1 + 2.2 * (k - 1) ** 3 + 1.2 * (k - 1) ** 2;
       g.scale.set(1, Math.max(0.001, ease), 1);
       g.position.y = 0;
       if (t < 0.7) state.invalidate();
+      else mode.current = "static";
       return;
     }
     g.position.y = dropHeight(t);
     if (t < FALL_S + Math.max(BOUNCE_S, DUST_S)) state.invalidate();
+    else mode.current = "static";
   });
 
   return (
     <group position={pos} rotation={[0, rotY, 0]}>
-      <group
-        ref={body}
-        position={[0, animate && !upgrade ? DROP_H : 0, 0]}
-        scale={upgrade ? [1, 0.001, 1] : 1}
-      >
+      <group ref={body} visible={!isNew}>
         <mesh
+          ref={solid}
           geometry={kit.geometry[kind]}
           material={kit.material(color)}
           castShadow
@@ -142,6 +246,7 @@ function Piece({
         />
         {/* Phần bị núi / cây che vẫn hiện viền màu người chơi. */}
         <mesh
+          ref={xray}
           geometry={kit.geometry[kind]}
           material={kit.xrayMaterial(color)}
           renderOrder={20}
@@ -157,7 +262,7 @@ function Piece({
           dispose={null}
         />
       )}
-      {animate && !upgrade && <Dust startAt={start} />}
+      {isNew && !upgrade && <Dust startAt={start} />}
       {tier.shadowMap === 0 && kind !== "ROAD" && (
         <mesh
           geometry={kit.blob}
@@ -168,6 +273,7 @@ function Piece({
       )}
       {fresh && kind !== "ROAD" && (
         <mesh
+          ref={ring}
           geometry={kit.ring}
           material={kit.glowMaterial(color)}
           position={[0, 0.006, 0]}
@@ -280,13 +386,15 @@ export default function Pieces({
   geo,
   colorOf,
   fresh,
+  cine,
 }: {
   view: CatanView;
   geo: BoardGeometry;
   colorOf: (playerId: string) => string;
   fresh?: { vertices: Set<string>; edges: Set<string> };
+  /** Bộ điều phối phim xây dựng (null = không có phim, chỉ hiệu ứng rơi). */
+  cine?: CineDirector | null;
 }) {
-  const { reduced } = useQuality();
   // Quân có sẵn lúc mở bàn thì không chạy hiệu ứng rơi; chỉ quân mới xây sau đó mới rơi.
   const [initial] = useState(
     () =>
@@ -332,8 +440,10 @@ export default function Pieces({
             color={colorOf(owner)}
             pos={pose.pos}
             rotY={pose.rotY}
-            animate={!reduced && !initial.has(key)}
+            isNew={!initial.has(key)}
             fresh={!!fresh?.edges.has(edgeId)}
+            cine={cine}
+            cineKey={key}
           />
         );
       })}
@@ -351,8 +461,10 @@ export default function Pieces({
             color={colorOf(b.owner)}
             pos={[v.x, TILE_TOP, v.y]}
             rotY={rotY}
-            animate={!reduced && !initial.has(key)}
+            isNew={!initial.has(key)}
             fresh={!!fresh?.vertices.has(vertexId)}
+            cine={cine}
+            cineKey={key}
           />
         );
       })}
