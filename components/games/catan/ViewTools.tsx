@@ -20,6 +20,7 @@ export default function ViewTools({
   active3d,
   level,
   onCamera,
+  onPreload3d,
 }: {
   settings: View3DSettings;
   update: (patch: Partial<View3DSettings>) => void;
@@ -28,6 +29,8 @@ export default function ViewTools({
   /** Mức đang chạy (chế độ Tự động có thể khác lựa chọn). */
   level: Quality | null;
   onCamera: (kind: "reset" | "top") => void;
+  /** Tải sẵn gói 3D khi người dùng sắp bấm sang 3D (rê chuột / chạm / focus nút). */
+  onPreload3d?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
@@ -84,6 +87,8 @@ export default function ViewTools({
         aria-pressed={is3d}
         title={is3d ? "Về bàn 2D" : "Xem bàn 3D"}
         data-testid="ct-view-toggle"
+        onPointerEnter={is3d ? undefined : onPreload3d}
+        onFocus={is3d ? undefined : onPreload3d}
       >
         {is3d ? "2D" : "3D"}
       </button>

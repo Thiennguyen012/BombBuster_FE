@@ -4104,3 +4104,92 @@ button.ct-card:focus-visible {
     opacity: 0;
   }
 }
+
+/* ---------- Màn chuyển 2D ⇄ 3D ---------- */
+/* Cảnh 3D đang dựng: ẩn hẳn (không lộ nền trời sau giao diện 2D), vẫn đo kích thước và vẽ bình thường. */
+.ct-scene.is-loading {
+  opacity: 0;
+  pointer-events: none;
+}
+/* Bàn 3D đã dựng nhưng đang xem 2D: giữ lại (dừng vẽ) để bật lại tức thì. */
+.ct-scene.is-hidden {
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+.ct-switch-veil {
+  position: relative;
+  z-index: 30;
+  display: grid;
+  grid-area: 1 / 1 / -1 / -1;
+  place-items: center;
+  border-radius: 18px;
+  background: #07121bb8;
+  backdrop-filter: blur(6px);
+}
+.ct-switch-veil.is-in {
+  animation: ct-veil-in 0.2s ease-out both;
+}
+.ct-switch-veil.is-out {
+  pointer-events: none;
+  animation: ct-veil-out 0.45s ease both;
+}
+@keyframes ct-veil-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes ct-veil-out {
+  to {
+    opacity: 0;
+  }
+}
+.ct-switch-card {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 18px 26px;
+  border: 1px solid #2c4a63;
+  border-radius: 16px;
+  background: #111d29f2;
+  box-shadow: 0 12px 32px #0008;
+  color: #e8eef3;
+  text-align: center;
+}
+.ct-switch-card b {
+  font-size: 15px;
+}
+.ct-switch-card span {
+  color: #9fb3c3;
+  font-size: 12.5px;
+}
+/* Quay bằng transform trên lớp riêng: vẫn quay khi luồng chính bận biên dịch shader. */
+.ct-switch-spin {
+  width: 34px;
+  height: 34px;
+  margin-bottom: 4px;
+  border: 3px solid #f2c14e33;
+  border-top-color: #f2c14e;
+  border-radius: 50%;
+  animation: ct-switch-spin 0.8s linear infinite;
+  will-change: transform;
+}
+@keyframes ct-switch-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.ct-switch-cancel {
+  margin-top: 6px;
+  padding: 6px 14px;
+  border: 1px solid #3a5b72;
+  border-radius: 10px;
+  background: #1a2b3a;
+  color: #e8eef3;
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.ct-switch-cancel:hover {
+  border-color: #f2c14e;
+}

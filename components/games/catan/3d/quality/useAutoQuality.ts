@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import {
   nextQuality,
@@ -40,6 +40,10 @@ export function useAutoQuality({
     /** Thời điểm bắt đầu đo lần đầu (giây theo đồng hồ cảnh), -1 = chưa đo. */
     began: -1,
   });
+  // Tắt đo (bàn 3D bị ẩn / dừng vẽ): đo lại từ đầu khi bật, không tính quãng dừng vào FPS.
+  useEffect(() => {
+    if (!enabled) sample.current.start = -1;
+  }, [enabled]);
   useFrame((state) => {
     if (!enabled) return;
     const now = state.clock.elapsedTime;

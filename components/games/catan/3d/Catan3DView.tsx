@@ -78,7 +78,10 @@ export type Catan3DProps = HexMapProps & {
   camera: CameraCommand | null;
   /** Khung `.ct-map-wrap`: vùng trống của đảo (trừ cột người chơi theo biến --ct-map-inset). */
   frame: React.RefObject<HTMLElement | null>;
+  /** Cảnh 3D đã vẽ xong mấy khung đầu: lúc này mới nên hiện bàn 3D. */
   onReady: () => void;
+  /** Bàn 3D đang ẩn (người chơi về 2D) nhưng giữ lại để bật lại tức thì: dừng vẽ hẳn. */
+  paused?: boolean;
   onFail: (reason: string) => void;
   onQuality?: (level: Quality) => void;
   /** Cạnh của cảng đang mở hộp đổi (camera bay tới thuyền); null = không. */
@@ -292,7 +295,9 @@ function Scene({
       <SceneClock />
       <QualityApplier shadows={q.tier.shadowMap > 0} />
       <AutoQuality
-        enabled={props.settings.quality === "auto" && q.ambient}
+        enabled={
+          props.settings.quality === "auto" && q.ambient && !props.paused
+        }
         level={level}
         coarse={coarse}
         onChange={setAutoLevel}
@@ -425,6 +430,37 @@ function useStableBoard(board: CatanView["board"]): CatanView["board"] {
  * gửi lên server giống hệt. Canvas phủ cả bàn; các khung 2D (người chơi, xúc xắc, tay bài…) nằm
  * đè lên như HUD.
  */
+/**
+ * Báo bàn 3D đã sẵn sàng khi cảnh đã vẽ xong vài khung hình đầu (shader đã biên dịch, hình đã có),
+ * chứ không phải ngay lúc vừa tạo WebGL: bên ngoài chỉ đổi giao diện sang 3D khi đã có hình.
+ */
+function ReadySignal({ onReady }: { onReady: () => void }) {
+  const frames = useRef(0);
+  const done = useRef(onReady);
+  useEffect(() => {
+    done.current = onReady;
+  }, [onReady]);
+  useFrame(({ invalidate }) => {
+    if (frames.current >= 3) return;
+    frames.current += 1;
+    if (frames.current === 3) done.current();
+    else invalidate();
+  });
+  return null;
+}
+
+/** Bật lại sau khi tạm dừng vẽ: vẽ ngay một khung (chế độ "demand" không tự vẽ lại). */
+function ResumeRender({ paused }: { paused: boolean }) {
+  const invalidate = useThree((s) => s.invalidate);
+  useEffect(() => {
+    if (paused) return;
+    invalidate();
+    const id = requestAnimationFrame(() => invalidate());
+    return () => cancelAnimationFrame(id);
+  }, [paused, invalidate]);
+  return null;
+}
+
 export default function Catan3DView(props: Catan3DProps) {
   const { view, settings, frame, onFail, onReady, onQuality } = props;
   const reduced = useReducedMotion();
@@ -494,7 +530,7 @@ export default function Catan3DView(props: Catan3DProps) {
       data-quality={level}
     >
       <Canvas
-        frameloop={ambient ? "always" : "demand"}
+        frameloop={props.paused ? "never" : ambient ? "always" : "demand"}
         dpr={[1, tier.dpr]}
         shadows={tier.shadowMap > 0 ? "percentage" : false}
         camera={{ fov: 38, near: 0.1, far: 500, position: [0, 9, 9] }}
@@ -511,7 +547,6 @@ export default function Catan3DView(props: Catan3DProps) {
             },
             { once: true },
           );
-          onReady();
         }}
       >
         <QualityContext.Provider value={q}>
@@ -530,6 +565,8 @@ export default function Catan3DView(props: Catan3DProps) {
             setAutoLevel={setAutoLevel}
             fade={fadeRef}
           />
+          <ReadySignal onReady={onReady} />
+          <ResumeRender paused={!!props.paused} />
         </QualityContext.Provider>
       </Canvas>
       {/* Giảm chuyển động: camera đổi góc tới / rời cảng bằng mờ dần qua lớp này thay cho bay. */}

@@ -76,7 +76,10 @@ import { CardPicker, Die, ResourceChoice } from "./Cards";
 import "./catan.css";
 
 /** Bàn 3D tải lười (three.js chỉ tải khi người chơi bật 3D); trong lúc tải vẫn hiện bàn 2D. */
-const Catan3DView = lazy(() => import("./3d/Catan3DView"));
+const load3d = () => import("./3d/Catan3DView");
+const Catan3DView = lazy(load3d);
+/** Bàn 3D đã ẩn (về 2D) quá lâu thì giải phóng bộ nhớ đồ hoạ. */
+const KEEP_3D_MS = 3 * 60_000;
 
 /** Lỗi bất kỳ trong bàn 3D (vd. không tạo được WebGL): báo lên để chuyển về 2D. */
 class Scene3DBoundary extends Component<
@@ -380,9 +383,33 @@ function Table({
   const webgl = useWebGL2(view3d.mode === "3d");
   const [fail3d, setFail3d] = useState<string | null>(null);
   const want3d = view3d.mode === "3d" && webgl && !fail3d;
+  // ready3d: cảnh 3D đã dựng và vẽ xong. Dựng xong một lần thì giữ lại khi về 2D (ẩn, dừng vẽ) để
+  // lần sau bật 3D hiện ngay, trừ khi bàn 3D lỗi hoặc đã ẩn quá KEEP_3D_MS.
   const [ready3d, setReady3d] = useState(false);
-  if (!want3d && ready3d) setReady3d(false);
+  if (fail3d && ready3d) setReady3d(false);
+  const mount3d = want3d || ready3d;
   const use3d = want3d && ready3d;
+  useEffect(() => {
+    if (!ready3d || want3d) return;
+    const t = setTimeout(() => setReady3d(false), KEEP_3D_MS);
+    return () => clearTimeout(t);
+  }, [ready3d, want3d]);
+  // Màn chuyển 2D ⇄ 3D: trong lúc dựng cảnh 3D (cảnh còn ẩn) phủ bàn bằng màn chờ; dựng xong, hoặc
+  // đổi qua lại giữa hai bàn đã có, màn che mờ dần ra thay vì đổi bụp (không lộ nền trời 3D sau
+  // giao diện 2D).
+  const loading3d = want3d && !ready3d;
+  const [veilOut, setVeilOut] = useState<"loaded" | "swap" | null>(null);
+  const [shownMode, setShownMode] = useState({ use3d, loading3d });
+  if (shownMode.use3d !== use3d || shownMode.loading3d !== loading3d) {
+    if (shownMode.loading3d && !loading3d) setVeilOut("loaded");
+    else if (shownMode.use3d !== use3d) setVeilOut("swap");
+    setShownMode({ use3d, loading3d });
+  }
+  useEffect(() => {
+    if (!veilOut) return;
+    const t = setTimeout(() => setVeilOut(null), 450);
+    return () => clearTimeout(t);
+  }, [veilOut]);
   if (portFocus && (!use3d || view.finished)) setPortFocus(null);
   const note3d =
     view3d.mode === "3d" && !webgl
@@ -934,14 +961,16 @@ function Table({
         </ul>
 
         {/* Bàn 3D: canvas phủ cả bàn, các khung 2D nằm đè lên như HUD. */}
-        {want3d && (
-          <div className="ct-scene">
+        {mount3d && (
+          <div
+            className={`ct-scene ${use3d ? "" : ready3d ? "is-hidden" : "is-loading"}`}
+          >
             <Scene3DBoundary onError={setFail3d}>
               <Suspense fallback={null}>
                 <Catan3DView
                   {...mapProps}
                   roll={
-                    rolling && activeDice
+                    rolling && activeDice && use3d
                       ? {
                           key: diceKey,
                           dice: activeDice,
@@ -958,7 +987,7 @@ function Table({
                   nameOf={nameOf}
                   colorOf={colorOf}
                   steal={
-                    stealOpen
+                    stealOpen && use3d
                       ? {
                           onSteal: (id) =>
                             act({ type: "STEAL_FROM", targetPlayerId: id }),
@@ -969,6 +998,7 @@ function Table({
                   settings={view3d}
                   camera={cameraCmd}
                   frame={mapWrap}
+                  paused={ready3d && !use3d}
                   onReady={() => setReady3d(true)}
                   onFail={setFail3d}
                   onQuality={setLevel3d}
@@ -981,6 +1011,30 @@ function Table({
           </div>
         )}
 
+        {(loading3d || veilOut) && (
+          <div
+            className={`ct-switch-veil ${loading3d ? "is-in" : "is-out"}`}
+            data-testid="ct-switch-veil"
+          >
+            {(loading3d || veilOut === "loaded") && (
+              <div className="ct-switch-card" role="status">
+                <span className="ct-switch-spin" aria-hidden="true" />
+                <b>Đang dựng bàn 3D…</b>
+                <span>Lần đầu có thể mất vài giây.</span>
+                {loading3d && (
+                  <button
+                    type="button"
+                    className="ct-switch-cancel"
+                    onClick={() => updateView3d({ mode: "2d" })}
+                  >
+                    Dùng bàn 2D
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
         {/* Giữa: bản đồ */}
         <div className="ct-map-wrap" ref={mapWrap}>
           {!use3d && <HexMap {...mapProps} />}
@@ -989,6 +1043,7 @@ function Table({
             update={updateView3d}
             active3d={use3d}
             level={level3d}
+            onPreload3d={() => void load3d()}
             onCamera={(kind) =>
               setCameraCmd((c) => ({ kind, n: (c?.n ?? 0) + 1 }))
             }
