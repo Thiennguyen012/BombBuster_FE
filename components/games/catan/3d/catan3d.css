@@ -1,0 +1,282 @@
+/* Bàn Catan 3D: lớp canvas phủ cả bàn và các nhãn HTML gắn vào cảnh. */
+
+.ct3d {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 18px;
+  background: linear-gradient(#cfe6f2, #5fb2de 60%, #2f77a6);
+  touch-action: none;
+}
+.ct3d canvas {
+  display: block;
+  outline: none;
+}
+
+/* Ra 7 / đang chờ dời Kẻ cướp: viền đỏ nhẹ quanh màn. */
+.ct3d-alert {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  box-shadow: inset 0 0 90px 10px #c2181880;
+  animation: ct3d-alert 1.6s ease-in-out infinite alternate;
+}
+@keyframes ct3d-alert {
+  from {
+    opacity: 0.55;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Chú thích lần tung: ai tung, tổng, cảnh báo 7. */
+.ct3d-roll {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  z-index: 5;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 6px 14px;
+  border: 1px solid #f2c14e88;
+  border-radius: 14px;
+  background: #0b1822e6;
+  box-shadow: 0 8px 22px #0007;
+  color: #e9f1f6;
+  pointer-events: none;
+  transform: translateX(-50%);
+  animation: ct3d-pop 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.ct3d-roll small {
+  color: #a9bccb;
+  font-size: 12px;
+}
+.ct3d-roll b {
+  color: #f2c14e;
+  font-size: 26px;
+  line-height: 1;
+}
+.ct3d-roll span {
+  color: #ff8a80;
+  font-size: 13px;
+  font-weight: 800;
+}
+.ct3d-roll.is-seven {
+  border-color: #ff5a4e;
+}
+.ct3d-roll.is-seven b {
+  color: #ff6b5e;
+}
+@keyframes ct3d-pop {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -6px) scale(0.92);
+  }
+}
+
+/* Tooltip ô đất / cảng. */
+.ct3d-tip {
+  display: flex;
+  min-width: 150px;
+  max-width: 230px;
+  flex-direction: column;
+  gap: 2px;
+  padding: 7px 10px;
+  border: 1px solid #3a5b72;
+  border-radius: 10px;
+  background: #0b1822ee;
+  box-shadow: 0 8px 20px #0008;
+  color: #dbe6ee;
+  font-size: 11.5px;
+  line-height: 1.35;
+  pointer-events: none;
+  white-space: nowrap;
+  animation: ct3d-fade 0.18s ease-out 0.25s both;
+}
+.ct3d-tip b {
+  color: #fff;
+  font-size: 12.5px;
+}
+.ct3d-tip .is-muted {
+  color: #8aa0b0;
+}
+.ct3d-tip ul {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin-top: 2px;
+}
+.ct3d-tip li {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.ct3d-tip li i {
+  width: 9px;
+  height: 9px;
+  border: 1px solid #0006;
+  border-radius: 50%;
+}
+@keyframes ct3d-fade {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+/* Nút xác nhận / huỷ chỗ xây. */
+.ct3d-confirm {
+  display: flex;
+  gap: 6px;
+  padding: 4px;
+  border: 1px solid #355971;
+  border-radius: 999px;
+  background: #0b1822ee;
+  box-shadow: 0 8px 20px #0008;
+}
+.ct3d-confirm button {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border-radius: 50%;
+  color: #fff;
+  font-size: 16px;
+  font-weight: 800;
+}
+.ct3d-confirm .is-no {
+  background: #7a2a26;
+}
+.ct3d-confirm .is-yes {
+  background: #2e8b4e;
+}
+.ct3d-confirm button:hover {
+  filter: brightness(1.15);
+}
+
+/* Nút nhỏ tròn trên đầu Kẻ cướp (đặt ngẫu nhiên). */
+.ct3d-chip-btn {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border: 2px solid #f2c14e;
+  border-radius: 50%;
+  background: #1b1426ee;
+  box-shadow: 0 6px 16px #0008;
+  color: #f2c14e;
+}
+.ct3d-chip-btn:hover {
+  background: #2a1f3a;
+}
+.ct3d-chip-btn.is-busy {
+  opacity: 0.5;
+}
+
+/* Avatar nạn nhân hiện trên ô có Kẻ cướp. */
+.ct3d-victims {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 8px;
+  border: 1px solid #a274ff88;
+  border-radius: 14px;
+  background: #140f1ff0;
+  box-shadow: 0 10px 24px #000a;
+  color: #e7dcff;
+  font-size: 11px;
+  animation: ct3d-fade 0.2s ease-out both;
+}
+.ct3d-victims-row {
+  display: flex;
+  gap: 6px;
+}
+.ct3d-victims button {
+  display: flex;
+  width: 64px;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 2px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  color: #fff;
+}
+.ct3d-victims button:hover:not(:disabled) {
+  border-color: var(--pc);
+  background: #ffffff14;
+}
+.ct3d-victims button:disabled {
+  opacity: 0.45;
+}
+.ct3d-victim-face {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  overflow: hidden;
+  place-items: center;
+  border: 3px solid var(--pc);
+  border-radius: 50%;
+  background: #0b1822;
+}
+.ct3d-victims small {
+  max-width: 60px;
+  overflow: hidden;
+  font-size: 11px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ct3d-victims em {
+  color: #b9a8dd;
+  font-size: 10px;
+  font-style: normal;
+}
+
+/* Lá tài nguyên bay từ ô về người nhận. */
+.ct3d-flights {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  pointer-events: none;
+}
+.ct3d-flight-card {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 34px;
+  height: auto;
+  border-radius: 4px;
+  box-shadow: 0 4px 10px #0008;
+}
+
+@media (orientation: landscape) and (max-height: 540px) {
+  .ct3d {
+    border-radius: 10px;
+  }
+  .ct3d-roll {
+    padding: 4px 10px;
+  }
+  .ct3d-roll b {
+    font-size: 20px;
+  }
+  .ct3d-confirm button {
+    width: 38px;
+    height: 38px;
+  }
+  .ct3d-flight-card {
+    width: 26px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ct3d-alert,
+  .ct3d-roll,
+  .ct3d-tip,
+  .ct3d-victims {
+    animation: none;
+  }
+}

@@ -1,0 +1,466 @@
+"use client";
+
+import React, { useEffect, useMemo, useState } from "react";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import {
+  Bloom,
+  EffectComposer,
+  SMAA,
+  Vignette,
+} from "@react-three/postprocessing";
+import { type Material, type Mesh } from "three";
+import type { Cards, CatanView } from "../../../../lib/games/catan/types";
+import type { HexMapProps } from "../HexMap";
+import {
+  QUALITY_TIERS,
+  type Quality,
+  type View3DSettings,
+  isCoarsePointer,
+  useReducedMotion,
+} from "../../../../lib/games/catan/3d/settings";
+import { boardSeed } from "../../../../lib/games/catan/3d/rng";
+import { TerrainField } from "../../../../lib/games/catan/3d/terrain";
+import {
+  type BoardGeometry,
+  type Vec3,
+  boardGeometry,
+  edgePose,
+  TILE_TOP,
+} from "../../../../lib/games/catan/3d/toWorld";
+import type { Terrain } from "../../../../lib/games/catan/types";
+import { CLOCK, type TileProps } from "./common";
+import { type FadeTarget, FadeController } from "./readability";
+import { QualityContext, type SceneQuality } from "./quality/QualityContext";
+import { useAutoQuality } from "./quality/useAutoQuality";
+import ColorGrade from "./fx/ColorGrade";
+import SkyLights from "./scene/SkyLights";
+import Ocean from "./scene/Ocean";
+import { IslandBase, Shoreline } from "./scene/IslandBase";
+import Ambient from "./scene/Ambient";
+import ForestTile from "./tiles/ForestTile";
+import PastureTile from "./tiles/PastureTile";
+import FieldsTile from "./tiles/FieldsTile";
+import HillsTile from "./tiles/HillsTile";
+import MountainsTile from "./tiles/MountainsTile";
+import DesertTile from "./tiles/DesertTile";
+import NumberTokens, { TOKEN_R, TOKEN_Y } from "./tiles/NumberToken";
+import Harbors from "./ports/HarborBoat";
+import { PieceKitProvider } from "./pieces/kit";
+import Pieces from "./pieces/Pieces";
+import Robber, { type StealChoice } from "./pieces/Robber";
+import { BuildTargets, HexPicking } from "./interaction/Targets";
+import CameraRig, {
+  type CameraCommand,
+  type FocusRect,
+} from "./interaction/CameraRig";
+import DiceTray, { type DiceRoll } from "./fx/DiceTray";
+import ResourceFlights from "./fx/ResourceFlight";
+import "./catan3d.css";
+
+export type Roll3D = {
+  key: string;
+  dice: [number, number];
+  roller: string;
+  /** Ra 7 trong lượt (không phải lần tung chọn người đi trước): cảnh báo Kẻ cướp. */
+  robberOnSeven: boolean;
+  onDone: () => void;
+};
+
+export type Catan3DProps = HexMapProps & {
+  roll: Roll3D | null;
+  /** Lá vừa chia của lần tung (gains của mục PRODUCE), để tài nguyên bay về người nhận. */
+  produce: Record<string, Cards> | null;
+  nameOf: (id: string) => string;
+  colorOf: (id: string) => string;
+  steal: StealChoice | null;
+  settings: View3DSettings;
+  camera: CameraCommand | null;
+  /** Khung `.ct-map-wrap`: vùng trống của đảo (trừ cột người chơi theo biến --ct-map-inset). */
+  frame: React.RefObject<HTMLElement | null>;
+  onReady: () => void;
+  onFail: (reason: string) => void;
+  onQuality?: (level: Quality) => void;
+};
+
+/** Cập nhật đồng hồ chung của cảnh mỗi khung. */
+export function SceneClock() {
+  useFrame((state) => {
+    CLOCK.value = state.clock.elapsedTime;
+  });
+  return null;
+}
+
+/** Đổi mức đồ hoạ: bật/tắt bóng đổ cần biên dịch lại vật liệu. */
+export function QualityApplier({ shadows }: { shadows: boolean }) {
+  const scene = useThree((s) => s.scene);
+  const invalidate = useThree((s) => s.invalidate);
+  useEffect(() => {
+    scene.traverse((o) => {
+      const m = (o as Mesh).material as Material | Material[] | undefined;
+      (Array.isArray(m) ? m : m ? [m] : []).forEach((x) => {
+        x.needsUpdate = true;
+      });
+    });
+    invalidate();
+  }, [shadows, scene, invalidate]);
+  return null;
+}
+
+function AutoQuality({
+  enabled,
+  level,
+  coarse,
+  onChange,
+}: {
+  enabled: boolean;
+  level: Quality;
+  coarse: boolean;
+  onChange: (q: Quality) => void;
+}) {
+  useAutoQuality({
+    enabled,
+    level,
+    // Điện thoại: mục tiêu 30 FPS, không tự nâng quá Trung bình (đỡ nóng máy).
+    target: coarse ? 30 : 60,
+    cap: coarse ? "medium" : "high",
+    onChange,
+  });
+  return null;
+}
+
+export const TERRAIN_SCENES: [Terrain, React.ComponentType<TileProps>][] = [
+  ["FOREST", ForestTile],
+  ["PASTURE", PastureTile],
+  ["FIELDS", FieldsTile],
+  ["HILLS", HillsTile],
+  ["MOUNTAINS", MountainsTile],
+  ["DESERT", DesertTile],
+];
+
+/** Vị trí hành động gần nhất của người khác (để camera lướt tới). */
+function lastOtherAction(view: CatanView, geo: BoardGeometry) {
+  for (let i = view.log.length - 1; i >= 0; i--) {
+    const e = view.log[i];
+    if (e.player === view.you) continue;
+    let point: Vec3 | null = null;
+    if (e.type === "ROBBER") {
+      const h = geo.hex.get(String(e.hex));
+      if (h) point = [h.x, TILE_TOP, h.y];
+    } else if (
+      e.type === "BUILD" ||
+      e.type === "SETUP_SETTLEMENT" ||
+      e.type === "SETUP_ROAD"
+    ) {
+      const at = String(e.at ?? e.vertex ?? e.edge ?? "");
+      const v = geo.vertex.get(at);
+      if (v) point = [v.x, TILE_TOP, v.y];
+      else point = edgePose(geo, at)?.pos ?? null;
+    } else continue;
+    return point ? { key: `${e.seq}`, point } : null;
+  }
+  return null;
+}
+
+function Scene({
+  props,
+  geo,
+  seed,
+  focus,
+  zoomTo,
+  setZoomTo,
+  autoCamera,
+  onSettled,
+  q,
+  level,
+  coarse,
+  setAutoLevel,
+}: {
+  props: Catan3DProps;
+  geo: BoardGeometry;
+  seed: number;
+  focus: FocusRect | null;
+  zoomTo: Vec3 | null;
+  setZoomTo: (p: Vec3 | null) => void;
+  autoCamera: boolean;
+  onSettled: (key: string) => void;
+  q: SceneQuality;
+  level: Quality;
+  coarse: boolean;
+  setAutoLevel: (q: Quality) => void;
+}) {
+  const { view } = props;
+  const byTerrain = useMemo(() => {
+    const map = new Map<Terrain, CatanView["board"]["hexes"]>();
+    for (const h of geo.hexes)
+      map.set(h.terrain, [...(map.get(h.terrain) ?? []), h]);
+    return map;
+  }, [geo]);
+  const glideTo = useMemo(() => lastOtherAction(view, geo), [view, geo]);
+  const mine = props.colorOf(view.you);
+  const roll = props.roll;
+  const diceRoll = useMemo<DiceRoll | null>(
+    () =>
+      roll
+        ? {
+            key: roll.key,
+            dice: roll.dice,
+            onSettled: () => onSettled(roll.key),
+            onDone: roll.onDone,
+          }
+        : null,
+    [roll, onSettled],
+  );
+  const field = useMemo(() => new TerrainField(seed, geo.hexes), [seed, geo]);
+  const clarity = props.settings.clarity;
+  // Mục tiêu cần nhìn thấy: thẻ số, nhà / thành phố, Kẻ cướp. Vật cản phía trước chúng tự mờ đi.
+  const fadeTargets = useMemo<FadeTarget[]>(() => {
+    const out: FadeTarget[] = [];
+    for (const h of geo.hexes)
+      if (h.number !== null && h.id !== view.board.robberHex)
+        out.push({ x: h.x, y: TOKEN_Y, z: h.y, r: TOKEN_R * 1.5 });
+    const rob = geo.hex.get(view.board.robberHex);
+    if (rob) out.push({ x: rob.x, y: TILE_TOP + 0.2, z: rob.y, r: 0.3 });
+    for (const id of Object.keys(view.buildings)) {
+      const v = geo.vertex.get(id);
+      if (v) out.push({ x: v.x, y: TILE_TOP + 0.1, z: v.y, r: 0.2 });
+    }
+    return out;
+  }, [geo, view.board.robberHex, view.buildings]);
+  const waitingRobber =
+    view.phase === "MOVE_ROBBER" && !props.roll && !view.finished;
+
+  return (
+    <>
+      <SceneClock />
+      <QualityApplier shadows={q.tier.shadowMap > 0} />
+      <AutoQuality
+        enabled={props.settings.quality === "auto" && q.ambient}
+        level={level}
+        coarse={coarse}
+        onChange={setAutoLevel}
+      />
+      <SkyLights geo={geo} />
+      <Ocean geo={geo} />
+      <IslandBase geo={geo} field={field} segments={q.tier.terrainSeg} />
+      <Shoreline geo={geo} />
+      <FadeController targets={fadeTargets} enabled={!clarity} />
+      {!clarity &&
+        TERRAIN_SCENES.map(([terrain, Tile]) => {
+          const hexes = byTerrain.get(terrain);
+          return hexes ? (
+            <Tile key={terrain} hexes={hexes} seed={seed} field={field} />
+          ) : null;
+        })}
+      <NumberTokens
+        hexes={geo.hexes}
+        robberHex={view.board.robberHex}
+        litNumber={props.litNumber ?? null}
+      />
+      <PieceKitProvider>
+        <Harbors view={view} geo={geo} mineColor={mine} onPort={props.onPort} />
+        <Pieces
+          view={view}
+          geo={geo}
+          colorOf={props.colorOf}
+          fresh={props.fresh}
+        />
+        <Robber
+          view={view}
+          geo={geo}
+          waiting={waitingRobber}
+          onRandom={props.onRandomRobber}
+          randomBusy={props.randomRobberBusy}
+          steal={props.steal}
+        />
+        <HexPicking
+          view={view}
+          geo={geo}
+          robberTargets={props.targets.hexes ?? []}
+          onHex={props.onHex}
+          nameOf={props.nameOf}
+          colorOf={props.colorOf}
+        />
+        <BuildTargets
+          geo={geo}
+          targets={props.targets}
+          quiet={!!props.quietTargets}
+          pending={props.pending ?? null}
+          color={mine}
+          handlers={props}
+          onFocus={setZoomTo}
+        />
+      </PieceKitProvider>
+      <DiceTray
+        at={geo.tray}
+        roll={diceRoll}
+        resting={props.roll ? null : view.turn.dice}
+      />
+      <ResourceFlights
+        view={view}
+        geo={geo}
+        litNumber={props.litNumber ?? null}
+        produce={props.produce}
+        reduced={q.reduced}
+      />
+      {q.ambient && !clarity && <Ambient geo={geo} />}
+      <CameraRig
+        geo={geo}
+        focus={focus}
+        command={props.camera}
+        glideTo={glideTo}
+        zoomTo={zoomTo}
+        autoCamera={autoCamera}
+      />
+      {q.tier.post && (
+        <EffectComposer multisampling={0}>
+          {/* Không dùng N8AO: tốn thêm lượt vẽ độ sâu/pháp tuyến mỗi khung và bản nửa độ phân giải
+              để lại viền răng cưa quanh mép ô, thân cây. Bóng thật + màu đỉnh đã đủ khối. */}
+          <Bloom
+            mipmapBlur
+            luminanceThreshold={0.88}
+            luminanceSmoothing={0.2}
+            intensity={0.45}
+          />
+          {/* Chỉnh màu: tăng tương phản, bão hoà nhẹ (không đẩy điểm ảnh tối xuống âm → NaN). */}
+          <ColorGrade />
+          <Vignette offset={0.28} darkness={0.42} />
+          <SMAA />
+        </EffectComposer>
+      )}
+    </>
+  );
+}
+
+/**
+ * Bàn Catan 3D: chỉ đọc state (view) và gọi đúng các handler của bản 2D (HexMap), nên mọi action
+ * gửi lên server giống hệt. Canvas phủ cả bàn; các khung 2D (người chơi, xúc xắc, tay bài…) nằm
+ * đè lên như HUD.
+ */
+export default function Catan3DView(props: Catan3DProps) {
+  const { view, settings, frame, onFail, onReady, onQuality } = props;
+  const reduced = useReducedMotion();
+  const [coarse] = useState(isCoarsePointer);
+  const [autoLevel, setAutoLevel] = useState<Quality>(
+    coarse ? "medium" : "high",
+  );
+  const level: Quality =
+    settings.quality === "auto" ? autoLevel : settings.quality;
+  const tier = QUALITY_TIERS[level];
+  const ambient = settings.ambient && !reduced;
+  const autoCamera = settings.autoCamera && !reduced;
+  const q = useMemo<SceneQuality>(
+    () => ({ level, tier, ambient, reduced }),
+    [level, tier, ambient, reduced],
+  );
+  useEffect(() => onQuality?.(level), [level, onQuality]);
+
+  const geo = useMemo(() => boardGeometry(view.board), [view.board]);
+  const seed = useMemo(() => boardSeed(view.board.hexes), [view.board.hexes]);
+
+  // Vùng trống cho đảo: khung bản đồ trừ cột người chơi (biến CSS --ct-map-inset).
+  const [host, setHost] = useState<HTMLDivElement | null>(null);
+  const [focus, setFocus] = useState<FocusRect | null>(null);
+  useEffect(() => {
+    const el = frame.current;
+    if (!host || !el) return;
+    const measure = () => {
+      const r = host.getBoundingClientRect();
+      const m = el.getBoundingClientRect();
+      const inset =
+        parseFloat(getComputedStyle(el).getPropertyValue("--ct-map-inset")) ||
+        0;
+      setFocus({
+        x: m.left - r.left + inset,
+        y: m.top - r.top,
+        w: Math.max(80, m.width - inset),
+        h: Math.max(80, m.height),
+      });
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(host);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [host, frame]);
+
+  // Chạm lần 1 trên điện thoại: phóng tới chỗ chọn; bỏ chọn (huỷ / xác nhận / đổi lượt) thì trở về.
+  const [zoomTo, setZoomTo] = useState<Vec3 | null>(null);
+  if (zoomTo && !props.pending) setZoomTo(null);
+
+  const [settledKey, setSettledKey] = useState<string | null>(null);
+  const roll = props.roll;
+  const settled = !!roll && settledKey === roll.key;
+  const total = roll ? roll.dice[0] + roll.dice[1] : 0;
+  const seven = settled && roll.robberOnSeven && total === 7;
+  const alert =
+    seven || (view.phase === "MOVE_ROBBER" && !roll && !view.finished);
+
+  return (
+    <div
+      className="ct3d"
+      ref={setHost}
+      data-testid="ct-board-3d"
+      data-quality={level}
+    >
+      <Canvas
+        frameloop={ambient ? "always" : "demand"}
+        dpr={[1, tier.dpr]}
+        shadows={tier.shadowMap > 0 ? "percentage" : false}
+        camera={{ fov: 38, near: 0.1, far: 500, position: [0, 9, 9] }}
+        gl={{ antialias: !tier.post, powerPreference: "high-performance" }}
+        onCreated={({ gl }) => {
+          gl.domElement.addEventListener(
+            "webglcontextlost",
+            (e) => {
+              e.preventDefault();
+              onFail("Mất kết nối đồ hoạ 3D (WebGL), đã chuyển về bàn 2D.");
+            },
+            { once: true },
+          );
+          onReady();
+        }}
+      >
+        <QualityContext.Provider value={q}>
+          <Scene
+            props={props}
+            geo={geo}
+            seed={seed}
+            focus={focus}
+            zoomTo={zoomTo}
+            setZoomTo={setZoomTo}
+            autoCamera={autoCamera}
+            onSettled={setSettledKey}
+            q={q}
+            level={level}
+            coarse={coarse}
+            setAutoLevel={setAutoLevel}
+          />
+        </QualityContext.Provider>
+      </Canvas>
+      {alert && <div className="ct3d-alert" aria-hidden="true" />}
+      {roll && (
+        <div
+          className={`ct3d-roll ${seven ? "is-seven" : ""}`}
+          role="status"
+          aria-live="polite"
+          data-testid="ct-dice-roll"
+          style={
+            focus
+              ? { left: focus.x + focus.w / 2, top: focus.y + 14 }
+              : undefined
+          }
+        >
+          {settled ? (
+            <>
+              <small>{roll.roller} tung</small>
+              <b data-testid="ct-dice-roll-total">{total}</b>
+              {seven && <span>Kẻ cướp xuất hiện!</span>}
+            </>
+          ) : (
+            <small>{roll.roller} đang tung…</small>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

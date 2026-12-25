@@ -36,7 +36,7 @@ export type PendingBuild = {
   id: string;
 };
 
-type Props = {
+export type HexMapProps = {
   view: CatanView;
   targets: MapTargets;
   onVertex?: (id: string) => void;
@@ -141,7 +141,7 @@ export default function HexMap({
   fresh,
   onRandomRobber,
   randomRobberBusy = false,
-}: Props) {
+}: HexMapProps) {
   const {
     ref: mapRef,
     viewBox,

@@ -1,6 +1,9 @@
 "use client";
 
 import React, {
+  Component,
+  Suspense,
+  lazy,
   useCallback,
   useEffect,
   useMemo,
@@ -52,9 +55,17 @@ import GameShell from "../../ui/GameShell";
 import StealPicker from "./StealPicker";
 import HexMap, {
   type BuildKind,
+  type HexMapProps,
   type MapTargets,
   type PendingBuild,
 } from "./HexMap";
+import ViewTools from "./ViewTools";
+import {
+  type Quality,
+  useView3DSettings,
+  useWebGL2,
+} from "../../../lib/games/catan/3d/settings";
+import type { CameraCommand } from "./3d/interaction/CameraRig";
 import { AwardsGroup, DevPlayedPanel, HandPanel, PlayerCard } from "./Panels";
 import CatanRules from "./CatanRules";
 import PlayerFace from "../../PlayerFace";
@@ -63,6 +74,28 @@ import { BankShop } from "./BankShop";
 import { DiceRollOverlay, PRODUCE_MS } from "./DiceRoll";
 import { CardPicker, Die, ResourceChoice } from "./Cards";
 import "./catan.css";
+
+/** Bàn 3D tải lười (three.js chỉ tải khi người chơi bật 3D); trong lúc tải vẫn hiện bàn 2D. */
+const Catan3DView = lazy(() => import("./3d/Catan3DView"));
+
+/** Lỗi bất kỳ trong bàn 3D (vd. không tạo được WebGL): báo lên để chuyển về 2D. */
+class Scene3DBoundary extends Component<
+  { onError: (message: string) => void; children: React.ReactNode },
+  { failed: boolean }
+> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch() {
+    this.props.onError(
+      "Không mở được bàn 3D trên máy này, đã chuyển về bàn 2D.",
+    );
+  }
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}
 
 type Perform = (
   action: { type: string } & Record<string, unknown>,
@@ -283,6 +316,26 @@ function Table({
 
   const act = (action: { type: string } & Record<string, unknown>) =>
     void perform(action);
+
+  // Chế độ xem 2D ⇄ 3D (lưu localStorage). Máy không có WebGL2 hoặc bàn 3D lỗi: tự về 2D, báo 1 dòng.
+  const [view3d, setView3d] = useView3DSettings();
+  const webgl = useWebGL2(view3d.mode === "3d");
+  const [fail3d, setFail3d] = useState<string | null>(null);
+  const want3d = view3d.mode === "3d" && webgl && !fail3d;
+  const [ready3d, setReady3d] = useState(false);
+  if (!want3d && ready3d) setReady3d(false);
+  const use3d = want3d && ready3d;
+  const note3d =
+    view3d.mode === "3d" && !webgl
+      ? "Máy không hỗ trợ WebGL2, đang dùng bàn 2D."
+      : fail3d;
+  const [cameraCmd, setCameraCmd] = useState<CameraCommand | null>(null);
+  const [level3d, setLevel3d] = useState<Quality | null>(null);
+  const mapWrap = useRef<HTMLDivElement>(null);
+  const updateView3d = (patch: Parameters<typeof setView3d>[0]) => {
+    if (patch.mode) setFail3d(null);
+    setView3d(patch);
+  };
 
   // Mục tiêu trên bản đồ theo phase. Trong MAIN: mọi chỗ hợp lệ mà mình đủ tài nguyên để xây.
   const canBuild = actionPhase && myTurn && !paused;
@@ -678,6 +731,29 @@ function Table({
       (view.phase === "ROLL_ORDER" ? (orderRollEvent?.dice ?? null) : null));
   const diceTotal = shownDice ? shownDice[0] + shownDice[1] : null;
 
+  // Props chung của bàn 2D (HexMap) và bàn 3D: cùng mục tiêu, cùng handler, nên cùng action.
+  const mapProps: HexMapProps = {
+    view,
+    targets: myTurn && !paused && !rolling ? targets : {},
+    onVertex,
+    onEdge,
+    onCity,
+    onHex,
+    pending: myTurn && !paused ? pendingLive : null,
+    onConfirm: confirmBuild,
+    onCancel: () => setPending(null),
+    onLocked,
+    quietTargets: actionPhase,
+    onPort: view.me ? onPort : undefined,
+    litNumber: lit,
+    fresh,
+    onRandomRobber:
+      canRandomRobber && !rolling ? () => void onRandomRobber() : undefined,
+    randomRobberBusy: robberBusy,
+  };
+  const stealOpen =
+    myTurn && view.phase === "STEAL" && !!legal?.stealFrom && !paused;
+
   // Nhật ký: cột phải trên màn lớn; trên điện thoại nằm trong ngăn kéo mở bằng nút (như Mèo nổ).
   const renderLog = (testId: string) => (
     <ol className="ct-log" data-testid={testId}>
@@ -747,7 +823,7 @@ function Table({
 
       {/* Thông báo giữa màn hình còn hiện: khoá mọi thao tác trên bàn (bản đồ, bài, nút hành động). */}
       <section
-        className={`ct-table ${announcing ? "is-announcing" : ""}`}
+        className={`ct-table ${announcing ? "is-announcing" : ""} ${use3d ? "is-3d" : ""}`}
         data-testid="ct-table"
         inert={announcing}
         aria-busy={announcing || undefined}
@@ -789,30 +865,68 @@ function Table({
           })}
         </ul>
 
+        {/* Bàn 3D: canvas phủ cả bàn, các khung 2D nằm đè lên như HUD. */}
+        {want3d && (
+          <div className="ct-scene">
+            <Scene3DBoundary onError={setFail3d}>
+              <Suspense fallback={null}>
+                <Catan3DView
+                  {...mapProps}
+                  roll={
+                    rolling && activeDice
+                      ? {
+                          key: diceKey,
+                          dice: activeDice,
+                          roller:
+                            activeRoller === view.you
+                              ? "Bạn"
+                              : nameOf(activeRoller),
+                          robberOnSeven: !isOrderRoll,
+                          onDone: finishRoll,
+                        }
+                      : null
+                  }
+                  produce={produce}
+                  nameOf={nameOf}
+                  colorOf={colorOf}
+                  steal={
+                    stealOpen
+                      ? {
+                          onSteal: (id) =>
+                            act({ type: "STEAL_FROM", targetPlayerId: id }),
+                          nameOf,
+                        }
+                      : null
+                  }
+                  settings={view3d}
+                  camera={cameraCmd}
+                  frame={mapWrap}
+                  onReady={() => setReady3d(true)}
+                  onFail={setFail3d}
+                  onQuality={setLevel3d}
+                />
+              </Suspense>
+            </Scene3DBoundary>
+          </div>
+        )}
+
         {/* Giữa: bản đồ */}
-        <div className="ct-map-wrap">
-          <HexMap
-            view={view}
-            targets={myTurn && !paused && !rolling ? targets : {}}
-            onVertex={onVertex}
-            onEdge={onEdge}
-            onCity={onCity}
-            onHex={onHex}
-            pending={myTurn && !paused ? pendingLive : null}
-            onConfirm={confirmBuild}
-            onCancel={() => setPending(null)}
-            onLocked={onLocked}
-            quietTargets={actionPhase}
-            onPort={view.me ? onPort : undefined}
-            litNumber={lit}
-            fresh={fresh}
-            onRandomRobber={
-              canRandomRobber && !rolling
-                ? () => void onRandomRobber()
-                : undefined
+        <div className="ct-map-wrap" ref={mapWrap}>
+          {!use3d && <HexMap {...mapProps} />}
+          <ViewTools
+            settings={view3d}
+            update={updateView3d}
+            active3d={use3d}
+            level={level3d}
+            onCamera={(kind) =>
+              setCameraCmd((c) => ({ kind, n: (c?.n ?? 0) + 1 }))
             }
-            randomRobberBusy={robberBusy}
           />
+          {note3d && (
+            <div className="ct-view-note" role="status">
+              {note3d}
+            </div>
+          )}
           {orderStrip ? (
             <div
               className="ct-setup-progress ct-order-strip"
@@ -1121,7 +1235,7 @@ function Table({
         )}
       </section>
 
-      {rolling && activeDice && (
+      {rolling && activeDice && !use3d && (
         <DiceRollOverlay
           key={diceKey}
           rollKey={diceKey}
@@ -1218,7 +1332,7 @@ function Table({
         )}
 
       {/* Chọn người để lấy bài: popup nhỏ ngay cạnh ô Kẻ cướp */}
-      {myTurn && view.phase === "STEAL" && legal?.stealFrom && !paused && (
+      {stealOpen && !use3d && (
         <StealPicker
           view={view}
           nameOf={nameOf}
