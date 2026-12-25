@@ -6,17 +6,22 @@ import { Html, useCursor } from "@react-three/drei";
 import {
   BackSide,
   BoxGeometry,
-  type BufferGeometry,
+  BufferGeometry,
   CanvasTexture,
   CylinderGeometry,
   DoubleSide,
+  Euler,
   type Group,
+  Matrix4,
   type Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
+  Quaternion,
   RingGeometry,
   SRGBColorSpace,
+  Vector3,
 } from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type {
   CatanPort,
   CatanView,
@@ -32,7 +37,7 @@ import {
   RESOURCE_COLOR,
   RESOURCE_NAME,
 } from "../../../../../lib/games/catan/text";
-import { CLOCK, useDisposable } from "../common";
+import { CLOCK, mergeColored, useDisposable } from "../common";
 import { useQuality } from "../quality/QualityContext";
 import {
   BOWSPRIT,
@@ -207,19 +212,15 @@ function sailTexture(type: CatanPort["type"]) {
 }
 
 type BoatKit = {
-  hull: BufferGeometry;
+  /** Phần đứng yên của thuyền gộp một khối (màu theo đỉnh). */
+  body: BufferGeometry;
   /** Vỏ ngoài thân (vẽ viền màu người chơi). */
   shell: BufferGeometry;
-  mast: CylinderGeometry;
-  nest: CylinderGeometry;
-  spar: CylinderGeometry;
+  /** Hai xà buồm vuông (quay cùng buồm). */
+  rods: BufferGeometry;
   sail: BufferGeometry;
   jib: BufferGeometry;
   flag: BufferGeometry;
-  cabin: BoxGeometry;
-  roof: BufferGeometry;
-  crate: BoxGeometry;
-  barrel: CylinderGeometry;
   hit: BoxGeometry;
   ring: RingGeometry;
   wood: MeshStandardMaterial;
@@ -227,9 +228,6 @@ type BoatKit = {
   grain: CanvasTexture;
   pierMat: MeshStandardMaterial;
   hullMat: MeshStandardMaterial;
-  plankMat: MeshStandardMaterial;
-  cabinMat: MeshStandardMaterial;
-  roofMat: MeshStandardMaterial;
   jibMat: MeshStandardMaterial;
   hitMat: MeshBasicMaterial;
   /** Vòng sáng vàng dưới thuyền đang mở hộp đổi. */
@@ -248,30 +246,126 @@ const BOWSPRIT_TILT = Math.atan2(
 );
 const CABIN_X = -0.23;
 const FLAT = { y: 0, dx: 0, dz: 0 };
+const WOOD = "#8a5a33";
+
+/** Đặt khối theo vị trí / góc xoay (Euler) / tỉ lệ, trả lại chính khối đó. */
+function placed<T extends BufferGeometry>(
+  g: T,
+  p: readonly [number, number, number],
+  r: readonly [number, number, number] = [0, 0, 0],
+  s: readonly [number, number, number] = [1, 1, 1],
+): T {
+  return g.applyMatrix4(
+    new Matrix4().compose(
+      new Vector3(...p),
+      new Quaternion().setFromEuler(new Euler(...r)),
+      new Vector3(...s),
+    ),
+  );
+}
+
+/** Thanh tròn dài 1 theo trục x (xà buồm, sào mũi), co giãn khi dùng. */
+const spar = () => new CylinderGeometry(1, 1, 1, 5).rotateZ(Math.PI / 2);
+
+/**
+ * Phần đứng yên của thuyền (vỏ, cabin, mái, thùng hàng, thùng gỗ, cột buồm, chòi, sào mũi) gộp
+ * thành một khối tô màu theo đỉnh: một lượt vẽ (và một lượt bóng) thay vì tám, chung cho mọi thuyền.
+ */
+function boatBody(hull: BufferGeometry): BufferGeometry {
+  const parts = mergeColored([
+    {
+      geometry: placed(new BoxGeometry(0.11, 0.05, 0.11), [
+        CABIN_X,
+        deckY(CABIN_X) + 0.025,
+        0,
+      ]),
+      color: "#eadfc4",
+    },
+    {
+      geometry: placed(cabinRoof(), [CABIN_X, deckY(CABIN_X) + 0.05, 0]),
+      color: "#8f3a2b",
+    },
+    {
+      geometry: placed(
+        new BoxGeometry(0.042, 0.042, 0.042),
+        [0.17, deckY(0.17) + 0.021, 0.02],
+        [0, 0.4, 0],
+      ),
+      color: "#b08257",
+    },
+    {
+      geometry: placed(new CylinderGeometry(0.018, 0.018, 0.04, 8), [
+        0.1,
+        deckY(0.1) + 0.02,
+        -0.04,
+      ]),
+      color: WOOD,
+    },
+    {
+      geometry: placed(
+        new CylinderGeometry(0.009, 0.012, MAST.top - MAST.base, 6),
+        [MAST.x, (MAST.base + MAST.top) / 2, 0],
+      ),
+      color: WOOD,
+    },
+    {
+      geometry: placed(new CylinderGeometry(0.03, 0.024, 0.032, 8), [
+        MAST.x,
+        0.6,
+        0,
+      ]),
+      color: WOOD,
+    },
+    {
+      geometry: placed(
+        spar(),
+        [
+          (BOWSPRIT.from[0] + BOWSPRIT.to[0]) / 2,
+          (BOWSPRIT.from[1] + BOWSPRIT.to[1]) / 2,
+          0,
+        ],
+        [0, 0, BOWSPRIT_TILT],
+        [BOWSPRIT_LEN, 0.007, 0.007],
+      ),
+      color: WOOD,
+    },
+  ]);
+  const body = mergeGeometries([hull, parts], false) ?? new BufferGeometry();
+  parts.dispose();
+  return body;
+}
+
+/** Hai xà của buồm vuông (toạ độ trong nhóm buồm) gộp một khối. */
+function sailRods(): BufferGeometry {
+  const rods = (
+    [
+      [SAIL.top, SAIL.halfTop],
+      [SAIL.bottom, SAIL.halfBottom],
+    ] as const
+  ).map(([y, half]) =>
+    placed(spar(), [0, y, 0.014], [0, 0, 0], [half * 2 + 0.03, 0.007, 0.007]),
+  );
+  const merged = mergeGeometries(rods, false) ?? new BufferGeometry();
+  rods.forEach((g) => g.dispose());
+  return merged;
+}
 
 function makeKit(): BoatKit {
   const { hull, shell } = boatHull();
-  // Thanh tròn dài 1 theo trục x (xà buồm, sào mũi), co giãn khi dùng.
-  const spar = new CylinderGeometry(1, 1, 1, 5);
-  spar.rotateZ(Math.PI / 2);
+  const body = boatBody(hull);
+  hull.dispose();
   const grain = woodGrainTexture();
   const kit = {
-    hull,
+    body,
     shell,
-    mast: new CylinderGeometry(0.009, 0.012, MAST.top - MAST.base, 6),
-    nest: new CylinderGeometry(0.03, 0.024, 0.032, 8),
-    spar,
+    rods: sailRods(),
     sail: squareSail(),
     jib: jibSail(),
     flag: pennant(),
-    cabin: new BoxGeometry(0.11, 0.05, 0.11),
-    roof: cabinRoof(),
-    crate: new BoxGeometry(0.042, 0.042, 0.042),
-    barrel: new CylinderGeometry(0.018, 0.018, 0.04, 8),
     hit: new BoxGeometry(0.75, 0.85, 0.45),
     ring: new RingGeometry(0.36, 0.42, 32).rotateX(-Math.PI / 2),
     wood: new MeshStandardMaterial({
-      color: "#8a5a33",
+      color: WOOD,
       flatShading: true,
       roughness: 0.8,
     }),
@@ -286,21 +380,6 @@ function makeKit(): BoatKit {
       vertexColors: true,
       flatShading: true,
       roughness: 0.75,
-    }),
-    plankMat: new MeshStandardMaterial({
-      color: "#b08257",
-      flatShading: true,
-      roughness: 0.9,
-    }),
-    cabinMat: new MeshStandardMaterial({
-      color: "#eadfc4",
-      flatShading: true,
-      roughness: 0.85,
-    }),
-    roofMat: new MeshStandardMaterial({
-      color: "#8f3a2b",
-      flatShading: true,
-      roughness: 0.8,
     }),
     // Vải buồm hơi tự sáng như ánh nắng xuyên qua, mặt khuất nắng không bị xám.
     jibMat: new MeshStandardMaterial({
@@ -322,18 +401,12 @@ function makeKit(): BoatKit {
     }),
     dispose() {
       [
-        this.hull,
+        this.body,
         this.shell,
-        this.mast,
-        this.nest,
-        this.spar,
+        this.rods,
         this.sail,
         this.jib,
         this.flag,
-        this.cabin,
-        this.roof,
-        this.crate,
-        this.barrel,
         this.hit,
         this.ring,
         this.focusRing,
@@ -343,9 +416,6 @@ function makeKit(): BoatKit {
         this.grain,
         this.pierMat,
         this.hullMat,
-        this.plankMat,
-        this.cabinMat,
-        this.roofMat,
         this.jibMat,
         this.hitMat,
         this.focusMat,
@@ -496,8 +566,9 @@ function Boat({
       )}
       <group ref={bob}>
         <group rotation={[0, heading, 0]}>
+          {/* Vỏ, cabin, thùng hàng, cột buồm, sào mũi: một khối gộp sẵn. */}
           <mesh
-            geometry={kit.hull}
+            geometry={kit.body}
             material={kit.hullMat}
             castShadow
             receiveShadow
@@ -511,62 +582,6 @@ function Boat({
               dispose={null}
             />
           )}
-          {/* Cabin mái đỏ ở đuôi, thùng hàng và thùng gỗ trên sàn mũi. */}
-          <mesh
-            geometry={kit.cabin}
-            material={kit.cabinMat}
-            position={[CABIN_X, deckY(CABIN_X) + 0.025, 0]}
-            castShadow
-            dispose={null}
-          />
-          <mesh
-            geometry={kit.roof}
-            material={kit.roofMat}
-            position={[CABIN_X, deckY(CABIN_X) + 0.05, 0]}
-            castShadow
-            dispose={null}
-          />
-          <mesh
-            geometry={kit.crate}
-            material={kit.plankMat}
-            position={[0.17, deckY(0.17) + 0.021, 0.02]}
-            rotation={[0, 0.4, 0]}
-            castShadow
-            dispose={null}
-          />
-          <mesh
-            geometry={kit.barrel}
-            material={kit.wood}
-            position={[0.1, deckY(0.1) + 0.02, -0.04]}
-            castShadow
-            dispose={null}
-          />
-          <mesh
-            geometry={kit.mast}
-            material={kit.wood}
-            position={[MAST.x, (MAST.base + MAST.top) / 2, 0]}
-            castShadow
-            dispose={null}
-          />
-          <mesh
-            geometry={kit.nest}
-            material={kit.wood}
-            position={[MAST.x, 0.6, 0]}
-            castShadow
-            dispose={null}
-          />
-          <mesh
-            geometry={kit.spar}
-            material={kit.wood}
-            position={[
-              (BOWSPRIT.from[0] + BOWSPRIT.to[0]) / 2,
-              (BOWSPRIT.from[1] + BOWSPRIT.to[1]) / 2,
-              0,
-            ]}
-            rotation={[0, 0, BOWSPRIT_TILT]}
-            scale={[BOWSPRIT_LEN, 0.007, 0.007]}
-            dispose={null}
-          />
           <mesh
             geometry={kit.jib}
             material={kit.jibMat}
@@ -581,22 +596,12 @@ function Boat({
               castShadow
               dispose={null}
             />
-            {(
-              [
-                [SAIL.top, SAIL.halfTop],
-                [SAIL.bottom, SAIL.halfBottom],
-              ] as const
-            ).map(([y, half]) => (
-              <mesh
-                key={y}
-                geometry={kit.spar}
-                material={kit.wood}
-                position={[0, y, 0.014]}
-                scale={[half * 2 + 0.03, 0.007, 0.007]}
-                castShadow
-                dispose={null}
-              />
-            ))}
+            <mesh
+              geometry={kit.rods}
+              material={kit.wood}
+              castShadow
+              dispose={null}
+            />
           </group>
           <mesh
             ref={flag}

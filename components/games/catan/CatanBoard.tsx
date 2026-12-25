@@ -9,6 +9,7 @@ import React, {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 import { useGameStore } from "../../../store/gameStore";
 import type { DisconnectedPlayer } from "../../../types/game";
@@ -118,44 +119,125 @@ function clockShape(t: number, deadlines: readonly number[]) {
 const OVERDUE_MS = 150;
 
 /**
- * Giờ server ước lượng (bù lệch đồng hồ) + hỏi lại state khi quá hạn để server xử lý timeout.
- * Đo mỗi 250 ms nhưng chỉ cập nhật state khi số giây hiển thị (hoặc trạng thái quá hạn) đổi:
- * cả bàn (HUD + cảnh 3D) không phải render lại 4 lần mỗi giây.
+ * Giờ server ước lượng (bù lệch đồng hồ), giữ ngoài React. Đo mỗi 250 ms nhưng chỉ báo khi số giây
+ * hiển thị (hoặc trạng thái quá hạn) đổi. Chỉ các ô đếm ngược đăng ký nghe (`useClockNow`): cả bàn
+ * (HUD + cảnh 3D) không phải render lại mỗi giây, vốn làm khựng một khung mỗi giây trên điện thoại.
  */
+class ServerClock {
+  private server: number;
+  private local = Date.now();
+  private deadlines: number[] = [];
+  private shape = "";
+  private listeners = new Set<() => void>();
+  now: number;
+
+  constructor(serverNow: number) {
+    this.server = serverNow;
+    this.now = serverNow;
+  }
+
+  sync(serverNow: number) {
+    this.server = serverNow;
+    this.local = Date.now();
+    this.tick();
+  }
+
+  watch(deadlines: number[]) {
+    this.deadlines = deadlines;
+    this.tick();
+  }
+
+  tick() {
+    const t = this.server + (Date.now() - this.local);
+    const shape = clockShape(t, this.deadlines);
+    if (shape === this.shape) return;
+    this.shape = shape;
+    this.now = t;
+    this.listeners.forEach((l) => l());
+  }
+
+  subscribe = (l: () => void) => {
+    this.listeners.add(l);
+    return () => {
+      this.listeners.delete(l);
+    };
+  };
+
+  getNow = () => this.now;
+}
+
+/** Giờ server hiện tại (cập nhật khi số giây hiển thị đổi): chỉ dùng trong ô đếm ngược nhỏ. */
+function useClockNow(clock: ServerClock) {
+  return useSyncExternalStore(clock.subscribe, clock.getNow, clock.getNow);
+}
+
+/** Đồng hồ server của bàn + hỏi lại state khi quá hạn để server xử lý timeout. */
 function useServerClock(view: CatanView, fetchGameState: () => Promise<void>) {
-  const [now, setNow] = useState(view.serverNow);
-  const anchor = useRef({ server: view.serverNow, local: 0 });
+  const [clock] = useState(() => new ServerClock(view.serverNow));
   const deadlines = [view.phaseDeadline, view.trade?.expiresAt ?? null].filter(
     (d): d is number => d !== null,
   );
-  const watch = useRef<number[]>(deadlines);
   const deadlineKey = deadlines.join("|");
-  useEffect(() => {
-    watch.current = deadlineKey ? deadlineKey.split("|").map(Number) : [];
-  }, [deadlineKey]);
-  useEffect(() => {
-    anchor.current = { server: view.serverNow, local: Date.now() };
-  }, [view.serverNow]);
-  useEffect(() => {
-    const timer = setInterval(() => {
-      const t = anchor.current.server + (Date.now() - anchor.current.local);
-      setNow((prev) =>
-        clockShape(t, watch.current) === clockShape(prev, watch.current)
-          ? prev
-          : t,
-      );
-    }, 250);
-    return () => clearInterval(timer);
-  }, []);
   const next = deadlines.length ? Math.min(...deadlines) : null;
-  const overdue = next !== null && now >= next + OVERDUE_MS;
+  useEffect(() => {
+    clock.watch(deadlineKey ? deadlineKey.split("|").map(Number) : []);
+  }, [clock, deadlineKey]);
+  useEffect(() => {
+    clock.sync(view.serverNow);
+  }, [clock, view.serverNow]);
+  useEffect(() => {
+    const timer = setInterval(() => clock.tick(), 250);
+    return () => clearInterval(timer);
+  }, [clock]);
+  // Chỉ render lại bàn khi trạng thái quá hạn đổi (không phải mỗi giây).
+  const overdue = useSyncExternalStore(
+    clock.subscribe,
+    () => next !== null && clock.now >= next + OVERDUE_MS,
+    () => false,
+  );
   useEffect(() => {
     if (!overdue || view.finished) return;
     void fetchGameState();
     const timer = setInterval(() => void fetchGameState(), 1000);
     return () => clearInterval(timer);
   }, [overdue, view.finished, fetchGameState]);
-  return now;
+  return clock;
+}
+
+/** Số giây còn lại của lượt (ô nhỏ trong khung lượt). */
+function TurnTimer({
+  clock,
+  deadline,
+}: {
+  clock: ServerClock;
+  deadline: number;
+}) {
+  const remaining = Math.max(0, deadline - useClockNow(clock));
+  return (
+    <span
+      className={`ct-timer ${remaining < 10_000 ? "is-low" : ""}`}
+      data-testid="ct-timer"
+    >
+      {Math.ceil(remaining / 1000)}s
+    </span>
+  );
+}
+
+/** Thanh mời giao dịch kèm thời gian còn lại (tự đếm, không kéo cả bàn render lại). */
+function LiveTradeBanner({
+  clock,
+  ...props
+}: Omit<React.ComponentProps<typeof TradeBanner>, "remainingMs"> & {
+  clock: ServerClock;
+}) {
+  const now = useClockNow(clock);
+  const expires = props.view.trade?.expiresAt;
+  return (
+    <TradeBanner
+      {...props}
+      remainingMs={expires ? Math.max(0, expires - now) : 0}
+    />
+  );
 }
 
 /** Cảng 2:1 của mình: chỉ đưa đúng loại của cảng; cảng 3:1 hoặc chưa sở hữu: tự chọn. */
@@ -235,7 +317,7 @@ function Table({
   returnToRoom,
   leaveRoom,
 }: TableProps) {
-  const now = useServerClock(view, fetchGameState);
+  const clock = useServerClock(view, fetchGameState);
   const [pending, setPending] = useState<PendingBuild | null>(null);
   const [trading, setTrading] = useState(false);
   const closeTrading = useCallback(() => setTrading(false), []);
@@ -366,8 +448,6 @@ function Table({
     const hide = setTimeout(() => setTurnBanner(false), 1900);
     return () => clearTimeout(hide);
   }, [turnBanner]);
-  const remaining =
-    view.phaseDeadline === null ? null : Math.max(0, view.phaseDeadline - now);
 
   // Vị trí chờ xác nhận chỉ có nghĩa trong phase/lượt hiện tại; đổi thì bỏ.
   const modeKey = `${view.phase}|${view.turn.playerId}`;
@@ -805,9 +885,6 @@ function Table({
   const build = legal?.build;
   const hand = view.me?.hand;
   const showResults = view.finished && !resultsClosed;
-  const tradeLeft = view.trade?.expiresAt
-    ? Math.max(0, view.trade.expiresAt - now)
-    : 0;
   const tradeWith = legal?.tradeWith ?? [];
   const canTradeWithPlayer =
     view.phase === "MAIN" &&
@@ -1097,11 +1174,11 @@ function Table({
               {view.setup.total}
             </div>
           ) : null}
-          <TradeBanner
+          <LiveTradeBanner
+            clock={clock}
             view={view}
             nameOf={nameOf}
             perform={perform}
-            remainingMs={tradeLeft}
             disabled={paused}
           />
         </div>
@@ -1166,13 +1243,8 @@ function Table({
                   <span>{hint}</span>
                 </>
               )}
-              {remaining !== null && !view.finished && (
-                <span
-                  className={`ct-timer ${remaining < 10_000 ? "is-low" : ""}`}
-                  data-testid="ct-timer"
-                >
-                  {Math.ceil(remaining / 1000)}s
-                </span>
+              {view.phaseDeadline !== null && !view.finished && (
+                <TurnTimer clock={clock} deadline={view.phaseDeadline} />
               )}
             </div>
           </section>

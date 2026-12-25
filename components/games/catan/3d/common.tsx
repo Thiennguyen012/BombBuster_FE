@@ -17,6 +17,12 @@ import type { CatanHex } from "../../../../lib/games/catan/types";
 import type { TerrainField } from "../../../../lib/games/catan/3d/terrain";
 import { WIND_GLSL } from "../../../../lib/games/catan/3d/wind";
 
+/**
+ * Lớp chỉ camera bóng đổ nhìn thấy (SkyLights bật lớp này cho camera của đèn mặt trời): vật chỉ để
+ * đổ bóng (như khối mây vô hình) không tốn lượt vẽ ở lượt vẽ chính.
+ */
+export const SHADOW_LAYER = 1;
+
 /** Đồng hồ chung cho gió / nước / hiệu ứng (giây), cập nhật mỗi khung bởi <SceneClock>. */
 export const CLOCK = { value: 0 };
 

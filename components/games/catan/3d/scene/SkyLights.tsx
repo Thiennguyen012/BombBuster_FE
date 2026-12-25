@@ -5,6 +5,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { Sky } from "@react-three/drei";
 import { Color, type DirectionalLight, Fog, Vector3 } from "three";
 import { useQuality } from "../quality/QualityContext";
+import { SHADOW_LAYER } from "../common";
 import type { BoardGeometry } from "../../../../../lib/games/catan/3d/toWorld";
 
 /**
@@ -47,6 +48,10 @@ export default function SkyLights({ geo }: { geo: BoardGeometry }) {
       gl.shadowMap.autoUpdate = true;
     };
   }, [gl]);
+  // Camera bóng đổ thấy thêm lớp vật chỉ để đổ bóng (khối mây).
+  useEffect(() => {
+    light.current?.shadow.camera.layers.enable(SHADOW_LAYER);
+  }, []);
   useFrame(() => {
     tick.current++;
     if (frameloop !== "always" || tick.current % 2 === 0)

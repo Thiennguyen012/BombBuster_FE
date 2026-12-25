@@ -127,6 +127,7 @@ export default function CameraRig({
   const invalidate = useThree((s) => s.invalidate);
   const canvas = useThree((s) => s.gl.domElement);
   const gl = useThree((s) => s.gl);
+  const scene = useThree((s) => s.scene);
   const controls = useRef<OrbitControlsImpl>(null);
   /** Đang ở chế độ kéo bản đồ (zoom gần): chuột trái / một ngón = kéo, chuột phải / hai ngón = xoay. */
   const panMode = useRef(false);
@@ -253,6 +254,8 @@ export default function CameraRig({
         calls: gl.info.render.calls,
         triangles: gl.info.render.triangles,
       });
+    // Cảnh 3D cho script đo hiệu năng (đếm vật thể, lượt vẽ theo loại).
+    (w as { __ct3dScene?: unknown }).__ct3dScene = scene;
     (w as { __ct3dPose?: () => unknown }).__ct3dPose = () => ({
       pos: camera.position.toArray(),
       target: controls.current?.target.toArray() ?? null,
@@ -298,8 +301,9 @@ export default function CameraRig({
       delete w.__ct3dPorts;
       delete (w as { __ct3dInfo?: unknown }).__ct3dInfo;
       delete (w as { __ct3dPose?: unknown }).__ct3dPose;
+      delete (w as { __ct3dScene?: unknown }).__ct3dScene;
     };
-  }, [invalidate, geo, camera, canvas, gl]);
+  }, [invalidate, geo, camera, canvas, gl, scene]);
 
   // Lệnh từ nút HUD.
   const lastCommand = useRef(0);

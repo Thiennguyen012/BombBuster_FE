@@ -9,7 +9,9 @@ import {
   Color,
   CylinderGeometry,
   DodecahedronGeometry,
+  Euler,
   type Group,
+  Matrix4,
   type Mesh,
   MeshStandardMaterial,
   Quaternion,
@@ -32,7 +34,7 @@ import {
   TRAY_YAW,
   type Vec2,
 } from "../../../../../lib/games/catan/3d/toWorld";
-import { CLOCK, useDisposable } from "../common";
+import { CLOCK, mergeColored, useDisposable } from "../common";
 
 /** Sau khi xúc xắc dừng, giữ kết quả bao lâu rồi mới sang bước chia tài nguyên. */
 export const DICE_HOLD_S = 1.3;
@@ -71,28 +73,114 @@ const PIPS: Record<number, [number, number][]> = {
   ],
 };
 
-function faceTexture(value: number) {
+/** Ô của mặt `value` trong ảnh gộp 3 × 2 (cột, hàng; hàng 0 ở trên). */
+const atlasCell = (value: number) =>
+  [(value - 1) % 3, Math.floor((value - 1) / 3)] as const;
+
+/**
+ * Sáu mặt xúc xắc trong một ảnh 3 × 2: mỗi viên một vật liệu, một lượt vẽ (trước đây mỗi mặt một
+ * vật liệu là sáu lượt vẽ mỗi viên, cả ở lượt bóng đổ).
+ */
+function faceAtlas() {
   const s = 128;
   const canvas = document.createElement("canvas");
-  canvas.width = s;
-  canvas.height = s;
+  canvas.width = s * 3;
+  canvas.height = s * 2;
   const ctx = canvas.getContext("2d");
   if (ctx) {
-    ctx.fillStyle = "#fbf6ea";
-    ctx.fillRect(0, 0, s, s);
-    ctx.strokeStyle = "#d9cdb2";
-    ctx.lineWidth = 10;
-    ctx.strokeRect(0, 0, s, s);
-    ctx.fillStyle = value === 1 ? "#c62f25" : "#2a1f17";
-    for (const [x, y] of PIPS[value]) {
-      ctx.beginPath();
-      ctx.arc(x * s, y * s, value === 1 ? 15 : 11, 0, Math.PI * 2);
-      ctx.fill();
+    for (let value = 1; value <= 6; value++) {
+      const [col, row] = atlasCell(value);
+      ctx.save();
+      ctx.translate(col * s, row * s);
+      ctx.fillStyle = "#fbf6ea";
+      ctx.fillRect(0, 0, s, s);
+      ctx.strokeStyle = "#d9cdb2";
+      ctx.lineWidth = 10;
+      ctx.strokeRect(0, 0, s, s);
+      ctx.fillStyle = value === 1 ? "#c62f25" : "#2a1f17";
+      for (const [x, y] of PIPS[value]) {
+        ctx.beginPath();
+        ctx.arc(x * s, y * s, value === 1 ? 15 : 11, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
     }
   }
   const tex = new CanvasTexture(canvas);
   tex.colorSpace = SRGBColorSpace;
   return tex;
+}
+
+/** Khối xúc xắc: mỗi mặt (theo BOX_FACE_VALUES) trỏ vào ô của nó trong ảnh gộp, bỏ nhóm vật liệu. */
+function dieGeometry() {
+  const g = new BoxGeometry(DIE_SIZE, DIE_SIZE, DIE_SIZE);
+  const uv = g.getAttribute("uv");
+  BOX_FACE_VALUES.forEach((value, face) => {
+    const [col, row] = atlasCell(value);
+    // BoxGeometry 1 × 1 × 1 đoạn: mỗi mặt 4 đỉnh liền nhau. Ảnh lật dọc: hàng 0 ở nửa trên.
+    for (let i = face * 4; i < face * 4 + 4; i++)
+      uv.setXY(i, (col + uv.getX(i)) / 3, (1 - row + uv.getY(i)) / 2);
+  });
+  uv.needsUpdate = true;
+  g.clearGroups();
+  return g;
+}
+
+/**
+ * Khay gỗ, nỉ, bốn thành và đá quanh chân (toạ độ trong khay) gộp một khối tô màu theo đỉnh: một
+ * lượt vẽ thay vì mười một.
+ */
+function trayBody() {
+  const floor = () =>
+    new BoxGeometry(TRAY.w * 2 + 0.16, 0.05, TRAY.d * 2 + 0.16);
+  const m = new Matrix4();
+  const q = new Quaternion();
+  const at = (
+    g: BoxGeometry | DodecahedronGeometry,
+    p: [number, number, number],
+    r: [number, number, number] = [0, 0, 0],
+    sc: [number, number, number] = [1, 1, 1],
+  ) =>
+    g.applyMatrix4(
+      m.compose(
+        new Vector3(...p),
+        q.setFromEuler(new Euler(...r)),
+        new Vector3(...sc),
+      ),
+    );
+  const wood = "#9a6a3e";
+  return mergeColored([
+    { geometry: at(floor(), [0, -0.025, 0]), color: wood },
+    {
+      geometry: at(floor(), [0, 0.001, 0], undefined, [0.93, 0.02, 0.9]),
+      color: "#2f6b4f",
+    },
+    ...[-1, 1].map((s) => ({
+      geometry: at(new BoxGeometry(TRAY.w * 2 + 0.16, 0.12, 0.06), [
+        0,
+        0.05,
+        s * (TRAY.d + 0.05),
+      ]),
+      color: wood,
+    })),
+    ...[-1, 1].map((s) => ({
+      geometry: at(new BoxGeometry(0.06, 0.12, TRAY.d * 2 + 0.16), [
+        s * (TRAY.w + 0.05),
+        0.05,
+        0,
+      ]),
+      color: wood,
+    })),
+    ...TRAY_ROCKS.map(([x, z, s], i) => ({
+      geometry: at(
+        new DodecahedronGeometry(1, 0),
+        [x, -0.06, z],
+        [i, i * 1.7, 0],
+        [s * 1.3, s, s],
+      ),
+      color: "#7d7a74",
+    })),
+  ]);
 }
 
 export type DiceRoll = {
@@ -146,47 +234,26 @@ export default function DiceTray({
   resting: [number, number] | null;
 }) {
   const kit = useDisposable(() => {
-    const faces = new Map<number, MeshStandardMaterial>();
-    for (let v = 1; v <= 6; v++)
-      faces.set(
-        v,
-        new MeshStandardMaterial({ map: faceTexture(v), roughness: 0.45 }),
-      );
+    const atlas = faceAtlas();
     return {
-      die: new BoxGeometry(DIE_SIZE, DIE_SIZE, DIE_SIZE),
-      faces: BOX_FACE_VALUES.map((v) => faces.get(v) as MeshStandardMaterial),
-      floor: new BoxGeometry(TRAY.w * 2 + 0.16, 0.05, TRAY.d * 2 + 0.16),
-      wallX: new BoxGeometry(TRAY.w * 2 + 0.16, 0.12, 0.06),
-      wallZ: new BoxGeometry(0.06, 0.12, TRAY.d * 2 + 0.16),
+      die: dieGeometry(),
+      dieMat: new MeshStandardMaterial({ map: atlas, roughness: 0.45 }),
+      body: trayBody(),
+      bodyMat: new MeshStandardMaterial({
+        vertexColors: true,
+        roughness: 0.85,
+        flatShading: true,
+      }),
       sand: sandbar(),
-      rock: new DodecahedronGeometry(1, 0),
       sandMat: new MeshStandardMaterial({ vertexColors: true, roughness: 1 }),
-      rockMat: new MeshStandardMaterial({
-        color: "#7d7a74",
-        roughness: 0.9,
-        flatShading: true,
-      }),
-      felt: new MeshStandardMaterial({ color: "#2f6b4f", roughness: 1 }),
-      wood: new MeshStandardMaterial({
-        color: "#9a6a3e",
-        roughness: 0.8,
-        flatShading: true,
-      }),
       dispose() {
         this.die.dispose();
-        this.floor.dispose();
-        this.wallX.dispose();
-        this.wallZ.dispose();
+        this.dieMat.dispose();
+        atlas.dispose();
+        this.body.dispose();
+        this.bodyMat.dispose();
         this.sand.dispose();
-        this.rock.dispose();
         this.sandMat.dispose();
-        this.rockMat.dispose();
-        this.felt.dispose();
-        this.wood.dispose();
-        faces.forEach((m) => {
-          m.map?.dispose();
-          m.dispose();
-        });
       },
     };
   }, []);
@@ -279,67 +346,26 @@ export default function DiceTray({
       rotation={[0, TRAY_YAW, 0]}
       scale={TRAY_SCALE}
     >
+      {/* Khay, nỉ, thành khay, đá: một khối gộp sẵn. */}
       <mesh
-        geometry={kit.floor}
-        material={kit.wood}
-        position={[0, -0.025, 0]}
-        receiveShadow
+        geometry={kit.body}
+        material={kit.bodyMat}
         castShadow
-        dispose={null}
-      />
-      <mesh
-        geometry={kit.floor}
-        material={kit.felt}
-        position={[0, 0.001, 0]}
-        scale={[0.93, 0.02, 0.9]}
         receiveShadow
         dispose={null}
       />
-      {[-1, 1].map((s) => (
-        <mesh
-          key={`x${s}`}
-          geometry={kit.wallX}
-          material={kit.wood}
-          position={[0, 0.05, s * (TRAY.d + 0.05)]}
-          castShadow
-          dispose={null}
-        />
-      ))}
-      {[-1, 1].map((s) => (
-        <mesh
-          key={`z${s}`}
-          geometry={kit.wallZ}
-          material={kit.wood}
-          position={[s * (TRAY.w + 0.05), 0.05, 0]}
-          castShadow
-          dispose={null}
-        />
-      ))}
       <mesh
         geometry={kit.sand}
         material={kit.sandMat}
         receiveShadow
         dispose={null}
       />
-      {TRAY_ROCKS.map(([x, z, s], i) => (
-        <mesh
-          key={i}
-          geometry={kit.rock}
-          material={kit.rockMat}
-          position={[x, -0.06, z]}
-          rotation={[i, i * 1.7, 0]}
-          scale={[s * 1.3, s, s]}
-          castShadow
-          receiveShadow
-          dispose={null}
-        />
-      ))}
       {[0, 1].map((i) => (
         <group key={i} ref={bodies[i]} visible={false}>
           <mesh
             ref={inner[i]}
             geometry={kit.die}
-            material={kit.faces}
+            material={kit.dieMat}
             castShadow
             dispose={null}
           />

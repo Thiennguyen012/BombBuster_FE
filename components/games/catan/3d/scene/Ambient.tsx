@@ -9,6 +9,7 @@ import {
   DoubleSide,
   type Group,
   IcosahedronGeometry,
+  Matrix4,
   type DataTexture,
   type Mesh,
   MeshStandardMaterial,
@@ -21,7 +22,14 @@ import {
 import type { BoardGeometry } from "../../../../../lib/games/catan/3d/toWorld";
 import { waveSample } from "../../../../../lib/games/catan/3d/gerstner";
 import { between, mulberry32 } from "../../../../../lib/games/catan/3d/rng";
-import { CLOCK, Instances, mergeColored, useDisposable } from "../common";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import {
+  CLOCK,
+  Instances,
+  SHADOW_LAYER,
+  mergeColored,
+  useDisposable,
+} from "../common";
 import {
   cloudPuffs,
   puffGeometry,
@@ -201,6 +209,25 @@ function Clouds({ radius, kit }: { radius: number; kit: AmbientKit }) {
       })),
     }));
   }, [radius]);
+  // Khối đổ bóng của mỗi đám mây gộp một khối, chỉ vẽ ở lượt bóng đổ (lớp riêng).
+  const shadows = useDisposable(() => {
+    const m = new Matrix4();
+    const list = clouds.map((c) => {
+      const parts = c.puffs.map((p) =>
+        kit.cloud
+          .clone()
+          .applyMatrix4(
+            m
+              .makeScale(p.s * 1.4, p.s * 0.75, p.s)
+              .setPosition(p.p[0], p.p[1], p.p[2]),
+          ),
+      );
+      const merged = mergeGeometries(parts, false) ?? new BufferGeometry();
+      parts.forEach((g) => g.dispose());
+      return merged;
+    });
+    return { list, dispose: () => list.forEach((g) => g.dispose()) };
+  }, [clouds, kit]);
   const span = radius * 4;
   useFrame(() => {
     const g = group.current;
@@ -227,17 +254,13 @@ function Clouds({ radius, kit }: { radius: number; kit: AmbientKit }) {
             items={c.look}
             castShadow={false}
           />
-          {c.puffs.map((p, j) => (
-            <mesh
-              key={j}
-              geometry={kit.cloud}
-              material={kit.cloudMat}
-              position={p.p}
-              scale={[p.s * 1.4, p.s * 0.75, p.s]}
-              castShadow
-              dispose={null}
-            />
-          ))}
+          <mesh
+            geometry={shadows.list[i]}
+            material={kit.cloudMat}
+            layers={SHADOW_LAYER}
+            castShadow
+            dispose={null}
+          />
         </group>
       ))}
     </group>
